@@ -1156,3 +1156,6 @@ Theme / queue / album icons under the Now Playing info (and the gear) use Blur's
 
 ## Hifi 2.73 classic round 26
 - Light only, from round 25: green..blue band (hue 70-260 deg) x0.55 -> x0.45, a little softer. Warm hues untouched (he judged red Hoobastank, weaker than the mid colours, as correct). Dark unchanged. versionCode 358.
+
+## Hifi 2.73 classic round 27 (versionCode 363), from round 26: auto close
+- Same auto close as Blur 12-14 / Classic 128: 3 min idle (track loaded but not playing, or nothing loaded and app not on screen), no wired headset; opening or leaving the app restarts the 3 minutes; closes like "Close player" with an AUTO CLOSE line in LOG AUDIO PATH.
