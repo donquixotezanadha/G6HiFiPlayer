@@ -1078,3 +1078,7 @@ Plus and x icons 1 dp smaller everywhere in the app: track-row "+" (album page a
 
 ## Hifi 2.73 classic 124 (versionCode 315), from 123
 Notification "Close player" x (ic_close_24_sharp) 2 dp smaller: the glyph was 14 units + 1.6 stroke (about 15.6 dp), now 12 units + 1.6 stroke (13.6 dp), same centre and stroke width. Only the Classic notification icon; nothing else changed.
+
+## Hifi 2.73 classic 128 (versionCode 362), from classic 127: auto close
+## Auto close (from Blur 12-14, same code)
+- 3-minute auto close: track loaded but not playing and no wired headset -> closes like "Close player" (orange AUTO CLOSE line in LOG AUDIO PATH); nothing loaded + app not on screen -> same; opening or leaving the app restarts the full 3 minutes; headset plugged in or music playing cancels. Service: PlaybackKeepAliveService (idleNow / evaluateIdleClose / setUiVisible), MainActivity onStart/onStop.
