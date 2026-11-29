@@ -1061,3 +1061,8 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 blur 14 (versionCode 361), from blur 13: timer reset on open
 - Opening the app (onStart) or leaving it (onStop) cancels and restarts the 3-minute auto close timer (setUiVisible -> cancelIdleClose + evaluateIdleClose). Found in his test: 1 min before the end he opened the app from recents and it still closed (Blur 12/13 kept the running timer).
+
+
+## Hifi 3.0 blur 15 (versionCode 365), from 3.0 blur 14
+- MD5 check: a start in the middle of a track (resume, seek, pause) no longer switches the check off for the rest of the output. The unchecked track is only counted; when its last frame (length from the reference, position from the first presentation time) has passed, the next gapless track is checked from its first frame like any other. If the length is not known in time the next track is not checked and one log line says so. The first (mid-way) track is still never judged.
+- Wording: "own decoder" -> "Hifi decoder" in the log texts (source label, MD5 line, decoder start lines). No logic change in the renaming.
