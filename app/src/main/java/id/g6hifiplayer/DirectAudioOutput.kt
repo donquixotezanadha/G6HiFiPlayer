@@ -45,6 +45,12 @@ internal class DirectAudioOutput private constructor(
     private var stopAtMs = 0L
     private val md5Check = OutputMd5(sampleRateHz)   // Hifi 1.24: read-only MD5 of what the track accepts
 
+    // Hifi 2.73 classic round 30: a track that is playing but accepts nothing and does not move is dead (seen after the headset was
+    // unplugged and play was pressed: no sound, no progress, no error). Detected in write() and reported as a recoverable error.
+    private var blockedSinceMs = 0L
+    private var blockedPos = -1L
+    private var startStatus = 0
+
     override fun play() {
         if (released) return
         if (!playing) {
@@ -52,7 +58,13 @@ internal class DirectAudioOutput private constructor(
             clockStartNs = System.nanoTime()
             playingSinceMs = SystemClock.elapsedRealtime()
         }
+        blockedSinceMs = 0L
         val st = NativeDirectStream.start(handle)
+        startStatus = st
+        if (st != 0) {
+            DirectOutputState.log("start FAILED status=$st route: ${try { NativeDirectStream.routeInfo(handle) } catch (_: Throwable) { "?" }}")
+            try { AudioPathLog.add(AudioPathLog.KIND_ERROR, "OUTPUT START FAILED", "Hifi output", "native start returned $st") } catch (_: Throwable) { }
+        }
         if (!started) {
             started = true
             val route = NativeDirectStream.routeInfo(handle)
@@ -67,7 +79,24 @@ internal class DirectAudioOutput private constructor(
             clockAccumNs += System.nanoTime() - clockStartNs
             playing = false
         }
+        blockedSinceMs = 0L
         NativeDirectStream.pause(handle)
+    }
+
+    /** Hifi 2.73 classic round 30: called whenever the track accepted nothing. Throws a recoverable error when it is dead. */
+    @Throws(AudioOutput.WriteException::class)
+    private fun noteBlocked() {
+        if (!playing) { blockedSinceMs = 0L; return }
+        val now = SystemClock.elapsedRealtime()
+        if (blockedSinceMs == 0L) { blockedSinceMs = now; blockedPos = NativeDirectStream.position(handle); return }
+        if (now - blockedSinceMs < STALL_MS) return
+        val pos = NativeDirectStream.position(handle)
+        if (pos != blockedPos) { blockedSinceMs = now; blockedPos = pos; return }   // still moving: only a full buffer
+        blockedSinceMs = 0L
+        val route = try { NativeDirectStream.routeInfo(handle) } catch (_: Throwable) { "?" }
+        DirectOutputState.log("output stalled: nothing accepted and no movement for ${STALL_MS} ms (start status $startStatus, position $pos); reopening. route: $route")
+        try { AudioPathLog.add(AudioPathLog.KIND_ERROR, "OUTPUT STALLED", "Hifi output", "no progress for ${STALL_MS} ms, start status $startStatus, reopened") } catch (_: Throwable) { }
+        throw AudioOutput.WriteException(DEAD_OBJECT, true)
     }
 
     @Throws(AudioOutput.WriteException::class)
@@ -79,11 +108,12 @@ internal class DirectAudioOutput private constructor(
             val outLen = convert(buffer, frames)
             val n = NativeDirectStream.write(handle, outBuf, 0, outLen)
             if (n < 0) {
-                if (n == WOULD_BLOCK) return false
+                if (n == WOULD_BLOCK) { noteBlocked(); return false }
                 throw AudioOutput.WriteException(n, n == DEAD_OBJECT)
             }
             val accepted = n / 6
-            if (accepted <= 0) return false
+            if (accepted <= 0) { noteBlocked(); return false }
+            blockedSinceMs = 0L
             try { md5Check.feed(outBuf, accepted, presentationTimeUs) } catch (_: Throwable) { }
             buffer.position(buffer.position() + accepted * frameBytes)
             writtenFrames += accepted
@@ -253,6 +283,7 @@ internal class DirectAudioOutput private constructor(
     companion object {
         private const val CHUNK_FRAMES = 2048
         private const val BUFFER_MS = 400
+        private const val STALL_MS = 1500L
         private const val WOULD_BLOCK = -11
         private const val DEAD_OBJECT = -32
         private const val FORMAT_PCM_24_BIT_PACKED = 6

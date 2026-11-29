@@ -1168,3 +1168,9 @@ Theme / queue / album icons under the Now Playing info (and the gear) use Blur's
 
 ## Hifi 2.73 classic round 29 (versionCode 369), from 2.73 classic round 28
 - Route re-check after a headset is plugged in while music plays (option B): 0.4 s and 1.5 s after the plug the route of the open DIRECT output is read again (same output-id rule as at open: id <= 29 = mixer thread). Still DIRECT: nothing happens (no gap, no pause). On a mixer thread at BOTH checks: PauseWatch line "PAUSE: ROUTE LEFT DIRECT" + log line, playback paused (press play: output is reopened with the strict open check). Read only otherwise. Unplug behaviour unchanged (pause).
+
+## Hifi 2.73 classic round 30 (versionCode 370), from 2.73 classic round 29 (route re-check kept)
+- Bug seen on 28 and 29: music on the speaker, headset plugged in (music continues), headset unplugged (music pauses, correct), then play does nothing: no sound, no progress, no error line. Only closing the app helped.
+- Reading of the code: the native DIRECT track of the unplugged headset is dead; play() ignored the start status and write() answered "buffer full" (-11) forever, which is neither an error nor progress.
+- Change (DirectAudioOutput only): the start status is checked and logged (OUTPUT START FAILED); when the track is playing, accepts nothing and its position does not move for 1.5 s, write() throws a recoverable error so the player opens a new DIRECT output through the normal strict open (retries, demotion check, refuses the mixer). One red line OUTPUT STALLED / OUTPUT START FAILED in LOG AUDIO PATH says it happened. Nothing is relaxed: if the new DIRECT open fails the playback error shows as before.
+- Untested on the phone.
