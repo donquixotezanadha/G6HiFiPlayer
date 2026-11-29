@@ -221,6 +221,31 @@ class PlaybackKeepAliveService : Service() {
         return START_STICKY
     }
 
+    // Hifi 2.73 classic round 31: after a headset was unplugged (the player paused by itself) pressing play did nothing: no sound, no progress,
+    // no error, notification without effect; only a track change or closing the app helped. Whatever the cause, a play command that leaves the
+    // position standing for 4 s is logged with the player state (LOG AUDIO PATH, red) and the player is prepared again at the same position.
+    // The output is opened by the normal strict open; nothing about the DIRECT checks changes.
+    private fun armPlayWatchdog(p: ExoPlayer, second: Boolean = false) {
+        val idx = p.currentMediaItemIndex
+        val pos0 = p.currentPosition
+        mainHandler.postDelayed({
+            try {
+                if (sharedPlayer !== p || !p.playWhenReady || p.mediaItemCount == 0) return@postDelayed
+                if (p.currentMediaItemIndex != idx || p.playbackState == Player.STATE_ENDED || p.playerError != null) return@postDelayed
+                if (p.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) return@postDelayed
+                val pos1 = p.currentPosition
+                if (pos1 - pos0 >= 300L || pos1 < pos0) return@postDelayed   // it moved (or the track changed): fine
+                val state = when (p.playbackState) { Player.STATE_IDLE -> "IDLE"; Player.STATE_BUFFERING -> "BUFFERING"; Player.STATE_READY -> "READY"; else -> "ENDED" }
+                val txt = "no progress 4 s after play • state $state, isPlaying ${p.isPlaying}, pos ${pos1 / 1000}s" + (if (second) " • again after re-prepare" else " • player prepared again")
+                DirectOutputState.log("play watchdog: $txt")
+                AudioPathLog.add(AudioPathLog.KIND_ERROR, "PLAY STUCK", "Hifi player", txt)
+                if (second) return@postDelayed
+                p.stop(); p.prepare(); p.seekTo(idx, pos1); p.play()
+                armPlayWatchdog(p, true)
+            } catch (e: Throwable) { android.util.Log.w(TAG, "play watchdog failed", e) }
+        }, 4000L)
+    }
+
     /** Runs a transport command on the shared player. Must be called on the main thread. */
     private fun handleTransport(serviceAction: String) {
         when (serviceAction) {
@@ -242,9 +267,9 @@ class PlaybackKeepAliveService : Service() {
                 val now = SystemClock.elapsedRealtime()
                 if (lastToggleAtMs != Long.MIN_VALUE && now - lastToggleAtMs < TOGGLE_GUARD_MS) return
                 lastToggleAtMs = now
-                if (p.isPlaying || p.playWhenReady) { PauseWatch.markUser(); p.pause() } else p.play()
+                if (p.isPlaying || p.playWhenReady) { PauseWatch.markUser(); p.pause() } else { p.play(); armPlayWatchdog(p) }
             }
-            ACTION_PLAY -> p.play()
+            ACTION_PLAY -> { p.play(); armPlayWatchdog(p) }
             ACTION_PAUSE -> { PauseWatch.markUserIfNone(); p.pause() }
             ACTION_NEXT -> if (p.mediaItemCount > 0) {
                 if (p.hasNextMediaItem()) p.seekToNextMediaItem() else p.seekToDefaultPosition(0)
