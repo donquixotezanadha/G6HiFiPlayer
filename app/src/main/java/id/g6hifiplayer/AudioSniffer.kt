@@ -174,7 +174,7 @@ internal object AudioSniffer {
                 } else {
                     // No MD5 in the header: decode the file with our own independent decoder to get a reference.
                     val ref = flacReference(context, uri, info) ?: return DirectOutputState.Expected(label, "FLAC", headerMd5, info.totalSamples, info.bits, info.channels, info.sampleRate)
-                    DirectOutputState.Expected(label, "FLAC (own decoder)", ref.md5, ref.totalSamples, ref.bits, info.channels, ref.sampleRate, ref.chunks, ref.lowZero, ref.head)
+                    DirectOutputState.Expected(label, "FLAC (Hifi decoder)", ref.md5, ref.totalSamples, ref.bits, info.channels, ref.sampleRate, ref.chunks, ref.lowZero, ref.head)
                 }
             }
             "WAV" -> {
@@ -187,7 +187,7 @@ internal object AudioSniffer {
                 // what the decoder produced. The decoder itself is proven against ffmpeg by tools/alac-selftest in CI.
                 if (info.bits !in 16..24) return null
                 val ref = alacReference(context, uri) ?: return null
-                DirectOutputState.Expected(label, "ALAC (own decoder)", ref.md5, ref.totalSamples, ref.bits, info.channels, ref.sampleRate, ref.chunks, ref.lowZero, ref.head)
+                DirectOutputState.Expected(label, "ALAC (Hifi decoder)", ref.md5, ref.totalSamples, ref.bits, info.channels, ref.sampleRate, ref.chunks, ref.lowZero, ref.head)
             }
             else -> null
         }

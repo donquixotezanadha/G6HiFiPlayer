@@ -79,7 +79,7 @@ final class AlacPcmRenderer extends DecoderAudioRenderer<AlacPcmDecoder> {
         Info info = info(format);
         if (info == null) throw new DecoderException("ALAC cookie missing or invalid");
         lastInfo = info;
-        DirectOutputState.INSTANCE.log("own ALAC decoder: " + info.rate + " Hz " + info.channels + " ch " + info.bits + "-bit");
+        DirectOutputState.INSTANCE.log("Hifi ALAC decoder: " + info.rate + " Hz " + info.channels + " ch " + info.bits + "-bit");
         try {
             return new AlacPcmDecoder(info.cookie, format.maxInputSize);
         } catch (IOException e) {

@@ -1082,3 +1082,8 @@ Notification "Close player" x (ic_close_24_sharp) 2 dp smaller: the glyph was 14
 ## Hifi 2.73 classic 128 (versionCode 362), from classic 127: auto close
 ## Auto close (from Blur 12-14, same code)
 - 3-minute auto close: track loaded but not playing and no wired headset -> closes like "Close player" (orange AUTO CLOSE line in LOG AUDIO PATH); nothing loaded + app not on screen -> same; opening or leaving the app restarts the full 3 minutes; headset plugged in or music playing cancels. Service: PlaybackKeepAliveService (idleNow / evaluateIdleClose / setUiVisible), MainActivity onStart/onStop.
+
+
+## Hifi 2.73 classic 129 (versionCode 364), from 2.73 classic 128
+- MD5 check: a start in the middle of a track (resume, seek, pause) no longer switches the check off for the rest of the output. The unchecked track is only counted; when its last frame (length from the reference, position from the first presentation time) has passed, the next gapless track is checked from its first frame like any other. If the length is not known in time the next track is not checked and one log line says so. The first (mid-way) track is still never judged.
+- Wording: "own decoder" -> "Hifi decoder" in the log texts (source label, MD5 line, decoder start lines). No logic change in the renaming.
