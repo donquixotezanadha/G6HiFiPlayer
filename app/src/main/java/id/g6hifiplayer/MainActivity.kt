@@ -351,6 +351,29 @@ class MainActivity : Activity() {
             recordDiagnostic("WIRED_UNPLUG_CHECK_CANCELLED wiredDeviceStillConnected=true")
         }
     }
+    private var routeCheckFirstDemoted = false
+    private fun checkRouteAfterPlug(second: Boolean) {
+        try {
+            val p = player
+            val playing = p != null && p.playWhenReady && p.isPlaying
+            val demoted = if (playing) DirectAudioOutput.liveRouteIfDemoted() else null
+            if (!second) {
+                routeCheckFirstDemoted = demoted != null
+                if (demoted != null) recordDiagnostic("ROUTE_CHECK_AFTER_PLUG first=demoted route=$demoted")
+                return
+            }
+            if (demoted != null && routeCheckFirstDemoted) {
+                DirectOutputState.log("Route left DIRECT after the headset was plugged in: $demoted")
+                PauseWatch.mark("PAUSE: ROUTE LEFT DIRECT", "after the headset was plugged in the track sits on a mixer thread: $demoted")
+                try { p?.pause() } catch (e: Exception) { recordDiagnostic("ROUTE_CHECK_PAUSE_FAILED", e) }
+                syncPlaybackIcon(false)
+                statusView.text = "Playback paused • output left DIRECT, press play"
+            } else if (routeCheckFirstDemoted) {
+                recordDiagnostic("ROUTE_CHECK_AFTER_PLUG recovered=true")
+            }
+            routeCheckFirstDemoted = false
+        } catch (_: Throwable) { }
+    }
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             val details = addedDevices.joinToString { describe(it) }
@@ -365,6 +388,10 @@ class MainActivity : Activity() {
                 // Hifi 2026-11-24: the info line said "NOT BIT-PERFECT • speaker" until the next pause/play because nothing refreshed it
                 // when the headset was plugged in while playing (the dump showed the DIRECT track on the headphone all the time).
                 handler.postDelayed({ try { refreshAudioInfo() } catch (_: Throwable) { } }, 400L)
+                // Hifi 2.73 classic 130: the DIRECT track is only checked when it is opened. After a headset is plugged in while music plays, the route is
+                // read again: still on DIRECT = nothing happens; on a mixer thread twice (0.4 s and 1.5 s after the plug) = pause with a log line.
+                handler.postDelayed({ checkRouteAfterPlug(false) }, 400L)
+                handler.postDelayed({ checkRouteAfterPlug(true) }, 1500L)
             }
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {

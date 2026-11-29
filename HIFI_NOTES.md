@@ -1066,3 +1066,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 blur 15 (versionCode 365), from 3.0 blur 14
 - MD5 check: a start in the middle of a track (resume, seek, pause) no longer switches the check off for the rest of the output. The unchecked track is only counted; when its last frame (length from the reference, position from the first presentation time) has passed, the next gapless track is checked from its first frame like any other. If the length is not known in time the next track is not checked and one log line says so. The first (mid-way) track is still never judged.
 - Wording: "own decoder" -> "Hifi decoder" in the log texts (source label, MD5 line, decoder start lines). No logic change in the renaming.
+
+
+## Hifi 3.0 blur 16 (versionCode 368), from 3.0 blur 15
+- Route re-check after a headset is plugged in while music plays (option B): 0.4 s and 1.5 s after the plug the route of the open DIRECT output is read again (same output-id rule as at open: id <= 29 = mixer thread). Still DIRECT: nothing happens (no gap, no pause). On a mixer thread at BOTH checks: PauseWatch line "PAUSE: ROUTE LEFT DIRECT" + log line, playback paused (press play: output is reopened with the strict open check). Read only otherwise. Unplug behaviour unchanged (pause).
