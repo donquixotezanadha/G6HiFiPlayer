@@ -79,7 +79,7 @@ final class FlacPcmRenderer extends DecoderAudioRenderer<FlacPcmDecoder> {
         Info info = info(format);
         if (info == null) throw new DecoderException("FLAC STREAMINFO missing");
         lastInfo = info;
-        DirectOutputState.INSTANCE.log("own FLAC decoder: " + info.rate + " Hz " + info.channels + " ch " + info.bits + "-bit");
+        DirectOutputState.INSTANCE.log("Hifi FLAC decoder: " + info.rate + " Hz " + info.channels + " ch " + info.bits + "-bit");
         return new FlacPcmDecoder(info.channels, info.bits, info.rate, format.maxInputSize);
     }
 

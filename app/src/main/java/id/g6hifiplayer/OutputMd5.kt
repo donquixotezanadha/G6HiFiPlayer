@@ -31,6 +31,10 @@ internal class OutputMd5(private val sampleRate: Int) {
     private var armed = false     // true only while the samples counted so far began at the start of the track
     private var pending = true    // the next accepted data decides whether this is a track start or a seek / mid-track start
     private var waitedFrames = 0L
+    // Hifi 2.73 classic 129: a start in the middle of a track no longer switches the check off until the next flush. The data of that track is
+    // only counted (not hashed); when its last frame has passed, the next track of the same output starts a normal check from its first frame.
+    private var startPosFrames = -1L    // position of the first data frame inside the unchecked track (-1 = unknown, boundary cannot be found)
+    private var unarmedFrames = 0L      // data frames (after the pad) seen since that start
     private var noteGiven = false  // Hifi 2.44: one diagnostic line per start explains why a track is not checked (log only)
 
     private fun note(head: String, detail: String) {
@@ -43,7 +47,7 @@ internal class OutputMd5(private val sampleRate: Int) {
     }
 
     fun onFlush() {
-        armed = false; pending = true; total = 0L; noteGiven = false; waitedFrames = 0L
+        armed = false; pending = true; total = 0L; noteGiven = false; waitedFrames = 0L; startPosFrames = -1L; unarmedFrames = 0L
         md24.reset(); md16.reset(); resetDiag()
     }
 
@@ -64,14 +68,16 @@ internal class OutputMd5(private val sampleRate: Int) {
             val inTrack = presentationTimeUs - RENDERER_OFFSET_US
             val afterPrevious = nextStartPtsUs != Long.MIN_VALUE && Math.abs(presentationTimeUs - nextStartPtsUs) <= CONTINUITY_US
             armed = inTrack in 0..START_WINDOW_US || afterPrevious
-            noteGiven = false; waitedFrames = 0L
+            noteGiven = false; waitedFrames = 0L; unarmedFrames = 0L
+            startPosFrames = if (!armed && inTrack >= 0L && inTrack < 24L * 3600L * 1_000_000L) Math.round(inTrack * sampleRate / 1_000_000.0) else -1L
             if (!armed) note("NOT CHECKED", "output began " + String.format(Locale.US, "%.1f", inTrack / 1_000_000.0) + " s into the track, not at its start (resume, seek or pause)")
             total = 0L
             md24.reset(); md16.reset(); resetDiag()
         }
-        if (!armed || frames <= 0) return
+        if (frames <= 0) return
         val expNow = DirectOutputState.expected
-        if (expNow == null) {
+        if (!armed) { /* the unchecked track: handled in the loop below */ }
+        else if (expNow == null) {
             // the reference is read a moment after the track starts (a whole-file decode for ALAC / 24-bit FLAC): only report it when it is still missing after 8 s
             waitedFrames += frames
             // Hifi 2.51: 8 s -> 45 s. After a gapless change the reference of a big 24-bit file can arrive later than 8 s; the check then still
@@ -89,6 +95,21 @@ internal class OutputMd5(private val sampleRate: Int) {
                 continue
             }
             val exp = DirectOutputState.expected
+            if (!armed) {
+                // Hifi 2.73 classic 129: count this unchecked track to its end so that the next track of the same output is checked from its start.
+                if (startPosFrames < 0L) return
+                val left = if (exp != null && exp.rate == sampleRate && exp.totalSamples > 0L) exp.totalSamples - startPosFrames - unarmedFrames else Long.MAX_VALUE
+                if (left < 0L) { startPosFrames = -1L; DirectOutputState.log("MD5: end of the track that began mid-way was passed before its length was known; next track not checked"); return }
+                val step = if (left == Long.MAX_VALUE) remaining else minOf(remaining.toLong(), left).toInt()
+                unarmedFrames += step; offset += step; remaining -= step
+                if (left != Long.MAX_VALUE && left - step == 0L) {
+                    nextStartPtsUs = presentationTimeUs + offset * 1_000_000L / sampleRate
+                    armed = true; total = 0L; noteGiven = false; waitedFrames = 0L
+                    md24.reset(); md16.reset(); resetDiag()
+                    DirectOutputState.log("MD5: the track that began mid-way ended; the next track is checked from its first frame")
+                }
+                continue
+            }
             val room = if (exp != null && exp.rate == sampleRate) exp.totalSamples - total else Long.MAX_VALUE
             val take = if (room <= 0L) remaining else minOf(remaining.toLong(), room).toInt()
             update(out, offset, take)
@@ -161,7 +182,7 @@ internal class OutputMd5(private val sampleRate: Int) {
             extra = "seconds differing: $bad of $n, first at ${if (first < 0) "-" else first}s | empty low byte sent $sentZ% file $refZ%"
             DirectOutputState.log("MD5 diag: $extra | headSent=${hex(sentHead)} headFile=${exp.refHead?.let { hex(it) }}")
         }
-        DirectOutputState.log("MD5 check: $short | decoder=${if (ownDecoder) "own" else "mediacodec"} | $name | $detail | frames=$total of ${exp.totalSamples} | file=${hex(exp.md5)} sent=${hex(got)}" +
+        DirectOutputState.log("MD5 check: $short | decoder=${if (ownDecoder) "hifi" else "mediacodec"} | $name | $detail | frames=$total of ${exp.totalSamples} | file=${hex(exp.md5)} sent=${hex(got)}" +
             if (exp.bits == 24) " | top16=${hex(got16)}" else "")
         val strictStop = short == "MD5 DIFFERENT" || short.startsWith("MD5 not comparable")   // Hifi 1.59: only marks the log line, playback is never stopped by it
         // Hifi 1.40: one line per checked track in the Setting window (LOG AUDIO PATH); the info line no longer shows the verdict.
@@ -169,7 +190,7 @@ internal class OutputMd5(private val sampleRate: Int) {
             if (strictStop) AudioPathLog.KIND_UNMATCH else AudioPathLog.KIND_OK,
             short.uppercase(Locale.US).replace("MD5 NOT COMPARABLE (LENGTH)", "MD5 NOT COMPARABLE"),
             exp.label.take(80),
-            detail + " • decoder: " + (if (ownDecoder) "own FLAC / ALAC / WAV" else "Android MediaCodec") +
+            detail + " • decoder: " + (if (ownDecoder) "Hifi decoder (FLAC / ALAC / WAV)" else "Android MediaCodec") +
                 (if (extra.isNotEmpty()) " • $extra" else "") + (if (strictStop) " • playback continues (log only since 1.59)" else "")
         )
         // Hifi 1.59: no automatic stop any more. The verdict only appears at the end of a track, after it was played, so a stop could only hold

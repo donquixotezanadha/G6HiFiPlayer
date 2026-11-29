@@ -1159,3 +1159,8 @@ Theme / queue / album icons under the Now Playing info (and the gear) use Blur's
 
 ## Hifi 2.73 classic round 27 (versionCode 363), from round 26: auto close
 - Same auto close as Blur 12-14 / Classic 128: 3 min idle (track loaded but not playing, or nothing loaded and app not on screen), no wired headset; opening or leaving the app restarts the 3 minutes; closes like "Close player" with an AUTO CLOSE line in LOG AUDIO PATH.
+
+
+## Hifi 2.73 classic round 28 (versionCode 366), from 2.73 classic round 27
+- MD5 check: a start in the middle of a track (resume, seek, pause) no longer switches the check off for the rest of the output. The unchecked track is only counted; when its last frame (length from the reference, position from the first presentation time) has passed, the next gapless track is checked from its first frame like any other. If the length is not known in time the next track is not checked and one log line says so. The first (mid-way) track is still never judged.
+- Wording: "own decoder" -> "Hifi decoder" in the log texts (source label, MD5 line, decoder start lines). No logic change in the renaming.
