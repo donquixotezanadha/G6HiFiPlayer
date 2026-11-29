@@ -1087,3 +1087,10 @@ Notification "Close player" x (ic_close_24_sharp) 2 dp smaller: the glyph was 14
 ## Hifi 2.73 classic 129 (versionCode 364), from 2.73 classic 128
 - MD5 check: a start in the middle of a track (resume, seek, pause) no longer switches the check off for the rest of the output. The unchecked track is only counted; when its last frame (length from the reference, position from the first presentation time) has passed, the next gapless track is checked from its first frame like any other. If the length is not known in time the next track is not checked and one log line says so. The first (mid-way) track is still never judged.
 - Wording: "own decoder" -> "Hifi decoder" in the log texts (source label, MD5 line, decoder start lines). No logic change in the renaming.
+
+## Hifi 2.73 classic 131 (versionCode 372), from 2.73 classic 129
+- Same three audio-path changes as Classic Round 29 + 30 + 31 (diff round 28 -> round 31 applied to Classic 129, no other change):
+  1. Headset plugged in while music plays: route of the open DIRECT output is read again after 0.4 s and 1.5 s; on a mixer thread twice = pause with PAUSE: ROUTE LEFT DIRECT (never plays silently on the mixer).
+  2. A DIRECT track that is playing, accepts nothing and does not move for 1.5 s is treated as dead and reopened through the normal strict open (OUTPUT STALLED / OUTPUT START FAILED lines).
+  3. Play watchdog: after play, no progress for 4 s -> red PLAY STUCK line with the player state, player prepared again at the same position (seen after unplugging the headset, state BUFFERING; one in about two cycles, only a short extra pause).
+- Round 31 passed his test (many plug/unplug cycles: always plays again). Root cause of the stuck state is still unknown.
