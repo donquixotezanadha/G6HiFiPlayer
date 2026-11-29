@@ -281,6 +281,18 @@ internal class DirectAudioOutput private constructor(
         private val lock = Any()
         private var live: DirectAudioOutput? = null
 
+        /**
+         * Hifi 2.73 classic 130 (route re-check after a headset event): the route of the output that is open right now, read again.
+         * Returns the route text when that output sits on a mixer thread, null when it is on DIRECT or no DIRECT output is open.
+         * Read only: it closes and changes nothing.
+         */
+        fun liveRouteIfDemoted(): String? {
+            val o = synchronized(lock) { live } ?: return null
+            return try {
+                if (demoted(o.handle)) NativeDirectStream.routeInfo(o.handle) else null
+            } catch (_: Throwable) { null }
+        }
+
         fun bytesPerSample(encoding: Int): Int = when (encoding) {
             C.ENCODING_PCM_16BIT -> 2
             C.ENCODING_PCM_24BIT -> 3

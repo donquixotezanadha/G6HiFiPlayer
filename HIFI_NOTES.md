@@ -1164,3 +1164,7 @@ Theme / queue / album icons under the Now Playing info (and the gear) use Blur's
 ## Hifi 2.73 classic round 28 (versionCode 366), from 2.73 classic round 27
 - MD5 check: a start in the middle of a track (resume, seek, pause) no longer switches the check off for the rest of the output. The unchecked track is only counted; when its last frame (length from the reference, position from the first presentation time) has passed, the next gapless track is checked from its first frame like any other. If the length is not known in time the next track is not checked and one log line says so. The first (mid-way) track is still never judged.
 - Wording: "own decoder" -> "Hifi decoder" in the log texts (source label, MD5 line, decoder start lines). No logic change in the renaming.
+
+
+## Hifi 2.73 classic round 29 (versionCode 369), from 2.73 classic round 28
+- Route re-check after a headset is plugged in while music plays (option B): 0.4 s and 1.5 s after the plug the route of the open DIRECT output is read again (same output-id rule as at open: id <= 29 = mixer thread). Still DIRECT: nothing happens (no gap, no pause). On a mixer thread at BOTH checks: PauseWatch line "PAUSE: ROUTE LEFT DIRECT" + log line, playback paused (press play: output is reopened with the strict open check). Read only otherwise. Unplug behaviour unchanged (pause).
