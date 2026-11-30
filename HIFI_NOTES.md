@@ -1127,3 +1127,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 - Theme icon and queue icon removed from Now Playing (theme icon refresh code is null-safe). Only the album icon stays, now at the right end of the queue header, right of "Clear".
 - Queue section under the controls (same height as the old info spacer + icon row, so nothing above moves): header "Queue" left, Clear + album icon right; the rows are the same queueRows as the old queue window (same look as the song list); top = plain cut under the header, bottom = EdgeCutLayout fade (40dp, like the Album tab). openQueueWindow() is unused now (left in code).
 - Info lines 5dp lower (topMargin 13) = the same gap under the progress bar as title block -> progress.
+
+## Hifi 3.0 simplified 15 (versionCode 388), from simplified 14
+- Queue fade like the Album tab: the Album tab fade ends fully at the MIDDLE of the navigation bar (Hifi 1.81: configureFade(full = mini host + 24dp, gone = bottomInset / 2)). The queue section now extends to the bottom of the screen (dock paddings 10dp + navigation bar height) with an equal negative bottom margin (nothing above moves); fade starts 24dp above the old bottom edge and is gone at the middle of the navigation bar; queueRows bottom padding = 12dp + extension so the last row scrolls clear of the fade. updateQueueExtent() runs at creation and on every window-insets change.
+- Limitation: touches in the extension (below the dock bounds) do not reach the list; that zone is only the faded part.

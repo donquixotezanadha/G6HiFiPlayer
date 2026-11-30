@@ -290,6 +290,24 @@ class MainActivity : Activity() {
     private var restoringScroll = false
     private var queueMiniHost: FrameLayout? = null
     private var scrollFadeHost: EdgeCutLayout? = null
+    private var queueSectionView: View? = null
+    private var queueSectionBasePx = 0
+    /**
+     * Hifi 3.0 simplified 15: the queue list reaches down to the bottom of the screen like the Album list does: the section grows by the dock paddings (10dp) + the
+     * navigation bar and gives the same room back as a negative bottom margin, so nothing above it moves. The bottom fade runs from 24dp above the old bottom edge to the
+     * MIDDLE of the navigation bar (as on the Album tab, Hifi 1.81); the last row can be scrolled clear of the fade.
+     */
+    private fun updateQueueExtent() {
+        val section = queueSectionView ?: return
+        val extra = dp(10) + bottomInsetPx
+        val lp = section.layoutParams as? LinearLayout.LayoutParams ?: return
+        if (lp.height != queueSectionBasePx + extra || lp.bottomMargin != -extra) {
+            lp.height = queueSectionBasePx + extra; lp.bottomMargin = -extra
+            section.layoutParams = lp
+        }
+        queueScrollHost?.configureFade(true, extra + dp(24), bottomInsetPx / 2)
+        if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, dp(12) + extra)
+    }
     private var queueScrollHost: EdgeCutLayout? = null   // simplified 14: the queue list under the Now Playing controls
     private var playerTitleRow: View? = null
     private var playerCoverView: NowPlayingCoverView? = null   // Hifi 1.43: the clear cover behind the Now Playing page (and its header)
@@ -611,6 +629,7 @@ class MainActivity : Activity() {
             if (scroll.paddingBottom != bottomInset) scroll.setPadding(0, 0, 0, bottomInset)
             queueMiniHost?.let { if (it.paddingBottom != bottomInset + dp(8)) it.setPadding(dp(16), 0, dp(16), bottomInset + dp(8)) }
             updateBottomFade()
+            updateQueueExtent()
             insets
         }
         var startupSplash: FrameLayout? = null
@@ -1019,7 +1038,10 @@ class MainActivity : Activity() {
         val queueHost = EdgeCutLayout(this)
         queueScrollHost = queueHost
         queueSection.addView(queueHost, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) })
-        bottomDock.addView(queueSection, LinearLayout.LayoutParams(-1, oldInfoBlockPx + dp(14) + dp(40)))
+        queueSectionView = queueSection
+        queueSectionBasePx = oldInfoBlockPx + dp(14) + dp(40)
+        bottomDock.addView(queueSection, LinearLayout.LayoutParams(-1, queueSectionBasePx))
+        updateQueueExtent()
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
         val stack = LinearLayout(this).apply {
@@ -1706,7 +1728,7 @@ class MainActivity : Activity() {
                 addView(queueRows, ViewGroup.LayoutParams(-1, -2))
             }
             host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
-            host.configureFade(true, dp(40), 0)
+            updateQueueExtent()
         }
         // The mini player lives on the Album page, at the bottom (see show()).
         queueMiniHost = FrameLayout(this).apply {
