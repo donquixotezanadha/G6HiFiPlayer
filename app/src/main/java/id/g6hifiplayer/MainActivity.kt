@@ -1002,18 +1002,25 @@ class MainActivity : Activity() {
         // Track details and transport controls stay together; diagnostics remain below the controls.
         bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
         // Build 2.7: even, slightly larger gaps: cover - title/artist - progress - controls - info.
-        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
+        // Hifi 3.0 simplified 12: new order: title block - progress - INFO lines - controls - icon row. Title, Hi-Res logo and progress ride up by the height of the info
+        // lines; the gap between the title block and the progress (time labels) is 12dp smaller (26 -> 14dp); the controls and the icon row stay exactly where they were:
+        // an empty spacer as tall as the old info block (measured here) takes the place the info lines had under the controls.
+        val infoSpec = View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.widthPixels - 2 * dp(DOCK_SIDE_PAD_DP), View.MeasureSpec.EXACTLY)
+        val unspec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        audioInfoInline.measure(infoSpec, unspec); audioStatusInline.measure(infoSpec, unspec)
+        val oldInfoBlockPx = dp(10) + audioInfoInline.measuredHeight + audioStatusInline.measuredHeight + dp(2)
+        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
-        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) })
-        // Hifi 2.17: swapped: the info lines now sit right under the transport controls and the theme - queue - album row is at the very bottom.
         bottomDock.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(10)
+            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(8)
             gravity = Gravity.CENTER_HORIZONTAL
         })
         bottomDock.addView(audioStatusInline, LinearLayout.LayoutParams(-1, -2).apply {
             leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); bottomMargin = dp(2)
             gravity = Gravity.CENTER_HORIZONTAL
         })
+        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) })
+        bottomDock.addView(android.widget.Space(this), LinearLayout.LayoutParams(-1, oldInfoBlockPx))
         bottomDock.addView(iconRow, LinearLayout.LayoutParams(-2, dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(14) })   // Hifi 2.18: icon row 6dp lower (info lines stay: the dock bottom padding is 6dp smaller)
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
