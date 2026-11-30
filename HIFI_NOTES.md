@@ -1105,3 +1105,8 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 - MUTED / ICON_SOFT are now computed: main ink (white, or 171720 in Light) mixed into the veil colour (= dominant cover colour) at 75% (text) / 65% (icons), raised in 5% steps until WCAG contrast vs the veil colour >= 4.5 (text) / 3.0 (icons). Verdict green / orange (info line) moved toward white (Dark) / black (Light) until contrast 4.5 (capped, red veil + orange can not reach it).
 - applyPlayerPalette now also re-applies when these colours change (appliedInkSig), because it used to skip when only the theme was the same.
 - Not changed: progress track (white / black 18%), orange rows of LOG AUDIO PATH, main text, veil, Light/Dark rule.
+
+## Hifi 3.0 simplified 10 (versionCode 383), from simplified 9
+- "+" (track lists) and "x" (queue) buttons have no background: ACTION_GREY (fixed 8E8E98) is now = ICON_SOFT (same readable icon colour). retintPages also refreshes the playing marks so these colours follow the cover.
+- One rule for floating windows, album page buttons and the mini player: floatingColor = veil colour (dominant cover colour) with FLOAT_ACCENT = 14% of the accent colour mixed in, opaque (soft step from the page). Replaces: Dark = darkened cover colour, Light = pastel / grey mix. Tune FLOAT_ACCENT (higher = more contrast).
+- CARD / ART / LINE (other surfaces) untouched.

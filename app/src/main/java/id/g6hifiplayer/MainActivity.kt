@@ -151,6 +151,8 @@ class MainActivity : Activity() {
     // the veil colour reaches 4.5 (text) / 3.0 (icons).
     private val ICON_SOFT get() = readableInk(0.65f, 3.0)
     private val MUTED get() = readableInk(0.75f, 4.5)
+    /** Hifi 3.0 simplified 10: the "+" / "x" buttons in the lists have no background, so they are treated exactly like the icons (was a fixed grey 8E8E98). */
+    private val ACTION_GREY get() = ICON_SOFT
     private var veilCacheFor: android.graphics.Bitmap? = null
     private var veilCache = 0
     /** The colour behind the text = the dominant cover colour (the veil, 75% over the blur); white / black when there is no cover. */
@@ -1193,6 +1195,7 @@ class MainActivity : Activity() {
             blocks.forEach { it(view) }
         }
         if (part != 2 && gridCacheView?.isAttachedToWindow == true) gridCachePalette = paletteVersion
+        updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })   // simplified 10: "+" / number colours in the lists follow the new palette
     }
     /** Heavy re-tint work must not run at the moment a page has just faded out (it froze the last frame): do it a little after the palette changed, while Now Playing sits still. */
     private fun scheduleIdleRetint() {
@@ -4025,7 +4028,12 @@ class MainActivity : Activity() {
      * Hifi 1.35: ONE background for every floating window (Setting, long-press on an album) and for the mini player card: the page surface
      * mixed 12% toward the ink colour, solid, 24dp corners. It follows the theme because callers re-apply it through themed {}.
      */
-    private fun floatingColor(): Int = if (lightTheme) (if (hasAlbumTint) mixColors(albumTint, Color.BLACK, 0.05f) or 0xFF000000.toInt() else mixColors(playerSurface, playerInk, 0.12f)) else albumDark   // Hifi 3.0 blur 3: Blur window colour (Dark = the darkened cover colour)
+    /**
+     * Hifi 3.0 simplified 10: ONE rule for every floating window and the mini player: the page colour (veil = dominant cover colour) with [FLOAT_ACCENT] of the
+     * accent colour mixed in, opaque. A soft step away from the background in both themes (was: Dark = darkened cover colour, Light = pastel / grey mix, which was
+     * sometimes much stronger than the page and sometimes the same as it).
+     */
+    private fun floatingColor(): Int = mixColors(veilSurface(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
     private fun floatingBackground() = shape(floatingColor(), 16)
 
     /** Hifi 1.23: floating windows (Setting, long-press on an album) are as wide as the mini player card: screen minus 16dp on each side. */
@@ -4449,13 +4457,13 @@ class MainActivity : Activity() {
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
         private const val DOCK_GAP_DP = 14
         private const val DOCK_TOP_PAD_DP = 14
+        private const val FLOAT_ACCENT = 0.14f   // simplified 10: share of the accent colour in the window / mini player colour; raise for a stronger step, lower for softer
         private const val DARK_PROGRESS_TRACK = 0x2EFFFFFF   // Hifi 2.5: unplayed progress = white at 18% (only the progress bar; other surfaces unchanged)
         /** Build 3.01: unplayed progress track for the Light theme only. */
         private const val LIGHT_PROGRESS_TRACK_GREY = 0x2E000000   // Hifi 2.6: mirror of the Dark track (white 18%): black 18%
         /** Hifi 1.43: progress track thickness (2dp before; 4dp = bolder). */
         private const val PROGRESS_THICKNESS_DP = 4
         /** Build 2.10: grey of the "+" / "x" buttons in the lists. Build 2.11: the gap above the progress times and the transport hit areas are back to the Build 2.8 values. */
-        private const val ACTION_GREY = 0xFF8E8E98.toInt()
         private const val PROGRESS_TOP_GAP_DP = DOCK_GAP_DP
         private const val TRANSPORT_SIDE_DP = 56   // Hifi 1.52: 52 -> 56 (icon 32 -> 36dp)
         private const val TRANSPORT_PLAY_DP = 66   // Hifi 1.52: 60 -> 66 (icon 38 -> 44dp)
