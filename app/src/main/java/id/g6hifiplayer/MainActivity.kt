@@ -290,6 +290,7 @@ class MainActivity : Activity() {
     private var restoringScroll = false
     private var queueMiniHost: FrameLayout? = null
     private var scrollFadeHost: EdgeCutLayout? = null
+    private var queueScrollHost: EdgeCutLayout? = null   // simplified 14: the queue list under the Now Playing controls
     private var playerTitleRow: View? = null
     private var playerCoverView: NowPlayingCoverView? = null   // Hifi 1.43: the clear cover behind the Now Playing page (and its header)
     private var playerCoverBitmap: android.graphics.Bitmap? = null
@@ -866,35 +867,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) + (if (classicUi) 0 else logoSide + dp(10)), 0)
         }
-        val queueIcon = ImageView(this).apply {
-            setImageResource(UiIcons.pick(R.drawable.ic_row_queue))   // Hifi 2.12: his own icon (alpha mask, tinted)
-            // Hifi 1.55: exactly the colour of the unplayed part of the progress bar (same ARGB incl. its opacity), also after a theme switch
-            imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        queueButton = queueIcon
-        val queueBtn = FrameLayout(this).apply {
-            contentDescription = "Queue"
-            isClickable = true; isFocusable = true
-            setOnClickListener { openQueueWindow() }
-            circleRipple()
-            addView(queueIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))   // Hifi 1.55: icon 22 -> 24dp, the 56 x 40dp touch area is unchanged
-        }
-        // Hifi 2.11: theme - queue - album in one row under the controls: same size (24dp), style (filled) and colour. The theme icon shows
-        // the active mode only (moon in Dark, sun in Light) and switches the theme when tapped; the album icon goes to the Album page.
-        // Hifi 2.13: icon boxes 21dp (were 28dp); his new PNGs share one canvas so the sizes match each other.
-        val themeIcon = ImageView(this).apply {
-            setImageResource(if (lightTheme) UiIcons.pick(R.drawable.ic_row_sun) else UiIcons.pick(R.drawable.ic_row_moon))
-            imageTintList = ColorStateList.valueOf(ICON_SOFT)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        themeIconView = themeIcon
-        val themeBtn = FrameLayout(this).apply {
-            // Hifi 3.0 simplified 1: the theme function is removed for now (the veil follows the cover, see adaptThemeToCover); the icon stays as a display only.
-            contentDescription = if (lightTheme) "Light (adaptive)" else "Dark (adaptive)"
-            isClickable = false; isFocusable = false
-            addView(themeIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
-        }
+        // Hifi 3.0 simplified 14: the theme icon and the queue icon are gone (the theme follows the cover; the queue is the list under the controls). Only the album icon is left.
         val albumIcon = ImageView(this).apply {
             setImageResource(UiIcons.pick(R.drawable.ic_row_album))
             imageTintList = ColorStateList.valueOf(ICON_SOFT)
@@ -908,15 +881,6 @@ class MainActivity : Activity() {
             setOnClickListener { slideToPage("library", slideX = 1) }   // Hifi 2.73 classic 117: Now Playing -> album slides left (the album comes in from the right)
             circleRipple()
             addView(albumIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
-        }
-        val iconRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            // Hifi 2.12: slightly wider than prev / play / next (centres 26% of the screen width apart, as in his reference picture)
-            val gap = (resources.displayMetrics.widthPixels * 0.263f).toInt()
-            addView(themeBtn, LinearLayout.LayoutParams(gap, dp(40)))
-            addView(queueBtn, LinearLayout.LayoutParams(gap, dp(40)))
-            addView(albumBtn, LinearLayout.LayoutParams(gap, dp(40)))
         }
         val titleRow = FrameLayout(this)
         playerTitleRow = titleRow
@@ -1027,7 +991,7 @@ class MainActivity : Activity() {
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
         bottomDock.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(8)
+            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(13)   // simplified 14: info 5dp lower = the same gap under the progress bar as between title block and progress (14dp with the 1dp bar margin)
             gravity = Gravity.CENTER_HORIZONTAL
         })
         bottomDock.addView(audioStatusInline, LinearLayout.LayoutParams(-1, -2).apply {
@@ -1035,8 +999,27 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
         })
         bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) })
-        bottomDock.addView(android.widget.Space(this), LinearLayout.LayoutParams(-1, oldInfoBlockPx))
-        bottomDock.addView(iconRow, LinearLayout.LayoutParams(-2, dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(14) })   // Hifi 2.18: icon row 6dp lower (info lines stay: the dock bottom padding is 6dp smaller)
+        // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
+        // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
+        val queueSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
+        }
+        val queueHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        queueHeader.addView(text("Queue", 13f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, dp(34), 1f))
+        queueHeader.addView(action("Clear", false) {
+            playbackQueue = emptyList()
+            playbackOrder = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
+            persistQueueState()
+            renderQueueRows()
+            Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
+        }, LinearLayout.LayoutParams(dp(70), dp(30)))
+        queueHeader.addView(albumBtn, LinearLayout.LayoutParams(dp(48), dp(34)))
+        queueSection.addView(queueHeader, LinearLayout.LayoutParams(-1, dp(34)))
+        val queueHost = EdgeCutLayout(this)
+        queueScrollHost = queueHost
+        queueSection.addView(queueHost, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) })
+        bottomDock.addView(queueSection, LinearLayout.LayoutParams(-1, oldInfoBlockPx + dp(14) + dp(40)))
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
         val stack = LinearLayout(this).apply {
@@ -1713,6 +1696,18 @@ class MainActivity : Activity() {
         queueRowsSig = Int.MIN_VALUE
         // The rows of the queue window: they are moved into the floating window while it is open (see openQueueWindow).
         queueRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(12)) }
+        // Hifi 3.0 simplified 14: the rows now stay in the queue section of Now Playing (no floating window any more)
+        queueScrollHost?.let { host ->
+            val scroll = ScrollView(this).apply {
+                clipToPadding = false
+                isFillViewport = false
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                isVerticalScrollBarEnabled = false
+                addView(queueRows, ViewGroup.LayoutParams(-1, -2))
+            }
+            host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            host.configureFade(true, dp(40), 0)
+        }
         // The mini player lives on the Album page, at the bottom (see show()).
         queueMiniHost = FrameLayout(this).apply {
             setPadding(dp(16), 0, dp(16), bottomInsetPx + dp(8))

@@ -1121,3 +1121,9 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 13 (versionCode 386), from simplified 12
 - Build 12 crashed at start on his phone (restart no help); cause not found by reading (only change = Now Playing dock order + measure of the info lines). 13 = 12 layout with the measuring wrapped in try/catch (fallback 46dp) AND a crash writer: any uncaught exception is saved to Android/data/id.hifi.player.simplified/files/crash.txt (file manager). If 13 still crashes, ask him for that file.
+
+## Hifi 3.0 simplified 14 (versionCode 387), from simplified 13 (13 = "aman", the crash of 12 was gone; cause = probably the unguarded measure)
+- Swipe left/right between Now Playing and Album: he said NOT yet ("jangan beri swipe dulu"), not built.
+- Theme icon and queue icon removed from Now Playing (theme icon refresh code is null-safe). Only the album icon stays, now at the right end of the queue header, right of "Clear".
+- Queue section under the controls (same height as the old info spacer + icon row, so nothing above moves): header "Queue" left, Clear + album icon right; the rows are the same queueRows as the old queue window (same look as the song list); top = plain cut under the header, bottom = EdgeCutLayout fade (40dp, like the Album tab). openQueueWindow() is unused now (left in code).
+- Info lines 5dp lower (topMargin 13) = the same gap under the progress bar as title block -> progress.
