@@ -1386,25 +1386,10 @@ class MainActivity : Activity() {
      */
     private var themeSwitchPending = false
 
+    /** Hifi 3.0 simplified 5: Light (black ink) or Dark (white ink) by contrast against the dominant colour of the cover = the colour of the veil. */
     private fun coverWantsLight(): Boolean? {
-        val soft = darkBackdropBitmap?.takeIf { !it.isRecycled } ?: return null
-        var sumAll = 0.0; var nAll = 0
-        var sumLit = 0.0; var nLit = 0
-        var y = 0
-        while (y < soft.height) {
-            var x = 0
-            while (x < soft.width) {
-                val p = soft.getPixel(x, y)
-                val l = (0.299 * ((p shr 16) and 0xFF) + 0.587 * ((p shr 8) and 0xFF) + 0.114 * (p and 0xFF)) / 255.0
-                sumAll += l; nAll++
-                if (l >= 0.12) { sumLit += l; nLit++ }
-                x += 4
-            }
-            y += 4
-        }
-        if (nAll == 0) return null
-        val lum = if (nLit >= nAll * 0.15) sumLit / nLit else sumAll / nAll
-        return lum >= 0.50
+        val dom = BackdropBlur.dominantColor(darkBackdropBitmap) ?: return null
+        return BackdropBlur.prefersDarkInk(dom)
     }
 
     private fun adaptThemeToCover() {

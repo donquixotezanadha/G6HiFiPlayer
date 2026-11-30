@@ -73,10 +73,47 @@ internal object BackdropBlur {
      * grey covers with a small coloured detail stay exactly neutral (the v2.22 fix), colourful covers get a dark (Dark) or pastel (Light) tint
      * of their own colour, growing smoothly with the mean colourfulness of the blurred cover.
      */
+    /**
+     * Hifi 3.0 simplified 5: the dominant colour by AREA, the way Android's media notification does it (Palette: the most populous swatch).
+     * Pixels are put in 512 colour boxes (3 bits per channel) and the box with the most pixels wins; its real average colour is returned.
+     * Black, white and grey count like any colour: a mostly black cover gives black, a cream cover gives cream.
+     */
+    fun dominantColor(soft: Bitmap?): Int? {
+        if (soft == null || soft.isRecycled || soft.width <= 0 || soft.height <= 0) return null
+        val cnt = IntArray(512); val sr = LongArray(512); val sg = LongArray(512); val sb = LongArray(512)
+        var y = 0
+        while (y < soft.height) {
+            var x = 0
+            while (x < soft.width) {
+                val p = soft.getPixel(x, y)
+                val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
+                val k = ((r shr 5) shl 6) or ((g shr 5) shl 3) or (b shr 5)
+                cnt[k]++; sr[k] += r.toLong(); sg[k] += g.toLong(); sb[k] += b.toLong()
+                x += 2
+            }
+            y += 2
+        }
+        var best = -1; var bestN = 0
+        for (k in 0 until 512) if (cnt[k] > bestN) { bestN = cnt[k]; best = k }
+        if (best < 0) return null
+        return android.graphics.Color.rgb((sr[best] / bestN).toInt(), (sg[best] / bestN).toInt(), (sb[best] / bestN).toInt())
+    }
+
+    /** Hifi 3.0 simplified 5: true when black ink reads better than white on [colour] (WCAG contrast, the choice Android's notification makes). */
+    fun prefersDarkInk(colour: Int): Boolean {
+        fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
+        val l = 0.2126 * lin(android.graphics.Color.red(colour)) + 0.7152 * lin(android.graphics.Color.green(colour)) + 0.0722 * lin(android.graphics.Color.blue(colour))
+        return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05)   // contrast with black >= contrast with white
+    }
+
     fun veilColor(soft: Bitmap?, light: Boolean): Int {
-        // Hifi 3.0 simplified 4: pure veil, independent of the cover (like plain Android 9, plus the blur underneath): Light = white 90%, Dark = black 82%,
-        // no cover tint and no strength that follows the cover. The old cover-dependent code below is kept but no longer reached.
-        if (SIMPLE_VEIL) return if (light) 0xE6FFFFFF.toInt() else 0xD1000000.toInt()
+        // Hifi 3.0 simplified 5: the veil IS the dominant colour of the cover (like the Android 9 media notification: background = the most populous
+        // colour of the artwork, ink white or black by contrast). Strong (84%), the blur still shows through. No grey/white/black neutral veil,
+        // no cover-dependent strength. A cover without any picture keeps the plain white / black veil. The old code below is no longer reached.
+        if (SIMPLE_VEIL) {
+            val dom = dominantColor(soft) ?: return if (light) 0xD6FFFFFF.toInt() else 0xD6000000.toInt()
+            return (0xD6 shl 24) or (dom and 0xFFFFFF)
+        }
         val neutralAlpha = if (light) lightVeilAlpha(soft) else darkVeilAlpha(soft)
         val neutral = if (light) 0xFFFFFF else 0x000000
         if (soft == null || soft.isRecycled) return (neutralAlpha shl 24) or neutral
