@@ -1110,3 +1110,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 - "+" (track lists) and "x" (queue) buttons have no background: ACTION_GREY (fixed 8E8E98) is now = ICON_SOFT (same readable icon colour). retintPages also refreshes the playing marks so these colours follow the cover.
 - One rule for floating windows, album page buttons and the mini player: floatingColor = veil colour (dominant cover colour) with FLOAT_ACCENT = 14% of the accent colour mixed in, opaque (soft step from the page). Replaces: Dark = darkened cover colour, Light = pastel / grey mix. Tune FLOAT_ACCENT (higher = more contrast).
 - CARD / ART / LINE (other surfaces) untouched.
+
+## Hifi 3.0 simplified 11 (versionCode 384), from simplified 10
+- Widgets now follow the app colour rules: veil colour = dominant colour of the saved cover (syncVeil, cached by file time); secondary text (artist, album, times) and the placeholder icon use BackdropBlur.readableInk (75% / 65%, contrast 4.5 / 3.0); card and play-button box colour = veil + 14% accent (softWindow, same as the app's floatingColor). Rule functions shared in BackdropBlur (readableInk, softWindow). WIDGET_RENDER_VERSION 255 -> 256 forces a full redraw.
+- Not changed in widgets: main title/icon ink, unplayed progress line (white / black 18%), accent of play icons. Remove and re-add widgets after install if the launcher keeps the old look.

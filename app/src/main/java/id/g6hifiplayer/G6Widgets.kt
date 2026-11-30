@@ -92,7 +92,7 @@ object G6Widgets {
     private const val K_TINT_LIGHT = "tint_light"      // Hifi 2.6: Light pastel of the cover colour (cards, buttons, veil)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 255
+    private const val WIDGET_RENDER_VERSION = 256
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -103,7 +103,30 @@ object G6Widgets {
     @Volatile private var progressEndNow: Int? = null
     @Volatile private var tintNow = AlbumAccent.DEFAULT_LIGHT_TINT   // Hifi 2.6: Light pastel, for the blur widget veil
 
+    // Hifi 3.0 simplified 11: widgets use the same colour rules as the app: veil colour = dominant colour of the saved cover (cached by file time),
+    // secondary text / icons readable on it, card / button colour = veil + 14% accent.
+    @Volatile private var veilNow = 0
+    private var veilStamp = -1L
+    private fun syncVeil(context: Context) {
+        val f = File(context.filesDir, ART_FILE)
+        val stamp = if (f.exists()) f.lastModified() else 0L
+        if (stamp == veilStamp) return
+        veilStamp = stamp
+        veilNow = 0
+        if (stamp == 0L) return
+        val raw = try { BitmapFactory.decodeFile(f.absolutePath) } catch (_: Throwable) { null } ?: return
+        val soft = BackdropBlur.soft(raw)
+        raw.recycle()
+        veilNow = BackdropBlur.dominantColor(soft) ?: 0
+        soft?.recycle()
+    }
+    private fun bgNow(light: Boolean) = if (veilNow == 0) (if (light) Color.WHITE else Color.BLACK) else veilNow
+    private fun mutedNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.75f, 4.5)
+    private fun iconSoftNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.65f, 3.0)
+    private fun softCardNow(light: Boolean) = BackdropBlur.softWindow(bgNow(light), accentNow, 0.14f)
+
     private fun syncAccent(context: Context, light: Boolean) {
+        syncVeil(context)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.contains(K_ACCENT) || !prefs.contains(K_TINT_LIGHT)) {
             // Saved by an older build: work it out once from the saved cover.
@@ -423,9 +446,9 @@ object G6Widgets {
             setTextViewText(R.id.w_title, title)
             setTextViewText(R.id.w_artist, artist)
             setTextColor(R.id.w_title, if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt())
-            setTextColor(R.id.w_artist, if (light) 0xFF484855.toInt() else 0xFFA4A4B2.toInt())
+            setTextColor(R.id.w_artist, mutedNow(light))
             // Hifi 2.62: Classic UI: the card has the mini player / floating window colour (Dark 0xFF1E1E1E, Light 0xFFDADADD), not the cover accent
-            setInt(R.id.w_card_bg, "setColorFilter", if (isClassicUi(context)) (if (light) BackdropBlur.cardLight() else BackdropBlur.windowDark()) else cardColorNow)   // Hifi 2.1: darkened accent colour of the cover (Light: grey 0xFFDADADD)
+            setInt(R.id.w_card_bg, "setColorFilter", if (isClassicUi(context)) (if (light) BackdropBlur.cardLight() else BackdropBlur.windowDark()) else softCardNow(light))   // Hifi 2.1: darkened accent colour of the cover (Light: grey 0xFFDADADD)
             if (isClassicUi(context)) setViewPadding(R.id.w_card, (12 * density).toInt(), (10 * density).toInt(), (14 * density).toInt(), (10 * density).toInt())   // Hifi 2.72: Classic: play button 8dp further right (end padding 22 -> 14dp)
             val iconTint = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
             setViewVisibility(R.id.w_artist, if (hasTrack && artist.isNotEmpty()) View.VISIBLE else View.GONE)
@@ -442,7 +465,7 @@ object G6Widgets {
         RemoteViews(context.packageName, R.layout.g6_widget_2x2).apply {
             setImageViewBitmap(R.id.w_art, cover)
             setImageViewResource(R.id.w_play, if (playing) UiIcons.pick(R.drawable.g6_w_ic_pause_2x2) else UiIcons.pick(R.drawable.g6_w_ic_play_2x2))
-            setInt(R.id.w_play_bg, "setColorFilter", cardColorNow)   // Hifi 2.1: button box = darkened accent colour of the cover
+            setInt(R.id.w_play_bg, "setColorFilter", softCardNow(light))   // Hifi 2.1: button box = darkened accent colour of the cover
             setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 2.31: every widget control uses the accent like the mini player
             setInt(R.id.w_play, "setBackgroundResource", if (light) R.drawable.g6_w_rip_round14_l else R.drawable.g6_w_rip_round14_d)   // Hifi 2.73 classic 70: ripple instead of the pressed pill
             setOnClickPendingIntent(R.id.w_play, actionIntent(context, G6Widget2x2Provider::class.java, 2202, "toggle"))
@@ -464,7 +487,7 @@ object G6Widgets {
         setViewPadding(R.id.w_gap1, 0, gap, 0, 0)
         setViewPadding(R.id.w_gap2, 0, gap, 0, 0)
         val ink = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
-        val muted = if (light) 0xFF484855.toInt() else 0xFFA4A4B2.toInt()
+        val muted = mutedNow(light)
         setTextViewText(R.id.w_title, title)
         setTextViewText(R.id.w_artist, artist)
         setViewVisibility(R.id.w_artist, if (hasTrack && artist.isNotEmpty()) View.VISIBLE else View.GONE)
@@ -493,7 +516,7 @@ object G6Widgets {
         context: Context, title: String, artist: String, album: String, hasTrack: Boolean, cover: Bitmap, light: Boolean
     ): RemoteViews = RemoteViews(context.packageName, R.layout.g6_widget_simple_4x1).apply {
         val ink = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
-        val muted = if (light) 0xFF484855.toInt() else 0xFFA4A4B2.toInt()
+        val muted = mutedNow(light)
         setImageViewBitmap(R.id.w_art, cover)
         setTextViewText(R.id.w_title, title)
         setTextViewText(R.id.w_artist, artist)
@@ -590,7 +613,7 @@ object G6Widgets {
         setViewPadding(R.id.w_gap1, 0, gap, 0, 0)
         setViewPadding(R.id.w_gap2, 0, gap, 0, 0)
         val ink = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
-        val muted = if (light) 0xFF484855.toInt() else 0xFFA4A4B2.toInt()
+        val muted = mutedNow(light)
         setBlurBackground(background)
         setImageViewBitmap(R.id.w_art, cover)
         setTextViewText(R.id.w_title, title)
@@ -635,7 +658,7 @@ object G6Widgets {
         playing: Boolean, position: Int, duration: Int, background: Bitmap, light: Boolean
     ): RemoteViews = RemoteViews(context.packageName, R.layout.g6_widget_blur_4x1).apply {
         val ink = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
-        val muted = if (light) 0xFF484855.toInt() else 0xFFA4A4B2.toInt()
+        val muted = mutedNow(light)
         setBlurBackground(background)
         setTextViewText(R.id.w_title, title)
         setTextViewText(R.id.w_artist, artist)
@@ -649,7 +672,7 @@ object G6Widgets {
         setViewPadding(R.id.w_play_box, 0, pad, 0, pad)
         setViewPadding(R.id.w_left, 0, pad, 0, pad)   // Hifi 1.77: title top = square top, progress bottom = square bottom
         setViewPadding(R.id.w_play, iconPad, iconPad, iconPad, iconPad)
-        setImageViewBitmap(R.id.w_play_bg, playSquare(cardColorNow))
+        setImageViewBitmap(R.id.w_play_bg, playSquare(softCardNow(light)))
         setImageViewResource(R.id.w_play, if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
         setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 2.31: every widget control uses the accent like the mini player
         setImageViewBitmap(R.id.w_progress, progressBitmap(
@@ -794,7 +817,7 @@ object G6Widgets {
         val radius = size * fraction
         canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
         context.getDrawable(R.drawable.ic_stat_music)?.mutate()?.let { icon ->
-            icon.setTint(if (light) 0xFF484855.toInt() else 0xFF8E8E98.toInt())
+            icon.setTint(iconSoftNow(light))
             val pad = (size * 0.14f).toInt()
             icon.setBounds(pad, pad, size - pad, size - pad)
             icon.draw(canvas)

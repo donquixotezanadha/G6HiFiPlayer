@@ -109,6 +109,27 @@ internal object BackdropBlur {
         return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
     }
 
+    /**
+     * Hifi 3.0 simplified 11: the readable-colour rules of the app, shared with the widgets. [bg] = the veil colour (dominant cover colour); [light] = black ink.
+     * Ink mixed into bg at [frac] and raised in 5% steps until the contrast against bg reaches [minContrast].
+     */
+    fun readableInk(bg: Int, light: Boolean, frac: Float, minContrast: Double): Int {
+        val ink = if (light) 0xFF171720.toInt() else android.graphics.Color.WHITE
+        fun mix(t: Float) = android.graphics.Color.rgb(
+            (android.graphics.Color.red(bg) * (1 - t) + android.graphics.Color.red(ink) * t).toInt().coerceIn(0, 255),
+            (android.graphics.Color.green(bg) * (1 - t) + android.graphics.Color.green(ink) * t).toInt().coerceIn(0, 255),
+            (android.graphics.Color.blue(bg) * (1 - t) + android.graphics.Color.blue(ink) * t).toInt().coerceIn(0, 255))
+        var f = frac; var c = mix(f)
+        while (contrast(c, bg) < minContrast && f < 1f) { f = minOf(1f, f + 0.05f); c = mix(f) }
+        return c or 0xFF000000.toInt()
+    }
+
+    /** Hifi 3.0 simplified 11: window / mini player / widget card colour = bg with [share] of the accent mixed in (same rule as the app's floatingColor). */
+    fun softWindow(bg: Int, accent: Int, share: Float): Int = android.graphics.Color.rgb(
+        (android.graphics.Color.red(bg) * (1 - share) + android.graphics.Color.red(accent) * share).toInt().coerceIn(0, 255),
+        (android.graphics.Color.green(bg) * (1 - share) + android.graphics.Color.green(accent) * share).toInt().coerceIn(0, 255),
+        (android.graphics.Color.blue(bg) * (1 - share) + android.graphics.Color.blue(accent) * share).toInt().coerceIn(0, 255)) or 0xFF000000.toInt()
+
     /** Hifi 3.0 simplified 5: true when black ink reads better than white on [colour] (WCAG contrast, the choice Android's notification makes). */
     fun prefersDarkInk(colour: Int): Boolean {
         fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
