@@ -1096,3 +1096,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 7 (versionCode 380), from simplified 6
 - Red cover (Hoobastank "Greatest Hits", screenshot): black ink on red looked wrong, he wants red under the Dark rule (white ink). prefersDarkInk now: black ink only when the relative luminance of the dominant colour is >= 0.30 (was the WCAG tie ~0.18). Everything else unchanged (veil 75% from simplified 6).
+
+## Hifi 3.0 simplified 8 (versionCode 381), from simplified 7
+- BackdropBlur.SATURATION 1.3 -> 1.0: the blurred cover (app backdrop, widgets) and the dominant colour of the veil are taken without the extra colour strength Blur had. Nothing else changed. Accent colours (AlbumAccent) untouched.

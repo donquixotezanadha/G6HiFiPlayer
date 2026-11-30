@@ -11,7 +11,7 @@ internal object BackdropBlur {
     const val PASSES = 2
     private const val SIDE = 96
     /** Hifi 2.56: colour strength of the blurred cover (1.0 = as the cover, brightness kept). Grey stays grey. */
-    const val SATURATION = 1.3f
+    const val SATURATION = 1.0f   // Hifi 3.0 simplified 8: no extra colour strength (was 1.3 in Blur)
     /** Hifi 3.0 simplified 4: true = fixed pure veil (see veilColor). */
     const val SIMPLE_VEIL = true
 
