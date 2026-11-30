@@ -1075,3 +1075,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 - App id id.hifi.player.simplified (installs next to Blur / Classic / Round). Step 1 of a slow simplification.
 - Adaptive veil: Light/Dark is chosen by the cover (mean brightness of the blurred cover: >= 0.58 Light, <= 0.42 Dark, in between keeps the current mode; no cover = unchanged). Done through the existing setLightTheme (UI rebuilt, player untouched, widgets re-rendered). Not applied for provisional thumbnails.
 - Theme function removed: the theme icon stays visible (sun/moon shows the current mode) but is no longer clickable. Setting-page theme buttons were already unattached.
+
+## Hifi 3.0 simplified 2 (versionCode 375), from simplified 1
+- Reading: one limit 0.50 (no dead band); mean brightness of the blurred cover ignores near-black samples (<0.12) unless under 15% is not black.
+- Smoothness: switch delayed 260 ms and re-read after the delay; old screen kept as a picture on top and faded out in 260 ms while the new theme is built underneath (crossfadeTheme). Option 3 (colour tween without rebuild) not done.

@@ -1379,27 +1379,63 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Hifi 3.0 simplified 1: adaptive veil. Light or Dark is no longer chosen by hand: a bright blurred cover gets the light veil (white, dark ink),
-     * a dark cover the dark veil (black, white ink). Mean brightness of the blurred cover with a dead band (0.42 - 0.58) so a mid-grey cover keeps the
-     * current mode instead of flipping back and forth. No cover = unchanged. The switch itself is the existing setLightTheme (UI rebuilt, player untouched).
+     * Hifi 3.0 simplified 2: adaptive veil, better reading. One limit at 0.50 (no dead band, no "keep the last mode"). The mean brightness of the
+     * blurred cover ignores near-black samples (brightness < 0.12) so a big black picture on a cream / pastel cover no longer pulls it dark;
+     * if less than 15% of the cover is not black the plain mean is used. No cover = unchanged. The switch is delayed 260 ms (the track change
+     * animation finishes first) and the target is read again when the delay ends, so two quick tracks end in one switch at most.
      */
-    private fun adaptThemeToCover() {
-        val soft = darkBackdropBitmap?.takeIf { !it.isRecycled } ?: return
-        var sum = 0.0; var n = 0
+    private var themeSwitchPending = false
+
+    private fun coverWantsLight(): Boolean? {
+        val soft = darkBackdropBitmap?.takeIf { !it.isRecycled } ?: return null
+        var sumAll = 0.0; var nAll = 0
+        var sumLit = 0.0; var nLit = 0
         var y = 0
         while (y < soft.height) {
             var x = 0
             while (x < soft.width) {
                 val p = soft.getPixel(x, y)
-                sum += (0.299 * ((p shr 16) and 0xFF) + 0.587 * ((p shr 8) and 0xFF) + 0.114 * (p and 0xFF)) / 255.0
-                n++; x += 4
+                val l = (0.299 * ((p shr 16) and 0xFF) + 0.587 * ((p shr 8) and 0xFF) + 0.114 * (p and 0xFF)) / 255.0
+                sumAll += l; nAll++
+                if (l >= 0.12) { sumLit += l; nLit++ }
+                x += 4
             }
             y += 4
         }
-        if (n == 0) return
-        val lum = sum / n
-        val want = if (lum >= 0.58) true else if (lum <= 0.42) false else lightTheme
-        if (want != lightTheme) window.decorView.post { if (!isFinishing && !themeAnimating) setLightTheme(want) }
+        if (nAll == 0) return null
+        val lum = if (nLit >= nAll * 0.15) sumLit / nLit else sumAll / nAll
+        return lum >= 0.50
+    }
+
+    private fun adaptThemeToCover() {
+        val want = coverWantsLight() ?: return
+        if (want == lightTheme || themeSwitchPending) return
+        themeSwitchPending = true
+        window.decorView.postDelayed({
+            themeSwitchPending = false
+            val now = coverWantsLight() ?: return@postDelayed
+            if (!isFinishing && !themeAnimating && now != lightTheme) crossfadeTheme(now)
+        }, 260L)
+    }
+
+    /** Hifi 3.0 simplified 2: the old screen stays on top as a picture while the new theme is built underneath, then fades out (260 ms). */
+    private fun crossfadeTheme(enabled: Boolean) {
+        val decor = window.decorView as? android.view.ViewGroup
+        val w = decor?.width ?: 0
+        val h = decor?.height ?: 0
+        val shot = if (decor == null || w <= 0 || h <= 0) null else try {
+            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { decor.draw(android.graphics.Canvas(it)) }
+        } catch (_: Throwable) { null }
+        if (decor == null || shot == null) { setLightTheme(enabled); return }
+        themeAnimating = true
+        val overlay = ImageView(this).apply { setImageBitmap(shot); isClickable = true }
+        decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
+        setLightTheme(enabled)
+        overlay.post {
+            overlay.animate().alpha(0f).setDuration(260L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f))
+                .withEndAction { decor.removeView(overlay); shot.recycle(); themeAnimating = false }
+                .start()
+        }
     }
 
     private fun setLightTheme(enabled: Boolean) {
