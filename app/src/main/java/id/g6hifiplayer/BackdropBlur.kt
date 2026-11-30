@@ -103,7 +103,9 @@ internal object BackdropBlur {
     fun prefersDarkInk(colour: Int): Boolean {
         fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
         val l = 0.2126 * lin(android.graphics.Color.red(colour)) + 0.7152 * lin(android.graphics.Color.green(colour)) + 0.0722 * lin(android.graphics.Color.blue(colour))
-        return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05)   // contrast with black >= contrast with white
+        // simplified 7: biased towards white ink (Dark rule): black ink only from relative luminance 0.30 (the plain WCAG tie is 0.18, which put black ink
+        // on vivid red). Red, saturated blue / purple / dark orange now get white ink; yellow, light green, cyan, pastel, cream, white keep black ink.
+        return l >= 0.30
     }
 
     fun veilColor(soft: Bitmap?, light: Boolean): Int {

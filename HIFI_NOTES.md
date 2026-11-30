@@ -1093,3 +1093,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 6 (versionCode 379), from simplified 5
 - He said 5 is "perfect, almost right in all conditions"; only wants the blurred cover more visible. Veil strength 84% -> 75% (0xD6 -> 0xC0), nothing else changed. Tune further with "kurang / lebihkan".
+
+## Hifi 3.0 simplified 7 (versionCode 380), from simplified 6
+- Red cover (Hoobastank "Greatest Hits", screenshot): black ink on red looked wrong, he wants red under the Dark rule (white ink). prefersDarkInk now: black ink only when the relative luminance of the dominant colour is >= 0.30 (was the WCAG tie ~0.18). Everything else unchanged (veil 75% from simplified 6).
