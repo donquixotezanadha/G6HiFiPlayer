@@ -12,6 +12,8 @@ internal object BackdropBlur {
     private const val SIDE = 96
     /** Hifi 2.56: colour strength of the blurred cover (1.0 = as the cover, brightness kept). Grey stays grey. */
     const val SATURATION = 1.3f
+    /** Hifi 3.0 simplified 4: true = fixed pure veil (see veilColor). */
+    const val SIMPLE_VEIL = true
 
     /**
      * Hifi 2.8: strength (alpha) of the white veil in Light. 70% (0xB3) as before, but over a mostly black cover the veil grows up to 85%
@@ -72,6 +74,9 @@ internal object BackdropBlur {
      * of their own colour, growing smoothly with the mean colourfulness of the blurred cover.
      */
     fun veilColor(soft: Bitmap?, light: Boolean): Int {
+        // Hifi 3.0 simplified 4: pure veil, independent of the cover (like plain Android 9, plus the blur underneath): Light = white 90%, Dark = black 82%,
+        // no cover tint and no strength that follows the cover. The old cover-dependent code below is kept but no longer reached.
+        if (SIMPLE_VEIL) return if (light) 0xE6FFFFFF.toInt() else 0xD1000000.toInt()
         val neutralAlpha = if (light) lightVeilAlpha(soft) else darkVeilAlpha(soft)
         val neutral = if (light) 0xFFFFFF else 0x000000
         if (soft == null || soft.isRecycled) return (neutralAlpha shl 24) or neutral

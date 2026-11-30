@@ -1083,3 +1083,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 3 (versionCode 376), from simplified 2
 - Bug fixed: the theme switch rebuilt the UI and buildUi always ends on Now Playing, so a flip while on the album page threw him to Now Playing. setLightTheme now returns to the page he was on (show(keepPage)); selectedAlbum is kept, so an opened album stays open. Only Play album leaves the album page.
 - Smoother: the crossfade starts after the first drawn frame of the new UI (+60 ms), 340 ms.
+
+## Hifi 3.0 simplified 4 (versionCode 377), from simplified 3
+- Pure veil like Android 9 + blur: veil no longer depends on the cover (no tint, no cover-dependent strength). Light = white 90% (0xE6), Dark = black 82% (0xD1). Shared by player and widgets (veilColor). Old code kept behind BackdropBlur.SIMPLE_VEIL.
