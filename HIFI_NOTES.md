@@ -1118,3 +1118,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 12 (versionCode 385), from simplified 11
 - Now Playing dock order is now: title block (+ Hi-Res logo) - time labels / progress bar - INFO lines (format line + route verdict) - transport controls - spacer - icon row. The controls and the icon row stay exactly where they were (an empty Space as tall as the old info block, measured at build, replaces the info lines under the controls); the title block, the Hi-Res logo and the progress bar rise by the height of the info lines, the gap title block -> time labels is 14dp (was 26dp).
 - Long press on the info lines (MD5 log) unchanged. Icon row (theme icon display, queue, album) still there; his plan for later: remove the icon row and merge the Now Playing area below the info into the queue (not started).
+
+## Hifi 3.0 simplified 13 (versionCode 386), from simplified 12
+- Build 12 crashed at start on his phone (restart no help); cause not found by reading (only change = Now Playing dock order + measure of the info lines). 13 = 12 layout with the measuring wrapped in try/catch (fallback 46dp) AND a crash writer: any uncaught exception is saved to Android/data/id.hifi.player.simplified/files/crash.txt (file manager). If 13 still crashes, ask him for that file.

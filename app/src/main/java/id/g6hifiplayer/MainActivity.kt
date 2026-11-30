@@ -445,6 +445,18 @@ class MainActivity : Activity() {
         val savedLightTheme = getPreferences(MODE_PRIVATE).getBoolean("light_theme", true)
         setTheme(if (savedLightTheme) R.style.Theme_G6HiFiPlayer else R.style.Theme_G6HiFiPlayer_Dark)
         super.onCreate(savedInstanceState)
+        // Hifi 3.0 simplified 13: a crash is written to a plain text file (Android/data/<app id>/files/crash.txt, readable with the file manager) before the app closes
+        try {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            val crashFile = java.io.File(getExternalFilesDir(null) ?: filesDir, "crash.txt")
+            Thread.setDefaultUncaughtExceptionHandler { t, e ->
+                try {
+                    val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw))
+                    crashFile.writeText(java.util.Date().toString() + "  thread=" + t.name + "\n" + sw.toString())
+                } catch (_: Throwable) {}
+                previous?.uncaughtException(t, e)
+            }
+        } catch (_: Throwable) {}
         AudioPathLog.init(this)   // Hifi 1.40
         lightTheme = savedLightTheme
         classicUi = false   // Hifi 3.0 blur 3: the Blur (Adaptive) look
@@ -1007,8 +1019,11 @@ class MainActivity : Activity() {
         // an empty spacer as tall as the old info block (measured here) takes the place the info lines had under the controls.
         val infoSpec = View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.widthPixels - 2 * dp(DOCK_SIDE_PAD_DP), View.MeasureSpec.EXACTLY)
         val unspec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        audioInfoInline.measure(infoSpec, unspec); audioStatusInline.measure(infoSpec, unspec)
-        val oldInfoBlockPx = dp(10) + audioInfoInline.measuredHeight + audioStatusInline.measuredHeight + dp(2)
+        // simplified 13: the measuring must never be able to stop the app from starting; any problem = a fixed 46dp block (about the measured size)
+        val oldInfoBlockPx = try {
+            audioInfoInline.measure(infoSpec, unspec); audioStatusInline.measure(infoSpec, unspec)
+            (dp(10) + audioInfoInline.measuredHeight + audioStatusInline.measuredHeight + dp(2)).coerceIn(dp(30), dp(70))
+        } catch (_: Throwable) { dp(46) }
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
         bottomDock.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply {
