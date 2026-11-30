@@ -99,6 +99,16 @@ internal object BackdropBlur {
         return android.graphics.Color.rgb((sr[best] / bestN).toInt(), (sg[best] / bestN).toInt(), (sb[best] / bestN).toInt())
     }
 
+    /** Hifi 3.0 simplified 9: WCAG relative luminance and contrast ratio. */
+    fun luminance(colour: Int): Double {
+        fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(android.graphics.Color.red(colour)) + 0.7152 * lin(android.graphics.Color.green(colour)) + 0.0722 * lin(android.graphics.Color.blue(colour))
+    }
+    fun contrast(a: Int, b: Int): Double {
+        val la = luminance(a); val lb = luminance(b)
+        return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+    }
+
     /** Hifi 3.0 simplified 5: true when black ink reads better than white on [colour] (WCAG contrast, the choice Android's notification makes). */
     fun prefersDarkInk(colour: Int): Boolean {
         fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }

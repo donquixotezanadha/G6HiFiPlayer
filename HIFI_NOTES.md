@@ -1099,3 +1099,9 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 8 (versionCode 381), from simplified 7
 - BackdropBlur.SATURATION 1.3 -> 1.0: the blurred cover (app backdrop, widgets) and the dominant colour of the veil are taken without the extra colour strength Blur had. Nothing else changed. Accent colours (AlbumAccent) untouched.
+
+## Hifi 3.0 simplified 9 (versionCode 382), from simplified 8
+- Problem (his screenshots, red Hoobastank and rosy Simple Plan): secondary text and icons were fixed bluish greys (MUTED A4A4B2 / ICON_SOFT 93939F in Dark), unreadable on a coloured veil.
+- MUTED / ICON_SOFT are now computed: main ink (white, or 171720 in Light) mixed into the veil colour (= dominant cover colour) at 75% (text) / 65% (icons), raised in 5% steps until WCAG contrast vs the veil colour >= 4.5 (text) / 3.0 (icons). Verdict green / orange (info line) moved toward white (Dark) / black (Light) until contrast 4.5 (capped, red veil + orange can not reach it).
+- applyPlayerPalette now also re-applies when these colours change (appliedInkSig), because it used to skip when only the theme was the same.
+- Not changed: progress track (white / black 18%), orange rows of LOG AUDIO PATH, main text, veil, Light/Dark rule.

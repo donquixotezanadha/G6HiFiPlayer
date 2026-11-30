@@ -128,6 +128,7 @@ class MainActivity : Activity() {
     private val darkDrawables = mutableListOf<DarkBackdropDrawable>()
     /** True when the surface is light and the ink is dark (drives the status/navigation bar icon style). */
     private var lightTheme = false
+    private var appliedInkSig: Int? = null
     // Build 3.08: show the startup splash only on the Activity's first creation, not on theme rebuilds.
     private var startupSplashShown = false
     private var startupSplashView: FrameLayout? = null   // Hifi 2.73 classic 123: while the splash is on screen the Now Playing cover is placed at once (no fade / slide-up under the dissolving splash)
@@ -145,8 +146,36 @@ class MainActivity : Activity() {
     private fun backdropVeil(): Int = if (lightTheme) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()
     private val WHITE get() = if (lightTheme) 0xFF171720.toInt() else playerInk
     // Hifi 1.22: Light grey text 0xFF686875 -> 0xFF484855 (darker). Dark is unchanged (0xFFA4A4B2).
-    private val ICON_SOFT get() = if (lightTheme) 0xFF60606D.toInt() else 0xFF93939F.toInt()   // Hifi 2.31: theme / queue / album / gear icons, a little less dense (Light lighter, Dark darker)
-    private val MUTED get() = if (lightTheme) 0xFF484855.toInt() else 0xFFA4A4B2.toInt()
+    // Hifi 3.0 simplified 9: secondary text and icons are no longer fixed greys (they were made for a neutral surface and turned unreadable on a coloured veil).
+    // They are the main ink (white / near-black) mixed into the veil colour: text 75%, icons 65%, pushed towards the full ink until the WCAG contrast against
+    // the veil colour reaches 4.5 (text) / 3.0 (icons).
+    private val ICON_SOFT get() = readableInk(0.65f, 3.0)
+    private val MUTED get() = readableInk(0.75f, 4.5)
+    private var veilCacheFor: android.graphics.Bitmap? = null
+    private var veilCache = 0
+    /** The colour behind the text = the dominant cover colour (the veil, 75% over the blur); white / black when there is no cover. */
+    private fun veilSurface(): Int {
+        val b = darkBackdropBitmap
+        if (b !== veilCacheFor) { veilCacheFor = b; veilCache = BackdropBlur.dominantColor(b) ?: 0 }
+        return if (veilCache == 0) (if (lightTheme) Color.WHITE else Color.BLACK) else veilCache
+    }
+    private fun readableInk(frac: Float, minContrast: Double): Int {
+        val bg = veilSurface()
+        val ink = if (lightTheme) 0xFF171720.toInt() else Color.WHITE
+        var f = frac
+        var c = mixColors(bg, ink, f)
+        while (BackdropBlur.contrast(c, bg) < minContrast && f < 1f) { f = minOf(1f, f + 0.05f); c = mixColors(bg, ink, f) }
+        return c or 0xFF000000.toInt()
+    }
+    /** A fixed signal colour (verdict green / orange) moved towards black (Light) or white (Dark) until it reads on the veil (up to contrast [minContrast]). */
+    private fun readableSignal(base: Int, minContrast: Double): Int {
+        val bg = veilSurface()
+        val target = if (lightTheme) Color.BLACK else Color.WHITE
+        var f = 0f
+        var c = base
+        while (BackdropBlur.contrast(c, bg) < minContrast && f < 0.9f) { f += 0.05f; c = mixColors(base, target, f) }
+        return c or 0xFF000000.toInt()
+    }
     private var pageRoot: LinearLayout? = null
     private var tabsPaletteDirty = false
     private var paletteVersion = 0   // Hifi 2.73 classic 120: counts palette changes; the kept Album grid is only reused when it was built / re-tinted with the current palette
@@ -1030,7 +1059,7 @@ class MainActivity : Activity() {
         statusView = text("Choose a music folder or audio file to begin.", 14f, WHITE, false)
         // The no-track state is represented by the accent-colored artwork area, not the title field.
         // The views were just rebuilt: paint them with the current surface (default colour until a cover arrives).
-        appliedPlayerSurface = null
+        appliedPlayerSurface = null; appliedInkSig = null
         applyPlayerPalette(playerSurface)
     }
 
@@ -1217,8 +1246,10 @@ class MainActivity : Activity() {
     private fun applyPlayerPalette(@Suppress("UNUSED_PARAMETER") requestedSurface: Int) {
         if (!::playerBottomDock.isInitialized) return
         val targetSurface = if (lightTheme) LIGHT_SURFACE else DARK_SURFACE
-        if (appliedPlayerSurface == targetSurface) return
+        val inkSig = MUTED * 31 + ICON_SOFT   // simplified 9: the secondary colours now change with the cover, so they are part of the "already applied" check
+        if (appliedPlayerSurface == targetSurface && appliedInkSig == inkSig) return
         appliedPlayerSurface = targetSurface
+        appliedInkSig = inkSig
         playerSurface = targetSurface
         playerInk = if (lightTheme) Color.BLACK else Color.WHITE
         val ink = playerInk
@@ -1435,7 +1466,7 @@ class MainActivity : Activity() {
         if (lightTheme == enabled) return
         lightTheme = enabled
         getPreferences(MODE_PRIVATE).edit().putBoolean("light_theme", enabled).apply()
-        appliedPlayerSurface = null
+        appliedPlayerSurface = null; appliedInkSig = null
         playerSurface = if (enabled) LIGHT_SURFACE else DARK_SURFACE
         playerInk = if (enabled) Color.BLACK else Color.WHITE
         applySystemBars()
@@ -3396,8 +3427,8 @@ class MainActivity : Activity() {
         val device = if (jack) "headset" else "speaker"
         // Hifi 2.57: Light uses deeper green / orange (the bright Dark ones had almost no contrast on the pale Light backdrop);
         // the grey part (headset / speaker) is the same MUTED grey as the rest of the info text in both themes (it was the Dark grey in Light).
-        val green = if (lightTheme) 0xFF1FBF63.toInt() else 0xFF5BD98C.toInt()   // Hifi 2.73 classic 21: Light green a bit more vivid (5BD98C was too pale on pure white); Dark unchanged
-        val orange = 0xFFFFA040.toInt()   // same orange as the unmatched rows of LOG AUDIO PATH
+        val green = readableSignal(if (lightTheme) 0xFF1FBF63.toInt() else 0xFF5BD98C.toInt(), 4.5)   // Hifi 2.73 classic 21 base colours; simplified 9: moved until they read on the veil
+        val orange = readableSignal(0xFFFFA040.toInt(), 4.5)   // same orange as the unmatched rows of LOG AUDIO PATH (base); simplified 9: moved until it reads on the veil
         val grey = MUTED
         // Build 2.0: row 1 = file type + source -> output (no headset / speaker here).
         // Row 2 = route verdict + headset / speaker + a grey note about the data. Both rows are one line and scroll when too long.
