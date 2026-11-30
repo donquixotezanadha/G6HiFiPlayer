@@ -108,11 +108,11 @@ internal object BackdropBlur {
 
     fun veilColor(soft: Bitmap?, light: Boolean): Int {
         // Hifi 3.0 simplified 5: the veil IS the dominant colour of the cover (like the Android 9 media notification: background = the most populous
-        // colour of the artwork, ink white or black by contrast). Strong (84%), the blur still shows through. No grey/white/black neutral veil,
+        // colour of the artwork, ink white or black by contrast). Strong (75%, simplified 6; was 84%), the blur still shows through. No grey/white/black neutral veil,
         // no cover-dependent strength. A cover without any picture keeps the plain white / black veil. The old code below is no longer reached.
         if (SIMPLE_VEIL) {
-            val dom = dominantColor(soft) ?: return if (light) 0xD6FFFFFF.toInt() else 0xD6000000.toInt()
-            return (0xD6 shl 24) or (dom and 0xFFFFFF)
+            val dom = dominantColor(soft) ?: return if (light) 0xC0FFFFFF.toInt() else 0xC0000000.toInt()
+            return (0xC0 shl 24) or (dom and 0xFFFFFF)
         }
         val neutralAlpha = if (light) lightVeilAlpha(soft) else darkVeilAlpha(soft)
         val neutral = if (light) 0xFFFFFF else 0x000000

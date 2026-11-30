@@ -1090,3 +1090,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 5 (versionCode 378), from simplified 4
 - His meaning (corrected): NOT a pure white/black veil (simplified 4 = misunderstanding). He wants the early G6HiFiPlayer idea (Build 1.41/1.42: page colour = dominant cover colour, ink white/near-black by contrast, no theme button) in the way of the Android 9 media notification (dominant = most populous colour of the artwork, ink by contrast, fading to that colour). It was not adopted then because of the theme handling.
 - Now: veil = the dominant colour of the cover by area (BackdropBlur.dominantColor, 512 colour boxes), 84% strong, blur shows through; black/white/grey count as colours. Light/Dark (ink) = WCAG contrast of that colour (prefersDarkInk), same switch with crossfade, kept page. Windows/cards/accent unchanged for now. Old tint code behind SIMPLE_VEIL flag.
+
+## Hifi 3.0 simplified 6 (versionCode 379), from simplified 5
+- He said 5 is "perfect, almost right in all conditions"; only wants the blurred cover more visible. Veil strength 84% -> 75% (0xD6 -> 0xC0), nothing else changed. Tune further with "kurang / lebihkan".
