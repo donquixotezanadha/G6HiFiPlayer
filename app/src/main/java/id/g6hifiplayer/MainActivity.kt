@@ -291,6 +291,8 @@ class MainActivity : Activity() {
     private var queueMiniHost: FrameLayout? = null
     private var scrollFadeHost: EdgeCutLayout? = null
     private var queueSectionView: View? = null
+    private var topInfoView: View? = null
+    private var queueScrollView: ScrollView? = null
     private var queueSectionBasePx = 0
     /**
      * Hifi 3.0 simplified 15: the queue list reaches down to the bottom of the screen like the Album list does: the section grows by the dock paddings (10dp) + the
@@ -1007,17 +1009,17 @@ class MainActivity : Activity() {
             audioInfoInline.measure(infoSpec, unspec); audioStatusInline.measure(infoSpec, unspec)
             (dp(10) + audioInfoInline.measuredHeight + audioStatusInline.measuredHeight + dp(2)).coerceIn(dp(30), dp(70))
         } catch (_: Throwable) { dp(46) }
-        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        // Hifi 3.0 simplified 16: ONE reference gap G = 20dp (title block -> progress, progress -> controls, controls -> queue); the progress is 6dp lower than before (14 -> 20dp).
+        // The info lines left the dock (they sit at the top of the page now), the title block stays exactly where it was: the freed room goes to the controls (up) and the queue (taller).
+        val gapG = dp(20)
+        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG })
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
-        bottomDock.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(13)   // simplified 14: info 5dp lower = the same gap under the progress bar as between title block and progress (14dp with the 1dp bar margin)
-            gravity = Gravity.CENTER_HORIZONTAL
-        })
-        bottomDock.addView(audioStatusInline, LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); bottomMargin = dp(2)
-            gravity = Gravity.CENTER_HORIZONTAL
-        })
-        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) })
+        // simplified 16: the info lines (format line + route verdict) at the very top of the page, right under the header bar = the same top edge where the Album list is cut. Colour left as it is for now.
+        val topInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        topInfo.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(2); gravity = Gravity.CENTER_HORIZONTAL })
+        topInfo.addView(audioStatusInline, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); gravity = Gravity.CENTER_HORIZONTAL })
+        topInfoView = topInfo
+        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG - dp(1) })   // the bar has a 1dp bottom margin: the gap under the bar = G
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         val queueSection = LinearLayout(this).apply {
@@ -1039,8 +1041,9 @@ class MainActivity : Activity() {
         queueScrollHost = queueHost
         queueSection.addView(queueHost, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) })
         queueSectionView = queueSection
-        queueSectionBasePx = oldInfoBlockPx + dp(14) + dp(40)
-        bottomDock.addView(queueSection, LinearLayout.LayoutParams(-1, queueSectionBasePx))
+        // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
+        queueSectionBasePx = 2 * oldInfoBlockPx + dp(24)
+        bottomDock.addView(queueSection, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = gapG })
         updateQueueExtent()
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
@@ -1053,6 +1056,7 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        topInfoView?.let { playerPanel.addView(it, FrameLayout.LayoutParams(-1, -2, Gravity.TOP)) }   // simplified 16
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
         val classicCover = ClassicCoverView(this).apply {
@@ -1727,6 +1731,7 @@ class MainActivity : Activity() {
                 isVerticalScrollBarEnabled = false
                 addView(queueRows, ViewGroup.LayoutParams(-1, -2))
             }
+            queueScrollView = scroll
             host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
             updateQueueExtent()
         }
@@ -3798,6 +3803,9 @@ class MainActivity : Activity() {
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
+        // simplified 16: a short queue (a single chosen track) always starts at the top, and the render is written to the log (long press on the info lines) to find out why a single track did not show
+        queueScrollView?.post { if (queue.size <= 3) queueScrollView?.scrollTo(0, 0) }
+        recordDiagnostic("QUEUE_RENDER rows=" + queue.size + " current=" + currentIndex + " host=" + (queueScrollHost?.width ?: -1) + "x" + (queueScrollHost?.height ?: -1) + " list=" + queueRows.childCount)
     }
     /**
      * Hifi 1.37: the queue is a floating window like Setting and the album options: same background and corners (floatingBackground), same width
