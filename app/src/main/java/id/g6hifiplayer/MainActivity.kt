@@ -847,10 +847,9 @@ class MainActivity : Activity() {
         }
         themeIconView = themeIcon
         val themeBtn = FrameLayout(this).apply {
-            contentDescription = if (lightTheme) "Light theme (tap for Dark)" else "Dark theme (tap for Light)"
-            isClickable = true; isFocusable = true
-            setOnClickListener { switchThemeAnimated(!lightTheme, themeIconView) }
-            circleRipple()
+            // Hifi 3.0 simplified 1: the theme function is removed for now (the veil follows the cover, see adaptThemeToCover); the icon stays as a display only.
+            contentDescription = if (lightTheme) "Light (adaptive)" else "Dark (adaptive)"
+            isClickable = false; isFocusable = false
             addView(themeIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }
         val albumIcon = ImageView(this).apply {
@@ -1377,6 +1376,30 @@ class MainActivity : Activity() {
             super.onDraw(canvas)
             canvas.restoreToCount(save)
         }
+    }
+
+    /**
+     * Hifi 3.0 simplified 1: adaptive veil. Light or Dark is no longer chosen by hand: a bright blurred cover gets the light veil (white, dark ink),
+     * a dark cover the dark veil (black, white ink). Mean brightness of the blurred cover with a dead band (0.42 - 0.58) so a mid-grey cover keeps the
+     * current mode instead of flipping back and forth. No cover = unchanged. The switch itself is the existing setLightTheme (UI rebuilt, player untouched).
+     */
+    private fun adaptThemeToCover() {
+        val soft = darkBackdropBitmap?.takeIf { !it.isRecycled } ?: return
+        var sum = 0.0; var n = 0
+        var y = 0
+        while (y < soft.height) {
+            var x = 0
+            while (x < soft.width) {
+                val p = soft.getPixel(x, y)
+                sum += (0.299 * ((p shr 16) and 0xFF) + 0.587 * ((p shr 8) and 0xFF) + 0.114 * (p and 0xFF)) / 255.0
+                n++; x += 4
+            }
+            y += 4
+        }
+        if (n == 0) return
+        val lum = sum / n
+        val want = if (lum >= 0.58) true else if (lum <= 0.42) false else lightTheme
+        if (want != lightTheme) window.decorView.post { if (!isFinishing && !themeAnimating) setLightTheme(want) }
     }
 
     private fun setLightTheme(enabled: Boolean) {
@@ -3135,6 +3158,7 @@ class MainActivity : Activity() {
             // Colour comes from the cover that is on screen. A provisional thumbnail is sampled but not remembered.
             applyPlayerPalette(DARK_SURFACE)
             if (provisional) return
+            adaptThemeToCover()
             if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
         } else {
             playerCoverBitmap = null; playerCoverView?.bitmap = null; updateClassicCover(); artPlaceholder.visibility = View.VISIBLE; artPlaceholder.text = "NO COVER ART"; artPlaceholder.background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
