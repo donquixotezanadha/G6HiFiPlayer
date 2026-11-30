@@ -1079,3 +1079,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 2 (versionCode 375), from simplified 1
 - Reading: one limit 0.50 (no dead band); mean brightness of the blurred cover ignores near-black samples (<0.12) unless under 15% is not black.
 - Smoothness: switch delayed 260 ms and re-read after the delay; old screen kept as a picture on top and faded out in 260 ms while the new theme is built underneath (crossfadeTheme). Option 3 (colour tween without rebuild) not done.
+
+## Hifi 3.0 simplified 3 (versionCode 376), from simplified 2
+- Bug fixed: the theme switch rebuilt the UI and buildUi always ends on Now Playing, so a flip while on the album page threw him to Now Playing. setLightTheme now returns to the page he was on (show(keepPage)); selectedAlbum is kept, so an opened album stays open. Only Play album leaves the album page.
+- Smoother: the crossfade starts after the first drawn frame of the new UI (+60 ms), 340 ms.

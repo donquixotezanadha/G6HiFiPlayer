@@ -1431,10 +1431,18 @@ class MainActivity : Activity() {
         val overlay = ImageView(this).apply { setImageBitmap(shot); isClickable = true }
         decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
         setLightTheme(enabled)
+        // simplified 3: the fade starts only after the new UI has drawn its first frame (the rebuild used to eat the first frames of the fade), and is a little longer
         overlay.post {
-            overlay.animate().alpha(0f).setDuration(260L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f))
-                .withEndAction { decor.removeView(overlay); shot.recycle(); themeAnimating = false }
-                .start()
+            decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    decor.viewTreeObserver.removeOnPreDrawListener(this)
+                    overlay.animate().alpha(0f).setStartDelay(60L).setDuration(340L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f))
+                        .withEndAction { decor.removeView(overlay); shot.recycle(); themeAnimating = false }
+                        .start()
+                    return true
+                }
+            })
+            decor.invalidate()
         }
     }
 
@@ -1446,7 +1454,9 @@ class MainActivity : Activity() {
         playerSurface = if (enabled) LIGHT_SURFACE else DARK_SURFACE
         playerInk = if (enabled) Color.BLACK else Color.WHITE
         applySystemBars()
+        val keepPage = currentPage   // Hifi 3.0 simplified 3: buildUi always ends on Now Playing; the page the user was on (album grid / opened album) comes back at once, under the cover picture
         buildUi()
+        if (keepPage != "player") show(keepPage)
         G6Widgets.renderAll(this)
     }
 
