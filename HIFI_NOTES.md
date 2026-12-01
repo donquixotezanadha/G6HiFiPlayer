@@ -1153,3 +1153,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 20 (versionCode 393), from simplified 19
 - Counters 11sp -> 10sp (same as the info). The two info lines at the top are gone: ONE line sits between the two counters (centred, marquee if too long): "● BIT-PERFECT" (green) or "● NOT BIT-PERFECT" (orange) • source rate (-> output rate if it differs) • Headset / Speaker. The detailed reasons stay in the audio path log.
 - The audio path log opens with a single touch on a three-dots button (design of the Album tab) at the top right, at the same place as the Hi-Res logo and UNDER it (hidden while the logo shows). The old long press on the info lines is removed.
+
+## Hifi 3.0 simplified 21 (versionCode 394), from simplified 20
+- Fix of the start crash of 20 (crash.txt: NullPointerException in TextView.setText from refreshAudioInfo): the old second info line (audioStatusInline) is not attached to any layout any more, so it has no layout params and setText on it crashed. It is not written any more. Nothing else changed.

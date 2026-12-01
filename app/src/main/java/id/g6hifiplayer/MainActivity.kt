@@ -3556,7 +3556,7 @@ class MainActivity : Activity() {
         oneLine.setSpan(android.text.style.ForegroundColorSpan(color), 0, shortVerdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         oneLine.setSpan(android.text.style.ForegroundColorSpan(grey), shortVerdict.length, oneLine.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         audioInfoInline.text = oneLine
-        audioStatusInline.text = status
+        // simplified 21: audioStatusInline is no longer on screen (no layout params), setText on it crashed at start; it is not written any more
         audioInfoInline.isSelected = true
         audioStatusInline.isSelected = true
     }
