@@ -1238,3 +1238,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 42 (versionCode 415)
 - Album options window ("Play album", "Add to queue"): text glyphs replaced by icons: filled rounded play triangle (as the play button) and a "+" made from the x icon turned 45 degrees (same stroke, new ic_plus_24).
+
+## Hifi 3.0 simplified 43 (versionCode 416)
+- Icons in "Play album" / "Add to queue" 22 -> 16dp (old glyph size); the same icons also on the two buttons at the top of an opened album (flatAction).
