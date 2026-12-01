@@ -1226,3 +1226,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 39 (versionCode 412), from simplified 38 (38: pull = fine)
 - Queue page pulled up from the Album tab touched the status bar (its header 13dp from the top, Now Playing: 54dp). Cause: the page's top was measured from the content area; on the Album tab the header bar is only the status bar high (updateHeaderHeight), on Now Playing it is 42dp more, so the page came out 42dp higher (and longer). Now the top is always headerInset + 42dp - 20dp = exactly the Now Playing position, from both starting points; the bottom limit is the same too (same padding), so the page looks identical either way.
+
+## Hifi 3.0 simplified 40 (versionCode 413), from simplified 39 (39 = perfect)
+- Protection: a downward scroll of the full queue list that starts with the list NOT at its top only scrolls it up to the top and stops there (a fling too). The page closes (1:1 with the finger) only when the pull begins with the list already at its very top, i.e. with the next touch. If the list moved during a touch, reaching the top in that same touch never closes the page.

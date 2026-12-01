@@ -507,20 +507,21 @@ class MainActivity : Activity() {
         private var downY = 0f
         private var takeY = 0f
         private var takeover = false
+        private var startedAtTop = false   // simplified 40: only a pull that BEGINS with the list already at its top closes the page
         private var takeTime = 0L
         private var tracker: android.view.VelocityTracker? = null
         private val slop = minOf(android.view.ViewConfiguration.get(context).scaledTouchSlop, dp(6))   // simplified 37: a pull down starts sooner
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = ev.rawX; downY = ev.rawY; takeover = false
+                    downX = ev.rawX; downY = ev.rawY; takeover = false; startedAtTop = scrollY <= 0
                     tracker?.recycle(); tracker = android.view.VelocityTracker.obtain(); tracker?.addMovement(ev)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     tracker?.addMovement(ev)
                     if (takeover) { setQueueProgress(1f - (ev.rawY - takeY) / queueOffsetPx()); return true }
-                    if (scrollY > 0) { downX = ev.rawX; downY = ev.rawY }   // only a pull that starts at the very top counts
-                    else {
+                    if (scrollY > 0) { downX = ev.rawX; downY = ev.rawY; startedAtTop = false }   // the list moved in this touch: reaching the top ends the scroll there, the NEXT pull closes
+                    else if (startedAtTop) {
                         val dy = ev.rawY - downY
                         if (dy > slop && dy > kotlin.math.abs(ev.rawX - downX) * 1.2f) {
                             takeover = true; takeY = ev.rawY; takeTime = ev.eventTime
