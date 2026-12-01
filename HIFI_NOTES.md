@@ -1169,3 +1169,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 24 (versionCode 397), from simplified 23
 - Progress bar touch zone: a FrameLayout around the bar reaches 22dp up (gap above) and 18dp down (counters / info row); a touch anywhere in it drives the SeekBar (location mapped to the bar's centre line, parent intercept disabled) so the bar follows the finger. The bar is drawn exactly where it was (negative margins cancel the zone padding).
 - Widgets with counters (4x2 text + 4x2 blur): the progress line is on top, the counters under it (3dp gap), nothing else changed. WIDGET_RENDER_VERSION 257.
+
+## Hifi 3.0 simplified 25 (versionCode 398), from simplified 24
+- Grey circle at the left end of the progress bar on every touch of an empty spot: the Now Playing panel is clickable, so its pressed state was passed down to the non-clickable progress bar (ripple background). Fixed twice: the panel no longer dispatches pressed to its children (dispatchSetPressed) and the SeekBar has no background / foreground.

@@ -950,6 +950,7 @@ class MainActivity : Activity() {
             thumb = null
             thumbOffset = 0
             splitTrack = false
+            background = null; foreground = null   // simplified 25: the bar itself never draws a press circle
             minimumHeight = dp(28)
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -4448,6 +4449,10 @@ class MainActivity : Activity() {
     /** Now Playing panel: keeps the parent scroller from stealing its touches (same behaviour as before, without the unused swipe callbacks). */
     private inner class TouchFrameLayout(context: Context) : FrameLayout(context) {
         init { isClickable = true }
+
+        // Hifi 3.0 simplified 25: a touch on an empty spot of Now Playing presses this (clickable) panel; Android then passes the pressed state to every non-clickable child, which made the
+        // progress bar flash a grey circle at its left end. The panel no longer hands its pressed state down (the buttons keep their own).
+        override fun dispatchSetPressed(pressed: Boolean) { }
 
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
