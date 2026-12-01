@@ -1211,3 +1211,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 35 (versionCode 408), from simplified 34 (34 = perfect)
 - The whole Now Playing column (title, Hi-Res logo, 3 dots, progress, counters/info, controls, queue) is 4dp lower: STACK_BOTTOM_PAD_DP 4 -> 0 (the column is bottom anchored). The cover is not touched; the queue loses 4dp of its bottom end, which is under the fade.
+
+## Hifi 3.0 simplified 36 (versionCode 409), from simplified 35
+- Clear button background different between the two lists (screenshots: bluish on the page, brownish on Now Playing): cause found: the restyle I added in 33 sat behind the "already applied" gate of applyPlayerPalette (surface + ink signature), which does not see cover-colour changes (LINE follows albumDark), so it was skipped; it only looked right after a queue change. Now restyleClearButtons() runs before the gate, on every accent change and on every queue render.
+- Full queue page: at the very top of its list a pull down (the list cannot go further) takes the whole page down with the finger (1:1, same as the header swipe), release: fling or p < 0.6 closes, else back up. The list's own overscroll glow is off. The scroll's own touch is cancelled when the page takes over.

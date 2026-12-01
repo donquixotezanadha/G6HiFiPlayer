@@ -255,7 +255,7 @@ class MainActivity : Activity() {
     private lateinit var queueFullRows: LinearLayout
     private var queueFullOverlay: FrameLayout? = null
     private var queueFullHost: EdgeCutLayout? = null
-    private var queueFullScroll: ScrollView? = null
+    private var queueFullScroll: QueueFullScrollView? = null
     private var queueProgress = 0f
     private var queueSheetBg: SheetBackdropView? = null
     private var queueStageRef: View? = null
@@ -324,6 +324,10 @@ class MainActivity : Activity() {
         queueScrollHost?.configureFade(true, extra + dp(24), bottomInsetPx / 2)
         if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, dp(12) + extra)
     }
+    private fun restyleClearButtons() {
+        for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30), shape(LINE, 14), null)
+    }
+
     private fun clearQueueNow() {
         playbackQueue = emptyList()
         playbackOrder = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
@@ -361,9 +365,9 @@ class MainActivity : Activity() {
         header.addView(fullAlbumBtn, LinearLayout.LayoutParams(dp(48), dp(34)))
         col.addView(header, LinearLayout.LayoutParams(-1, dp(34)))
         val host = EdgeCutLayout(this)
-        val scroll = ScrollView(this).apply {
+        val scroll = QueueFullScrollView(this).apply {
             clipToPadding = false
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             addView(queueFullRows, ViewGroup.LayoutParams(-1, -2))
         }
@@ -478,6 +482,54 @@ class MainActivity : Activity() {
             maskPaint.shader = android.graphics.LinearGradient(0f, edgeY, 0f, edgeY + band, intArrayOf(-0x1000000, 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, w, (edgeY + band).coerceAtMost(h), maskPaint)
             canvas.restoreToCount(save)
+        }
+    }
+
+    /** simplified 36: the list of the full queue page; at its very top a pull down takes the whole page down with the finger (the list is pulled down, the page closes), as the swipe on the header does. */
+    private inner class QueueFullScrollView(context: Context) : ScrollView(context) {
+        private var downX = 0f
+        private var downY = 0f
+        private var takeY = 0f
+        private var takeover = false
+        private var tracker: android.view.VelocityTracker? = null
+        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = ev.rawX; downY = ev.rawY; takeover = false
+                    tracker?.recycle(); tracker = android.view.VelocityTracker.obtain(); tracker?.addMovement(ev)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    tracker?.addMovement(ev)
+                    if (takeover) { setQueueProgress(1f - (ev.rawY - takeY) / queueOffsetPx()); return true }
+                    if (scrollY > 0) { downX = ev.rawX; downY = ev.rawY }   // only a pull that starts at the very top counts
+                    else {
+                        val dy = ev.rawY - downY
+                        if (dy > slop && dy > kotlin.math.abs(ev.rawX - downX) * 1.2f) {
+                            takeover = true; takeY = ev.rawY
+                            queueAnimator?.cancel()
+                            val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
+                            super.dispatchTouchEvent(c); c.recycle()
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                            return true
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (takeover) {
+                    tracker?.computeCurrentVelocity(1000)
+                    val vDown = tracker?.yVelocity ?: 0f
+                    val target = when {
+                        vDown > 900f -> 0f
+                        vDown < -900f -> 1f
+                        else -> if (queueProgress < 0.6f) 0f else 1f
+                    }
+                    animateQueue(target)
+                    takeover = false
+                    tracker?.recycle(); tracker = null
+                    return true
+                }
+            }
+            return super.dispatchTouchEvent(ev)
         }
     }
 
@@ -1522,6 +1574,7 @@ class MainActivity : Activity() {
         }
         if (::queueMiniProgress.isInitialized) { val m = queueMiniProgress.max; val pr = queueMiniProgress.progress; queueMiniProgress.progressDrawable = miniProgressDrawable(); queueMiniProgress.max = m; queueMiniProgress.progress = pr }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
+        restyleClearButtons()   // simplified 36: the Clear buttons follow every accent / cover change
         if (buildingUi) return
         if (currentPage == "player") { tabsPaletteDirty = true; scheduleIdleRetint() } else { paletteVersion++; retintPages() }
     }
@@ -1529,6 +1582,7 @@ class MainActivity : Activity() {
     /** Dark theme palette: black page, white and grey text, accent from the cover (Hifi 2.1). Only the backdrop follows the cover. */
     private fun applyPlayerPalette(@Suppress("UNUSED_PARAMETER") requestedSurface: Int) {
         if (!::playerBottomDock.isInitialized) return
+        restyleClearButtons()   // simplified 36: before the 'already applied' gate: LINE follows the cover colours, which the gate does not see
         val targetSurface = if (lightTheme) LIGHT_SURFACE else DARK_SURFACE
         val inkSig = MUTED * 31 + ICON_SOFT   // simplified 9: the secondary colours now change with the cover, so they are part of the "already applied" check
         if (appliedPlayerSurface == targetSurface && appliedInkSig == inkSig) return
@@ -1556,7 +1610,6 @@ class MainActivity : Activity() {
         themeIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         queueFullAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
-        for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30), shape(LINE, 14), null)
         if (::seek.isInitialized) {
             // Hifi 1.43: no thumb in both themes; only the rounded progress track is visible.
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
@@ -4054,6 +4107,7 @@ class MainActivity : Activity() {
         if (!::queueRows.isInitialized) return
         updateQueueMiniPlayer()
         queueRowsSig = playbackQueue.hashCode() * 31 + tracks.size * 7 + currentIndex
+        restyleClearButtons()
         queueRows.removeAllViews()
         if (::queueFullRows.isInitialized) queueFullRows.removeAllViews()
         queuePlayingMarks.clear()
