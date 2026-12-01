@@ -1175,3 +1175,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 26 (versionCode 399), from simplified 25
 - Gaps counters -> controls and controls -> queue 14 -> 12dp. The progress (and the title) stay; controls and queue rise 4dp in total (queue section +4dp taller, bottom anchored). He keeps: bottom fade (same as the Album tab), row spacing, the album line above the progress (balances the 3 dots / Hi-Res logo).
+
+## Hifi 3.0 simplified 27 (versionCode 400), from simplified 26
+- FULL QUEUE page: a swipe up on the Clear / album row of Now Playing (QueueDragRow, intercepts a vertical drag, taps still reach the buttons) opens it. An overlay in the content stage (above the page, below the mini player) with header "Queue" (left) + Clear (right) and its own list (same rows as the small queue, both are filled by renderQueueRows) from the top down to the Album tab's bottom fade (full strength mini-player height + 24dp above the bottom, gone at the middle of the navigation bar).
+- The animation is one value p (0 = Now Playing, 1 = queue) that follows the finger (220dp travel): Now Playing and its cover fade out (alpha 1-p), the queue page fades in (alpha p) and rises 48dp; release: a fling or p > 0.4 finishes, else it goes back (300ms decelerate). Closing: swipe down on the "Queue" header row, or Back. Leaving the player page resets it. The playing track is scrolled to the top of the full list when it opens. A theme change rebuilds the UI and closes it.

@@ -251,6 +251,13 @@ class MainActivity : Activity() {
     private var songSearchQuery = ""
     private lateinit var settingsPanel: LinearLayout
     private lateinit var queueRows: LinearLayout
+    // Hifi 3.0 simplified 27: the FULL queue page (swipe up on the Clear / album row of Now Playing): overlay over the page, its own list, header "Queue" + Clear
+    private lateinit var queueFullRows: LinearLayout
+    private var queueFullOverlay: FrameLayout? = null
+    private var queueFullHost: EdgeCutLayout? = null
+    private var queueFullScroll: ScrollView? = null
+    private var queueProgress = 0f
+    private var queueAnimator: android.animation.ValueAnimator? = null
     private lateinit var queueMiniArt: ImageView
     private lateinit var queueMiniTitle: TextView
     private lateinit var queueMiniArtist: TextView
@@ -312,6 +319,135 @@ class MainActivity : Activity() {
         queueScrollHost?.configureFade(true, extra + dp(24), bottomInsetPx / 2)
         if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, dp(12) + extra)
     }
+    private fun clearQueueNow() {
+        playbackQueue = emptyList()
+        playbackOrder = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
+        persistQueueState()
+        renderQueueRows()
+        Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Hifi 3.0 simplified 27: the full queue page: header "Queue" (left) + Clear (right), the list from the top down to the soft bottom fade of the Album tab. */
+    private fun makeQueueFull() {
+        queueFullRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val overlay = FrameLayout(this).apply { visibility = View.GONE; alpha = 0f; isClickable = true }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(SEEK_SIDE_PAD_DP), dp(6), dp(SEEK_SIDE_PAD_DP), 0) }
+        val header = QueueDragRow(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(text("Queue", 13f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, dp(34), 1f))
+        header.addView(action("Clear", false) { clearQueueNow() }, LinearLayout.LayoutParams(dp(70), dp(30)))
+        col.addView(header, LinearLayout.LayoutParams(-1, dp(34)))
+        val host = EdgeCutLayout(this)
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            isVerticalScrollBarEnabled = false
+            addView(queueFullRows, ViewGroup.LayoutParams(-1, -2))
+        }
+        host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        col.addView(host, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })
+        overlay.addView(col, FrameLayout.LayoutParams(-1, -1))
+        queueFullOverlay = overlay; queueFullHost = host; queueFullScroll = scroll
+        queueProgress = 0f
+        updateQueueFullFade()
+    }
+
+    private fun updateQueueFullFade() {
+        // the same fade as the Album tab (full strength mini-player-height + 24dp above the bottom, gone at the middle of the navigation bar); the last row can scroll clear of it
+        queueFullHost?.configureFade(true, dp(76) + bottomInsetPx + dp(24), bottomInsetPx / 2)
+        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(76) + bottomInsetPx + dp(24))
+    }
+
+    /** p = 0: Now Playing, p = 1: the full queue. Everything follows p (the finger while dragging): Now Playing and its cover fade out, the queue page fades in and rises a little. */
+    private fun setQueueProgress(p: Float) {
+        val v = p.coerceIn(0f, 1f)
+        val wasHidden = queueProgress <= 0.001f
+        queueProgress = v
+        queueFullOverlay?.let {
+            it.visibility = if (v > 0.001f) View.VISIBLE else View.GONE
+            it.alpha = v
+            it.translationY = (1f - v) * dp(48)
+        }
+        scrollFadeHost?.alpha = 1f - v
+        playerCoverView?.alpha = 1f - v
+        if (wasHidden && v > 0.001f) {
+            queueFullScroll?.post {
+                val m = queuePlayingMarks.firstOrNull { it.row.parent === queueFullRows && it.index == currentIndex && it.bars.visibility == View.VISIBLE }
+                queueFullScroll?.scrollTo(0, m?.row?.top ?: 0)
+            }
+        }
+    }
+
+    private fun animateQueue(target: Float) {
+        queueAnimator?.cancel()
+        val from = queueProgress
+        if (from == target) { setQueueProgress(target); return }
+        queueAnimator = android.animation.ValueAnimator.ofFloat(from, target).apply {
+            duration = (300 * kotlin.math.abs(target - from)).toLong().coerceAtLeast(120L)
+            interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+            addUpdateListener { setQueueProgress(it.animatedValue as Float) }
+            start()
+        }
+    }
+
+    /** The row that opens (swipe up on the Clear / album row of Now Playing) and closes (swipe down on the header of the full queue) the full queue; taps still reach the buttons in it. */
+    private inner class QueueDragRow(context: Context) : LinearLayout(context) {
+        private var downX = 0f
+        private var downY = 0f
+        private var base = 0f
+        private var dragging = false
+        private var tracker: android.view.VelocityTracker? = null
+        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        private val travel = dp(220).toFloat()
+
+        private fun begin(ev: MotionEvent) {
+            downX = ev.rawX; downY = ev.rawY; dragging = false
+            queueAnimator?.cancel(); base = queueProgress
+            tracker?.recycle(); tracker = android.view.VelocityTracker.obtain(); tracker?.addMovement(ev)
+        }
+        private fun move(ev: MotionEvent): Boolean {
+            tracker?.addMovement(ev)
+            val up = downY - ev.rawY
+            if (!dragging) {
+                val wantUp = base < 0.5f
+                val dir = if (wantUp) up else -up
+                if (dir > slop && dir > kotlin.math.abs(ev.rawX - downX) * 1.2f) { dragging = true; parent?.requestDisallowInterceptTouchEvent(true) }
+            }
+            if (dragging) setQueueProgress(base + up / travel)
+            return dragging
+        }
+        private fun finish(cancel: Boolean) {
+            if (dragging) {
+                tracker?.computeCurrentVelocity(1000)
+                val vUp = -(tracker?.yVelocity ?: 0f)
+                val target = when {
+                    cancel -> if (queueProgress > 0.5f) 1f else 0f
+                    vUp > 900f -> 1f
+                    vUp < -900f -> 0f
+                    else -> if (queueProgress > 0.4f) 1f else 0f
+                }
+                animateQueue(target)
+            }
+            dragging = false
+            tracker?.recycle(); tracker = null
+        }
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> begin(ev)
+                MotionEvent.ACTION_MOVE -> if (move(ev)) return true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> finish(ev.actionMasked == MotionEvent.ACTION_CANCEL)
+            }
+            return false
+        }
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> begin(ev)
+                MotionEvent.ACTION_MOVE -> move(ev)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> finish(ev.actionMasked == MotionEvent.ACTION_CANCEL)
+            }
+            return true
+        }
+    }
+
     private var queueScrollHost: EdgeCutLayout? = null   // simplified 14: the queue list under the Now Playing controls
     private var playerTitleRow: View? = null
     private var playerCoverView: NowPlayingCoverView? = null   // Hifi 1.43: the clear cover behind the Now Playing page (and its header)
@@ -580,6 +716,7 @@ class MainActivity : Activity() {
         songsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         settingsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         makePlayerPanel(); makeLibraryPanel(); makeSongsPanel(); makeMiniPlayer()
+        makeQueueFull()
         if (::queueRows.isInitialized) renderQueueRows()   // Hifi 3.0 simplified 17: a theme change rebuilds the UI; refill the new queue list (a single chosen track was missing)
         songsPanel.setPadding(dp(16), statusBarInset + dp(6), dp(16), dp(8))
         settingsPanel.setPadding(0, statusBarInset + dp(6), 0, dp(8))
@@ -614,6 +751,7 @@ class MainActivity : Activity() {
         fadeHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         scrollFadeHost = fadeHost
         contentStage.addView(fadeHost, FrameLayout.LayoutParams(-1, -1))
+        queueFullOverlay?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, -1)) }   // simplified 27: above the page, below the mini player
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)) }
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -635,6 +773,7 @@ class MainActivity : Activity() {
             queueMiniHost?.let { if (it.paddingBottom != bottomInset + dp(8)) it.setPadding(dp(16), 0, dp(16), bottomInset + dp(8)) }
             updateBottomFade()
             updateQueueExtent()
+            updateQueueFullFade()
             insets
         }
         var startupSplash: FrameLayout? = null
@@ -1049,14 +1188,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
         }
-        val queueHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        queueHeader.addView(action("Clear", false) {
-            playbackQueue = emptyList()
-            playbackOrder = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
-            persistQueueState()
-            renderQueueRows()
-            Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
-        }, LinearLayout.LayoutParams(dp(70), dp(30)))
+        val queueHeader = QueueDragRow(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }   // simplified 27: a swipe up on this row opens the full queue
+        queueHeader.addView(action("Clear", false) { clearQueueNow() }, LinearLayout.LayoutParams(dp(70), dp(30)))
         queueHeader.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))   // simplified 19: "Queue" text gone, Clear sits where it was; the album icon stays at the right
         queueHeader.addView(albumBtn, LinearLayout.LayoutParams(dp(48), dp(34)))
         queueSection.addView(queueHeader, LinearLayout.LayoutParams(-1, dp(34)))
@@ -3742,6 +3875,7 @@ class MainActivity : Activity() {
     private fun show(which: String) {
         val previousPage = currentPage
         currentPage = which
+        if (which != "player" && queueProgress > 0f) { queueAnimator?.cancel(); setQueueProgress(0f) }   // simplified 27
         if (::headerTitle.isInitialized) headerTitle.text = ""   // Hifi 1.51: no "Now Playing" title on Now Playing (the icons stay)
         headerGear?.visibility = View.GONE   // Hifi 2.73 classic 60: the gear (MD5 log) is hidden for now
         updateHeaderHeight()
@@ -3809,10 +3943,12 @@ class MainActivity : Activity() {
         updateQueueMiniPlayer()
         queueRowsSig = playbackQueue.hashCode() * 31 + tracks.size * 7 + currentIndex
         queueRows.removeAllViews()
+        if (::queueFullRows.isInitialized) queueFullRows.removeAllViews()
         queuePlayingMarks.clear()
+        val targets = listOfNotNull(queueRows, if (::queueFullRows.isInitialized) queueFullRows else null)   // simplified 27: the small list and the full page get the same rows
         val queue = playbackQueue.filter { it in tracks.indices }
-        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums tab.", 13f, MUTED, false)); return }
-        queue.forEachIndexed { position, trackIndex ->
+        if (queue.isEmpty()) { for (c in targets) c.addView(text("The queue is empty. Add an album from the Albums tab.", 13f, MUTED, false)); return }
+        for (container in targets) queue.forEachIndexed { position, trackIndex ->
             val track = tracks[trackIndex]
             // Build 2.5: same row as the opened-album list (size, spacing, playing highlight and bars), text only, "x" instead of "+".
             val row = LinearLayout(this).apply {
@@ -3848,7 +3984,7 @@ class MainActivity : Activity() {
                 else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows() }   // Hifi 2.73 classic 63: only this row
             }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
             row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(36)))
-            queueRows.addView(row, LinearLayout.LayoutParams(-1, -2))
+            container.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
@@ -4390,6 +4526,7 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
+        if (queueProgress > 0.001f) { animateQueue(0f); return }   // simplified 27: Back closes the full queue first
         if (currentPage == "library" && selectedAlbum != null) {
             goBackFromAlbum()
             return
