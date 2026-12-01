@@ -333,7 +333,7 @@ class MainActivity : Activity() {
     /** Hifi 3.0 simplified 27: the full queue page: header "Queue" (left) + Clear (right), the list from the top down to the soft bottom fade of the Album tab. */
     private fun makeQueueFull() {
         queueFullRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val overlay = FrameLayout(this).apply { visibility = View.GONE; alpha = 1f; isClickable = true }
+        val overlay = FrameLayout(this).apply { visibility = View.INVISIBLE; alpha = 1f; isClickable = true }
         val sheetBg = View(this).apply { background = newDarkDrawable() }   // the app backdrop, held still while the sheet moves
         queueSheetBg = sheetBg
         overlay.addView(sheetBg, FrameLayout.LayoutParams(-1, -1))
@@ -375,8 +375,18 @@ class MainActivity : Activity() {
 
     private fun updateQueueFullFade() {
         // the same fade as the Album tab (full strength mini-player-height + 24dp above the bottom, gone at the middle of the navigation bar); the last row can scroll clear of it
-        queueFullHost?.configureFade(true, dp(76) + bottomInsetPx + dp(24), bottomInsetPx / 2)
+        applyQueueFullFade()
         if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, bottomInsetPx + dp(12))   // simplified 30: the last row stops just above the navigation bar
+    }
+
+    /** The fade of the queue page stays where the fade of the small queue is at p = 0 (same strength, held on the screen) and grows into the Album tab's fade at p = 1. */
+    private fun applyQueueFullFade() {
+        val host = queueFullHost ?: return
+        val small = dp(34) + bottomInsetPx
+        val album = dp(76) + bottomInsetPx + dp(24)
+        host.fadeShift = (queueFullOverlay?.translationY ?: 0f).toInt()
+        host.configureFade(true, (small + (album - small) * queueProgress).toInt(), bottomInsetPx / 2)
+        host.invalidate()
     }
 
     /** Distance (px) the queue page travels: from its header on the Clear row of Now Playing up to the top of the page. */
@@ -393,9 +403,10 @@ class MainActivity : Activity() {
     private fun setQueueProgress(p: Float) {
         val v = p.coerceIn(0f, 1f)
         val wasHidden = queueProgress <= 0.001f
+        val wasFull = queueProgress >= 0.999f
         queueProgress = v
         queueFullOverlay?.let {
-            it.visibility = if (v > 0.001f) View.VISIBLE else View.GONE
+            it.visibility = if (v > 0.001f) View.VISIBLE else View.INVISIBLE   // INVISIBLE (not GONE): it stays laid out, so its scroll position can be set before it shows
             // simplified 29: 1:1 with the finger: the page header travels exactly the distance between the Clear row and the top (the drag uses the same distance); the page is a SOLID sheet
             // (no alpha): it carries the app backdrop with it (kept still, see queueSheetBg) so it covers Now Playing and the fading cover behind it instead of stacking on them.
             it.alpha = 1f
@@ -414,12 +425,10 @@ class MainActivity : Activity() {
         }
         scrollFadeHost?.alpha = 1f - v
         playerCoverView?.alpha = 1f - v
-        if (wasHidden && v > 0.001f) {
-            queueFullScroll?.post {
-                val m = queuePlayingMarks.firstOrNull { it.row.parent === queueFullRows && it.index == currentIndex && it.bars.visibility == View.VISIBLE }
-                queueFullScroll?.scrollTo(0, m?.row?.top ?: 0)
-            }
-        }
+        applyQueueFullFade()
+        // the two lists always show the same rows at the same place: opening copies the scroll position of the small queue into the page, closing copies it back
+        if (wasHidden && v > 0.001f) queueFullScroll?.scrollTo(0, queueScrollView?.scrollY ?: 0)
+        if (wasFull && v < 0.999f) queueScrollView?.scrollTo(0, queueFullScroll?.scrollY ?: 0)
     }
 
     private fun animateQueue(target: Float) {
@@ -4596,6 +4605,8 @@ class MainActivity : Activity() {
         private var fadeOn = false
         private var fadeFull = 0
         private var fadeGone = 0
+        /** simplified 31: the fade band can be held still on the screen while the view itself is moved down by [fadeShift] px (the sliding queue page). */
+        var fadeShift = 0
         private val maskPaint = android.graphics.Paint().apply {
             xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
         }
@@ -4609,9 +4620,9 @@ class MainActivity : Activity() {
 
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
-            val bandTop = h - fadeFull
+            val bandTop = h - fadeFull - fadeShift
             if (!fadeOn || bandTop <= 0f || bandTop >= h) { super.dispatchDraw(canvas); return }
-            val bandEnd = h - fadeGone
+            val bandEnd = h - fadeGone - fadeShift
             canvas.save()
             canvas.clipRect(0f, 0f, w, bandTop)
             super.dispatchDraw(canvas)

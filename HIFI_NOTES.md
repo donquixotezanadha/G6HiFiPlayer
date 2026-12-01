@@ -1190,3 +1190,9 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 30 (versionCode 403), from simplified 29 (finger 1:1 = good)
 - Visual bug while sliding: the page header was "Queue ... Clear" while the row on Now Playing is "Clear ... album icon", so the buttons jumped. The top of the queue page is now exactly that row (Clear at the left, album icon at the right, no "Queue" text; the album icon opens the Album tab as before).
 - The scroll end of the full list: bottom padding = navigation bar height + 12dp (was mini player height + 24dp): the last row stops just above the navigation bar. The bottom fade is unchanged.
+
+## Hifi 3.0 simplified 31 (versionCode 404), from simplified 30
+- Visual cut while sliding, cause (my reading): the queue page opened with its list scrolled to the playing track and with its bottom fade moving down together with the page, while the small queue on Now Playing may be scrolled elsewhere and has its own fixed fade; so at the start the rows and the fade did not match. Also a GONE view cannot be scrolled before it shows (scrollTo clamps to 0).
+- Now: the page is INVISIBLE (not GONE) at p = 0, so it stays laid out. Opening copies the scroll position of the small queue into the page (same rows at the same place); closing copies the page's scroll position back to the small queue. No more scroll-to-playing on opening.
+- The page's bottom fade is held still on the screen (EdgeCutLayout.fadeShift = the page's translationY): at p = 0 it is the fade of the small queue (full strength 34dp + navbar height above the bottom, gone at the middle of the navbar), growing into the Album tab's fade at p = 1.
+- The small queue on Now Playing keeps scrolling the playing track to the top on a track change (as he asked before).
