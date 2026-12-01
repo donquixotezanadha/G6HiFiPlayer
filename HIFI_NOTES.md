@@ -1218,3 +1218,8 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 37 (versionCode 410), from simplified 36
 - Pulling the full queue down was not as sensitive as pulling it up. Cause: the decision on release needed the page to be dragged below 40% (list pull: 60%) of its height, i.e. a long way, or a very fast fling (900 px/s). Now closing is decided by shouldCloseQueue: a fling down > 350 px/s, OR a drag > 56dp, OR a quick flick > 16dp in under 400 ms. Used for the pull at the top of the list and for the swipe down on the header row. The pull at the top of the list starts after 6dp (was the system touch slop). Opening keeps its rule (p > 0.4 or fling > 900 px/s).
+
+## Hifi 3.0 simplified 38 (versionCode 411), from simplified 37 (37 = perfect, "now it is a queue window")
+- The mini player of the Album tab pulls the queue window up too. The drag logic is now one class (QueueGesture) used by two hosts: QueueDragRow (Clear/album row of Now Playing, origin 0) and MiniDragHost (the mini player host, origin 1).
+- From the mini player (origin 1): the page rises from below the screen with the finger (travel = the whole page height, 1:1; released with the easy rule: fling > 350 px/s, 56dp or a quick 16dp flick). The mini player is pulled up with the page's top edge (translationY = -progress x travel) and fades away (alpha 1 - 1.4p); the Album list fades out (alpha 1 - p, as Now Playing does). Pulling the page down (header, list top or Back) brings the mini player back from above and the list back. The page opens with the playing track at its top; the album icon of the page just closes it. Leaving the Album tab while the page is open resets it.
+- From Now Playing (origin 0) nothing changed.

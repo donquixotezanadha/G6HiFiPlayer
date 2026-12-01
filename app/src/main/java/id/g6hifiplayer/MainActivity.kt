@@ -257,6 +257,7 @@ class MainActivity : Activity() {
     private var queueFullHost: EdgeCutLayout? = null
     private var queueFullScroll: QueueFullScrollView? = null
     private var queueProgress = 0f
+    private var queueOrigin = 0   // 0 = opened from Now Playing, 1 = pulled up from the mini player of the Album tab
     private var queueSheetBg: SheetBackdropView? = null
     private var queueStageRef: View? = null
     private var queueContentStageRef: View? = null
@@ -358,7 +359,7 @@ class MainActivity : Activity() {
         val fullAlbumBtn = FrameLayout(this).apply {
             contentDescription = "Albums"
             isClickable = true; isFocusable = true
-            setOnClickListener { slideToPage("library", slideX = 1) }
+            setOnClickListener { if (queueOrigin == 1) animateQueue(0f) else slideToPage("library", slideX = 1) }   // from the Album tab the icon just closes the page
             circleRipple()
             addView(fullAlbumIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }
@@ -412,6 +413,10 @@ class MainActivity : Activity() {
     private fun queueOffsetPx(): Float {
         val section = queueSectionView; val ov = queueFullOverlay
         val stage = ov?.parent as? View
+        if (queueOrigin == 1 && ov != null && stage != null && stage.height > 0) {
+            // from the mini player: the page rises from below the screen (its top edge = the bottom of the screen at p = 0)
+            return (stage.height - ((ov.layoutParams as? FrameLayout.LayoutParams)?.topMargin ?: 0)).toFloat().coerceAtLeast(dp(300).toFloat())
+        }
         if (section == null || stage == null) return dp(300).toFloat()
         val loc = IntArray(2); val ploc = IntArray(2)
         section.getLocationOnScreen(loc); stage.getLocationOnScreen(ploc)
@@ -431,7 +436,14 @@ class MainActivity : Activity() {
             // simplified 29: 1:1 with the finger: the page header travels exactly the distance between the Clear row and the top (the drag uses the same distance); the page is a SOLID sheet
             // (no alpha): it carries the app backdrop with it (kept still, see queueSheetBg) so it covers Now Playing and the fading cover behind it instead of stacking on them.
             it.alpha = 1f
-            it.translationY = (1f - v) * queueOffsetPx()
+            val off = queueOffsetPx()
+            it.translationY = (1f - v) * off
+            if (queueOrigin == 1) queueMiniHost?.let { m ->
+                // the mini player is pulled up with the page's top edge and fades away; pulling the page down brings it back from above
+                m.animate().cancel()
+                m.translationY = -(v * off)
+                m.alpha = (1f - v * 1.4f).coerceAtLeast(0f)
+            }
             queueSheetBg?.let { bg ->
                 bg.translationY = -it.translationY
                 val st = queueStageRef; val ps = it.parent as? View
@@ -451,10 +463,13 @@ class MainActivity : Activity() {
         playerCoverView?.alpha = 1f - v
         applyQueueFullFade()
         // the two lists always show the same rows at the same place: opening copies the scroll position of the small queue into the page, closing copies it back
-        if (wasHidden && v > 0.001f) queueFullScroll?.scrollTo(0, queueScrollView?.scrollY ?: 0)
-        if (wasFull && v < 0.999f) { queueScrollAnim?.cancel(); queueScrollView?.scrollTo(0, queueFullScroll?.scrollY ?: 0) }
+        if (wasHidden && v > 0.001f) {
+            if (queueOrigin == 0) queueFullScroll?.scrollTo(0, queueScrollView?.scrollY ?: 0)
+            else queueFullScroll?.scrollTo(0, queuePlayingMarks.firstOrNull { m -> m.row.parent === queueFullRows && m.index == currentIndex && m.bars.visibility == View.VISIBLE }?.row?.top ?: 0)   // from the Album tab: the playing track at the top
+        }
+        if (wasFull && v < 0.999f && queueOrigin == 0) { queueScrollAnim?.cancel(); queueScrollView?.scrollTo(0, queueFullScroll?.scrollY ?: 0) }
         // back on Now Playing: the playing track glides to the top again (same as on a track change)
-        if (v <= 0.001f && !wasHidden) handler.postDelayed({ if (queueProgress <= 0.001f) { queueScrollKey = 0; scrollQueueToPlaying() } }, 60L)
+        if (v <= 0.001f && !wasHidden && queueOrigin == 0) handler.postDelayed({ if (queueProgress <= 0.001f) { queueScrollKey = 0; scrollQueueToPlaying() } }, 60L)
     }
 
     private fun animateQueue(target: Float) {
@@ -535,6 +550,20 @@ class MainActivity : Activity() {
 
     /** The row that opens (swipe up on the Clear / album row of Now Playing) and closes (swipe down on the header of the full queue) the full queue; taps still reach the buttons in it. */
     private inner class QueueDragRow(context: Context) : LinearLayout(context) {
+        private val gesture = QueueGesture(this, 0)
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = gesture.intercept(ev)
+        override fun onTouchEvent(ev: MotionEvent): Boolean = gesture.touch(ev)
+    }
+
+    /** simplified 38: the mini player of the Album tab: a swipe up on it pulls the queue page up (the mini player rides up with it and fades away); taps still reach its buttons. */
+    private inner class MiniDragHost(context: Context) : FrameLayout(context) {
+        private val gesture = QueueGesture(this, 1)
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = gesture.intercept(ev)
+        override fun onTouchEvent(ev: MotionEvent): Boolean = gesture.touch(ev)
+    }
+
+    /** One drag logic for both starting points: origin 0 = the Clear / album row of Now Playing, 1 = the mini player of the Album tab. */
+    private inner class QueueGesture(private val host: ViewGroup, private val origin: Int) {
         private var downX = 0f
         private var downY = 0f
         private var base = 0f
@@ -542,11 +571,13 @@ class MainActivity : Activity() {
         private var downTime = 0L
         private var lastY = 0f
         private var tracker: android.view.VelocityTracker? = null
-        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        private val slop = android.view.ViewConfiguration.get(host.context).scaledTouchSlop
 
         private fun begin(ev: MotionEvent) {
             downX = ev.rawX; downY = ev.rawY; lastY = ev.rawY; downTime = ev.eventTime; dragging = false
-            queueAnimator?.cancel(); base = queueProgress
+            queueAnimator?.cancel()
+            if (queueProgress <= 0.001f) queueOrigin = origin
+            base = queueProgress
             tracker?.recycle(); tracker = android.view.VelocityTracker.obtain(); tracker?.addMovement(ev)
         }
         private fun move(ev: MotionEvent): Boolean {
@@ -556,19 +587,20 @@ class MainActivity : Activity() {
             if (!dragging) {
                 val wantUp = base < 0.5f
                 val dir = if (wantUp) up else -up
-                if (dir > slop && dir > kotlin.math.abs(ev.rawX - downX) * 1.2f) { dragging = true; parent?.requestDisallowInterceptTouchEvent(true) }
+                if (dir > slop && dir > kotlin.math.abs(ev.rawX - downX) * 1.2f) { dragging = true; host.parent?.requestDisallowInterceptTouchEvent(true) }
             }
             if (dragging) setQueueProgress(base + up / queueOffsetPx())
             return dragging
         }
-        private fun downTimeSpan(): Long = android.os.SystemClock.uptimeMillis() - downTime
         private fun finish(cancel: Boolean) {
             if (dragging) {
                 tracker?.computeCurrentVelocity(1000)
                 val vUp = -(tracker?.yVelocity ?: 0f)
+                val span = android.os.SystemClock.uptimeMillis() - downTime
                 val target = when {
                     cancel -> if (queueProgress > 0.5f) 1f else 0f
-                    base >= 0.5f -> if (shouldCloseQueue(-vUp, lastY - downY, tracker?.let { downTimeSpan() } ?: 999L)) 0f else 1f   // closing: as easy as opening
+                    base >= 0.5f -> if (shouldCloseQueue(-vUp, lastY - downY, span)) 0f else 1f   // closing: as easy as a short pull
+                    queueOrigin == 1 -> if (shouldCloseQueue(vUp, downY - lastY, span)) 1f else 0f   // from the mini player: the same easy rule upward
                     vUp > 900f -> 1f
                     vUp < -900f -> 0f
                     else -> if (queueProgress > 0.4f) 1f else 0f
@@ -578,7 +610,7 @@ class MainActivity : Activity() {
             dragging = false
             tracker?.recycle(); tracker = null
         }
-        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        fun intercept(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> begin(ev)
                 MotionEvent.ACTION_MOVE -> if (move(ev)) return true
@@ -586,7 +618,7 @@ class MainActivity : Activity() {
             }
             return false
         }
-        override fun onTouchEvent(ev: MotionEvent): Boolean {
+        fun touch(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> begin(ev)
                 MotionEvent.ACTION_MOVE -> move(ev)
@@ -2047,7 +2079,7 @@ class MainActivity : Activity() {
             updateQueueExtent()
         }
         // The mini player lives on the Album page, at the bottom (see show()).
-        queueMiniHost = FrameLayout(this).apply {
+        queueMiniHost = MiniDragHost(this).apply {
             setPadding(dp(16), 0, dp(16), bottomInsetPx + dp(8))
             visibility = View.GONE
             addView(mini, FrameLayout.LayoutParams(-1, -2))
@@ -4045,7 +4077,7 @@ class MainActivity : Activity() {
     private fun show(which: String) {
         val previousPage = currentPage
         currentPage = which
-        if (which != "player" && queueProgress > 0f) { queueAnimator?.cancel(); setQueueProgress(0f) }   // simplified 27
+        if (queueProgress > 0f && ((queueOrigin == 0 && which != "player") || (queueOrigin == 1 && which != "library"))) { queueAnimator?.cancel(); setQueueProgress(0f) }   // simplified 27
         if (::headerTitle.isInitialized) headerTitle.text = ""   // Hifi 1.51: no "Now Playing" title on Now Playing (the icons stay)
         headerGear?.visibility = View.GONE   // Hifi 2.73 classic 60: the gear (MD5 log) is hidden for now
         updateHeaderHeight()
