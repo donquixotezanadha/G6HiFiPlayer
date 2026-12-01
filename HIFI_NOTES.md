@@ -1186,3 +1186,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 29 (versionCode 402), from simplified 28
 - Queue page slide is now 1:1 with the finger: the drag distance = the travel distance (queueOffsetPx = from the Clear row up to the top of the page), before it was a fixed 220dp mapped to a longer travel.
 - The queue page is a SOLID sheet (no alpha at all): it holds a copy of the app backdrop (DarkBackdropDrawable, kept still while the sheet moves) so it covers Now Playing and the fading cover behind it instead of stacking on them. The bottom fade of the list stays (as the Album tab).
+
+## Hifi 3.0 simplified 30 (versionCode 403), from simplified 29 (finger 1:1 = good)
+- Visual bug while sliding: the page header was "Queue ... Clear" while the row on Now Playing is "Clear ... album icon", so the buttons jumped. The top of the queue page is now exactly that row (Clear at the left, album icon at the right, no "Queue" text; the album icon opens the Album tab as before).
+- The scroll end of the full list: bottom padding = navigation bar height + 12dp (was mini player height + 24dp): the last row stops just above the navigation bar. The bottom fade is unchanged.

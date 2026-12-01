@@ -293,6 +293,7 @@ class MainActivity : Activity() {
     private var headerBack: View? = null   // Hifi 2.73 classic 25 / 2.80
     private var themeIconView: ImageView? = null   // Hifi 2.11: theme / queue / album row under the controls
     private var albumIconView: ImageView? = null
+    private var queueFullAlbumIcon: ImageView? = null
     private var queueRowsSig = Int.MIN_VALUE
     private var pageScroll: ScrollView? = null
     private var listScrollY = 0
@@ -338,8 +339,24 @@ class MainActivity : Activity() {
         overlay.addView(sheetBg, FrameLayout.LayoutParams(-1, -1))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(SEEK_SIDE_PAD_DP), dp(6), dp(SEEK_SIDE_PAD_DP), 0) }
         val header = QueueDragRow(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(text("Queue", 13f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, dp(34), 1f))
+        // simplified 30: the top of the page is EXACTLY the row of Now Playing (Clear at the left, album icon at the right, no "Queue" text), so nothing jumps while it slides up
         header.addView(action("Clear", false) { clearQueueNow() }, LinearLayout.LayoutParams(dp(70), dp(30)))
+        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val fullAlbumIcon = ImageView(this).apply {
+            setImageResource(UiIcons.pick(R.drawable.ic_row_album))
+            imageTintList = ColorStateList.valueOf(ICON_SOFT)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleY = -1f
+        }
+        queueFullAlbumIcon = fullAlbumIcon
+        val fullAlbumBtn = FrameLayout(this).apply {
+            contentDescription = "Albums"
+            isClickable = true; isFocusable = true
+            setOnClickListener { slideToPage("library", slideX = 1) }
+            circleRipple()
+            addView(fullAlbumIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+        }
+        header.addView(fullAlbumBtn, LinearLayout.LayoutParams(dp(48), dp(34)))
         col.addView(header, LinearLayout.LayoutParams(-1, dp(34)))
         val host = EdgeCutLayout(this)
         val scroll = ScrollView(this).apply {
@@ -359,7 +376,7 @@ class MainActivity : Activity() {
     private fun updateQueueFullFade() {
         // the same fade as the Album tab (full strength mini-player-height + 24dp above the bottom, gone at the middle of the navigation bar); the last row can scroll clear of it
         queueFullHost?.configureFade(true, dp(76) + bottomInsetPx + dp(24), bottomInsetPx / 2)
-        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(76) + bottomInsetPx + dp(24))
+        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, bottomInsetPx + dp(12))   // simplified 30: the last row stops just above the navigation bar
     }
 
     /** Distance (px) the queue page travels: from its header on the Clear row of Now Playing up to the top of the page. */
@@ -1488,6 +1505,7 @@ class MainActivity : Activity() {
         queueButton?.imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31: a little less dense than the text grey
         themeIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
+        queueFullAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         if (::seek.isInitialized) {
             // Hifi 1.43: no thumb in both themes; only the rounded progress track is visible.
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
