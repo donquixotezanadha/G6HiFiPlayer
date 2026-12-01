@@ -485,14 +485,19 @@ class MainActivity : Activity() {
         }
     }
 
+    /** simplified 37: closing the full queue is as easy as a short pull: a fling down, or 56dp, or a quick 16dp flick (opening keeps its own rule). */
+    private fun shouldCloseQueue(vDown: Float, draggedPx: Float, durationMs: Long): Boolean =
+        vDown > 350f || draggedPx > dp(56) || (draggedPx > dp(16) && durationMs < 400L)
+
     /** simplified 36: the list of the full queue page; at its very top a pull down takes the whole page down with the finger (the list is pulled down, the page closes), as the swipe on the header does. */
     private inner class QueueFullScrollView(context: Context) : ScrollView(context) {
         private var downX = 0f
         private var downY = 0f
         private var takeY = 0f
         private var takeover = false
+        private var takeTime = 0L
         private var tracker: android.view.VelocityTracker? = null
-        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        private val slop = minOf(android.view.ViewConfiguration.get(context).scaledTouchSlop, dp(6))   // simplified 37: a pull down starts sooner
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -506,7 +511,7 @@ class MainActivity : Activity() {
                     else {
                         val dy = ev.rawY - downY
                         if (dy > slop && dy > kotlin.math.abs(ev.rawX - downX) * 1.2f) {
-                            takeover = true; takeY = ev.rawY
+                            takeover = true; takeY = ev.rawY; takeTime = ev.eventTime
                             queueAnimator?.cancel()
                             val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
                             super.dispatchTouchEvent(c); c.recycle()
@@ -518,12 +523,7 @@ class MainActivity : Activity() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (takeover) {
                     tracker?.computeCurrentVelocity(1000)
                     val vDown = tracker?.yVelocity ?: 0f
-                    val target = when {
-                        vDown > 900f -> 0f
-                        vDown < -900f -> 1f
-                        else -> if (queueProgress < 0.6f) 0f else 1f
-                    }
-                    animateQueue(target)
+                    animateQueue(if (shouldCloseQueue(vDown, ev.rawY - takeY, ev.eventTime - takeTime)) 0f else 1f)
                     takeover = false
                     tracker?.recycle(); tracker = null
                     return true
@@ -539,16 +539,19 @@ class MainActivity : Activity() {
         private var downY = 0f
         private var base = 0f
         private var dragging = false
+        private var downTime = 0L
+        private var lastY = 0f
         private var tracker: android.view.VelocityTracker? = null
         private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
 
         private fun begin(ev: MotionEvent) {
-            downX = ev.rawX; downY = ev.rawY; dragging = false
+            downX = ev.rawX; downY = ev.rawY; lastY = ev.rawY; downTime = ev.eventTime; dragging = false
             queueAnimator?.cancel(); base = queueProgress
             tracker?.recycle(); tracker = android.view.VelocityTracker.obtain(); tracker?.addMovement(ev)
         }
         private fun move(ev: MotionEvent): Boolean {
             tracker?.addMovement(ev)
+            lastY = ev.rawY
             val up = downY - ev.rawY
             if (!dragging) {
                 val wantUp = base < 0.5f
@@ -558,12 +561,14 @@ class MainActivity : Activity() {
             if (dragging) setQueueProgress(base + up / queueOffsetPx())
             return dragging
         }
+        private fun downTimeSpan(): Long = android.os.SystemClock.uptimeMillis() - downTime
         private fun finish(cancel: Boolean) {
             if (dragging) {
                 tracker?.computeCurrentVelocity(1000)
                 val vUp = -(tracker?.yVelocity ?: 0f)
                 val target = when {
                     cancel -> if (queueProgress > 0.5f) 1f else 0f
+                    base >= 0.5f -> if (shouldCloseQueue(-vUp, lastY - downY, tracker?.let { downTimeSpan() } ?: 999L)) 0f else 1f   // closing: as easy as opening
                     vUp > 900f -> 1f
                     vUp < -900f -> 0f
                     else -> if (queueProgress > 0.4f) 1f else 0f
