@@ -1235,3 +1235,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 41 (versionCode 414)
 - Hi-Res logo and the 3 dots lowered 6dp so their top meets the top of the title letters (was ~6dp higher).
+
+## Hifi 3.0 simplified 42 (versionCode 415)
+- Album options window ("Play album", "Add to queue"): text glyphs replaced by icons: filled rounded play triangle (as the play button) and a "+" made from the x icon turned 45 degrees (same stroke, new ic_plus_24).
