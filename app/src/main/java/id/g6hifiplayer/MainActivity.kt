@@ -390,14 +390,11 @@ class MainActivity : Activity() {
     /** The page starts 20dp above the content area (over the empty header bar): its top proportions match the other pages. */
     private fun placeQueueOverlay() {
         val it = queueFullOverlay ?: return
-        val cs = queueContentStageRef; val stg = queueStageRef
-        if (cs != null && stg != null && cs.height > 0) {
-            val a = IntArray(2); val b = IntArray(2)
-            cs.getLocationOnScreen(a); stg.getLocationOnScreen(b)
-            val lp = it.layoutParams as FrameLayout.LayoutParams
-            val want = (a[1] - b[1] - dp(20)).coerceAtLeast(0)
-            if (lp.topMargin != want) { lp.topMargin = want; it.layoutParams = lp }
-        }
+        // simplified 39: always the Now Playing position (status bar + header bar - 20dp), whatever page the page was pulled up from: the Album tab has no header bar, so measuring the
+        // content area there put the queue page against the status bar
+        val lp = it.layoutParams as FrameLayout.LayoutParams
+        val want = (headerInset + dp(HEADER_H_DP) - dp(20)).coerceAtLeast(0)
+        if (lp.topMargin != want) { lp.topMargin = want; it.layoutParams = lp }
     }
 
     private fun applyQueueFullFade() {
