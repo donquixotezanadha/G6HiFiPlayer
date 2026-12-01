@@ -4297,7 +4297,7 @@ class MainActivity : Activity() {
                     setImageResource(if (icon == R.drawable.ic_play_outline) R.drawable.ic_play_s else R.drawable.ic_plus_24)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setColorFilter(WHITE); themed { setColorFilter(WHITE) }
-                }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(12) })
+                }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(10) })   // simplified 44: 22 -> 16dp (close to the old text glyph)
                 addView(text(label, 14f, WHITE, true))
                 background = RippleDrawable(rippleTint(0x30), shape(LINE, 14), null)   // 2.3: same colour as the unselected buttons in Setting
                 isClickable = true; isFocusable = true
@@ -4410,7 +4410,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(10), 0, dp(10), 0)
             themed { background = RippleDrawable(rippleTint(0x30), shape(floatingColor(), 14), null) }   // Hifi 2.73 classic 86: solid floating-window colour, same 9dp corners as the 3-dot options
-            addView(text((if (primary) "▶  " else "＋  ") + label, 14f, WHITE, true))   // Hifi 3.0 blur 5: Blur's text glyphs
+            // simplified 44: same rounded icons as the options window (play triangle / plus = turned x), 16dp
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(if (primary) R.drawable.ic_play_s else R.drawable.ic_plus_24)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setColorFilter(WHITE); themed { setColorFilter(WHITE) }
+            }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(10) })
+            addView(text(label, 14f, WHITE, true))
             isClickable = true; isFocusable = true
             contentDescription = label
             setOnClickListener { click() }

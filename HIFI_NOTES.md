@@ -1241,3 +1241,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 43 (versionCode 416)
 - Icons in "Play album" / "Add to queue" 22 -> 16dp (old glyph size); the same icons also on the two buttons at the top of an opened album (flatAction).
+
+## Hifi 3.0 simplified 44 (versionCode 417)
+- (43 had only the version bump: its code edit failed.) Icons in the options window 22 -> 16dp; the same play / plus icons (16dp) on the two buttons at the top of an opened album page (flatAction).
