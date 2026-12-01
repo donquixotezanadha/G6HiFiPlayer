@@ -1208,3 +1208,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 34 (versionCode 407), from simplified 33 (33 = perfect)
 - After the full queue page is closed, the small queue glides the playing track to the top again (queueScrollKey reset + scrollQueueToPlaying 60ms after the page is gone).
 - That scroll (on a track change AND after closing the page) is now smoother: own ValueAnimator on scrollY, ease-out PathInterpolator(0.22, 0.61, 0.36, 1), duration 360ms + 0.22 x distance (max 760ms); a touch on the list stops it at once. (Before: ScrollView.smoothScrollTo.)
+
+## Hifi 3.0 simplified 35 (versionCode 408), from simplified 34 (34 = perfect)
+- The whole Now Playing column (title, Hi-Res logo, 3 dots, progress, counters/info, controls, queue) is 4dp lower: STACK_BOTTOM_PAD_DP 4 -> 0 (the column is bottom anchored). The cover is not touched; the queue loses 4dp of its bottom end, which is under the fade.
