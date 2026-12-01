@@ -1,4 +1,4 @@
-name: Hifi 3.0 simplified 17 - info at the top, one reference gap, taller queue
+name: Hifi 3.0 simplified 17 - counters under progress, queue refill
 
 on:
   workflow_dispatch:
