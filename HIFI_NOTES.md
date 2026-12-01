@@ -1141,3 +1141,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 - Bug "one chosen track missing from the queue after a theme change": a theme change rebuilds the whole UI (new empty queue list) and nothing refilled it. buildUi now calls renderQueueRows() right after the panels are made.
 - Album grid vertical gap (label bottom -> next cover): label bottom padding 2dp + cell bottom 7dp + row margin 8dp + next cell top 4dp = 21dp (already >= 20dp, unchanged).
 - Progress: the time counters moved UNDER the bar (G=20dp above the bar, 4dp bar -> counters); controls/queue stay about where they were.
+
+## Hifi 3.0 simplified 18 (versionCode 391), from simplified 17 (17: single-track bug fixed, he confirmed)
+- Gaps counters -> controls and controls -> queue are now 16dp each (title -> progress stays 20dp). Queue section +7dp taller so the title block does not move.
+- Queue: the playing track scrolls to the top of the list on every track change (smooth, not on pause/play).

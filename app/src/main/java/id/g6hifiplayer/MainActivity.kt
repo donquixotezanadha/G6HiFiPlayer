@@ -1020,7 +1020,7 @@ class MainActivity : Activity() {
         topInfo.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(2); gravity = Gravity.CENTER_HORIZONTAL })
         topInfo.addView(audioStatusInline, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); gravity = Gravity.CENTER_HORIZONTAL })
         topInfoView = topInfo
-        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG - dp(1) })   // the bar has a 1dp bottom margin: the gap under the bar = G
+        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })   // simplified 18: counters -> controls = 16dp   // the bar has a 1dp bottom margin: the gap under the bar = G
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         val queueSection = LinearLayout(this).apply {
@@ -1043,8 +1043,8 @@ class MainActivity : Activity() {
         queueSection.addView(queueHost, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) })
         queueSectionView = queueSection
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
-        queueSectionBasePx = 2 * oldInfoBlockPx + dp(24)
-        bottomDock.addView(queueSection, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = gapG })
+        queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(7)   // simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
+        bottomDock.addView(queueSection, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(16) })
         updateQueueExtent()
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
@@ -2530,6 +2530,18 @@ class MainActivity : Activity() {
             m.action?.setTextColor(if (current) accentColor else ACTION_GREY)
             m.row.background = shape(if (current) selectedHighlight() else Color.TRANSPARENT, 12)
         }
+        scrollQueueToPlaying()
+    }
+
+    private var queueScrollKey = 0
+    /** Hifi 3.0 simplified 18: the playing track of the queue always moves to the top of the list (once per track change, not on pause/play). */
+    private fun scrollQueueToPlaying() {
+        val sv = queueScrollView ?: return
+        val m = queuePlayingMarks.firstOrNull { it.index == currentIndex && it.bars.visibility == View.VISIBLE } ?: return
+        val key = queuePlayingMarks.size * 31 + queuePlayingMarks.indexOf(m) * 1009 + currentIndex
+        if (key == queueScrollKey) return
+        queueScrollKey = key
+        sv.post { try { sv.smoothScrollTo(0, m.row.top) } catch (_: Throwable) {} }
     }
 
     private fun addNumberedTrackRow(parent: LinearLayout, entry: IndexedValue<Track>, number: Int, albumArtist: String, queueIndices: List<Int>) {
@@ -3805,7 +3817,7 @@ class MainActivity : Activity() {
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         // simplified 16: a short queue (a single chosen track) always starts at the top, and the render is written to the log (long press on the info lines) to find out why a single track did not show
-        queueScrollView?.post { if (queue.size <= 3) queueScrollView?.scrollTo(0, 0) }
+        queueScrollKey = 0; queueScrollView?.post { if (queue.size <= 3) queueScrollView?.scrollTo(0, 0) }
         recordDiagnostic("QUEUE_RENDER rows=" + queue.size + " current=" + currentIndex + " host=" + (queueScrollHost?.width ?: -1) + "x" + (queueScrollHost?.height ?: -1) + " list=" + queueRows.childCount)
     }
     /**
