@@ -1229,3 +1229,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 40 (versionCode 413), from simplified 39 (39 = perfect)
 - Protection: a downward scroll of the full queue list that starts with the list NOT at its top only scrolls it up to the top and stops there (a fling too). The page closes (1:1 with the finger) only when the pull begins with the list already at its very top, i.e. with the next touch. If the list moved during a touch, reaching the top in that same touch never closes the page.
+
+## CHECKPOINT: Hifi 3.0 simplified 40 (versionCode 413) = STABLE (confirmed by the user, 1 Dec 2026)
+Return point before the next changes: branch hifi-v3-simplified-40, artifact Hifi-3.0-simplified-40-apk. Includes the full queue window (from Now Playing and from the Album mini player), single info line, log dots, widgets with counters under the progress.
