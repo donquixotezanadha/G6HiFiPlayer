@@ -1145,3 +1145,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 18 (versionCode 391), from simplified 17 (17: single-track bug fixed, he confirmed)
 - Gaps counters -> controls and controls -> queue are now 16dp each (title -> progress stays 20dp). Queue section +7dp taller so the title block does not move.
 - Queue: the playing track scrolls to the top of the list on every track change (smooth, not on pause/play).
+
+## Hifi 3.0 simplified 19 (versionCode 392), from simplified 18
+- Track now caches the source sample rate (FLAC/WAV/ALAC sniff); the Album page list and the queue rows show "FLAC 44kHz" (format, space, rate; no separator) before year/artist. LIBRARY_CACHE_VERSION 147 -> 148: the library is scanned once again so the rate is filled.
+- Queue header: the "Queue" text is gone, Clear sits at the left where it was, album icon stays right; gap under Clear +6dp (4 -> 10).

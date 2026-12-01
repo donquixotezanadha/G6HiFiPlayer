@@ -69,7 +69,9 @@ class MainActivity : Activity() {
                                   /** Build 2.4: year from the ID tag. null = not read yet (library saved by an older build), "" = the file has none. */
                                   val year: String? = null,
                                   /** Build 2.31: source bit depth cached during library scan for persistent Hi-Res cover badges. */
-                                  val bitDepth: Int? = null) {
+                                  val bitDepth: Int? = null,
+                                  /** Hifi 3.0 simplified 19: source sample rate in Hz (FLAC / WAV / ALAC), cached during the scan. */
+                                  val sampleRate: Int? = null) {
         /** Hifi 2.34: the folder the file sits in. One folder = one album, whatever the album tags of its files say. */
         val folder: String by lazy {
             val u = uri.toString()
@@ -1028,7 +1030,6 @@ class MainActivity : Activity() {
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
         }
         val queueHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        queueHeader.addView(text("Queue", 13f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, dp(34), 1f))
         queueHeader.addView(action("Clear", false) {
             playbackQueue = emptyList()
             playbackOrder = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
@@ -1036,11 +1037,12 @@ class MainActivity : Activity() {
             renderQueueRows()
             Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
         }, LinearLayout.LayoutParams(dp(70), dp(30)))
+        queueHeader.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))   // simplified 19: "Queue" text gone, Clear sits where it was; the album icon stays at the right
         queueHeader.addView(albumBtn, LinearLayout.LayoutParams(dp(48), dp(34)))
         queueSection.addView(queueHeader, LinearLayout.LayoutParams(-1, dp(34)))
         val queueHost = EdgeCutLayout(this)
         queueScrollHost = queueHost
-        queueSection.addView(queueHost, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(4) })
+        queueSection.addView(queueHost, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })   // simplified 19: 6dp more gap under Clear
         queueSectionView = queueSection
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(7)   // simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
@@ -1833,7 +1835,8 @@ class MainActivity : Activity() {
                                 coverText.takeIf { it.isNotBlank() }?.let { Uri.parse(it) },
                                 item.optInt("trackNumber", Int.MAX_VALUE),
                                 if (item.has("year")) item.optString("year", "") else null,
-                                item.optInt("bitDepth", 0).takeIf { it > 0 }
+                                item.optInt("bitDepth", 0).takeIf { it > 0 },
+                                item.optInt("sampleRate", 0).takeIf { it > 0 }
                             ))
                         }
                         if (list.isNotEmpty()) cached = list
@@ -2015,6 +2018,7 @@ class MainActivity : Activity() {
                     .apply {
                         track.year?.let { put("year", it) }
                         track.bitDepth?.let { put("bitDepth", it) }
+                        track.sampleRate?.let { put("sampleRate", it) }
                     })
             }
             val root = org.json.JSONObject().put("cacheVersion", LIBRARY_CACHE_VERSION).put("treeUri", treeUri.toString()).put("tracks", array)
@@ -2175,8 +2179,8 @@ class MainActivity : Activity() {
         if (!albumTagged && artist.isNotBlank() && album.startsWith("$artist - ", true)) album = album.substring(artist.length + 3).trim()
         // AudioSniffer currently identifies integer bit depth for FLAC/WAV; skip unrelated formats during a large library scan.
         val extension = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase(Locale.ROOT)
-        val bitDepth = if (extension == "flac" || extension == "wav" || extension == "wave" || extension == "m4a" || extension == "mp4" || extension == "alac") AudioSniffer.sniff(this, uri)?.bits else null
-        return Track(uri, title, artist, album, coverUri, trackNumber, year, bitDepth)
+        val sniffed = if (extension == "flac" || extension == "wav" || extension == "wave" || extension == "m4a" || extension == "mp4" || extension == "alac") AudioSniffer.sniff(this, uri) else null
+        return Track(uri, title, artist, album, coverUri, trackNumber, year, sniffed?.bits, sniffed?.sampleRate?.takeIf { it > 0 })
     }
 
     /** Hifi 2.73 classic 82: a rebuild done in the background (library re-scan) keeps the page where it was instead of jumping to the top. */
@@ -2533,6 +2537,12 @@ class MainActivity : Activity() {
         scrollQueueToPlaying()
     }
 
+    /** Hifi 3.0 simplified 19: "FLAC 44kHz" (just a space between format and rate; 44.1 -> 44, 88.2 -> 88, 176.4 -> 176). */
+    private fun formatRate(type: String, rate: Int?): String {
+        val k = if (rate != null && rate >= 1000) (rate / 1000).toString() + "kHz" else ""
+        return listOf(type, k).filter { it.isNotBlank() }.joinToString(" ")
+    }
+
     private var queueScrollKey = 0
     /** Hifi 3.0 simplified 18: the playing track of the queue always moves to the top of the list (once per track change, not on pause/play). */
     private fun scrollQueueToPlaying() {
@@ -2564,7 +2574,7 @@ class MainActivity : Activity() {
         details.addView(titleView)
         // File type from the file name, year from the ID tag; both are left out when the file does not have them.
         val fileType = t.uri.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..5 }?.uppercase(Locale.ROOT).orEmpty()
-        val parts = listOf(fileType, t.year.orEmpty(), if (t.artist.isNotBlank() && t.artist != albumArtist) t.artist else "").filter { it.isNotBlank() }
+        val parts = listOf(formatRate(fileType, t.sampleRate), t.year.orEmpty(), if (t.artist.isNotBlank() && t.artist != albumArtist) t.artist else "").filter { it.isNotBlank() }
         if (parts.isNotEmpty()) {
             details.addView(text(parts.joinToString(" • "), 11f, MUTED, false).apply {
                 maxLines = 1
@@ -3797,7 +3807,7 @@ class MainActivity : Activity() {
             }
             details.addView(titleView)
             val fileType = track.uri.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..5 }?.uppercase(Locale.ROOT).orEmpty()
-            val parts = listOf(fileType, track.year.orEmpty(), track.artist).filter { it.isNotBlank() }
+            val parts = listOf(formatRate(fileType, track.sampleRate), track.year.orEmpty(), track.artist).filter { it.isNotBlank() }
             if (parts.isNotEmpty()) {
                 details.addView(text(parts.joinToString(" • "), 11f, MUTED, false).apply {
                     maxLines = 1
@@ -4501,7 +4511,7 @@ class MainActivity : Activity() {
         }
         private const val REQUEST_FOLDER = 1002
         /** Bump when the scan changes what it stores, so an older saved library is scanned again once. */
-        private const val LIBRARY_CACHE_VERSION = 147
+        private const val LIBRARY_CACHE_VERSION = 148
         /** Hifi 1.44: longest side of the Now Playing cover (1200 before). */
         private const val NOW_PLAYING_COVER_PX = 1440
         private const val DEFAULT_ACCENT = 0xFF6662C6.toInt()
