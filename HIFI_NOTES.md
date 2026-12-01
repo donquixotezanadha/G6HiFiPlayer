@@ -1162,3 +1162,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 - Sample rate in the album list and queue rows now has the same detail as the info line: "FLAC 44.1 kHz" (was 44kHz).
 - The info line between the counters ends with "..." when too long (no scrolling).
 - Gaps: counters -> controls 14dp, controls -> queue 14dp; controls and title stay, progress 2dp lower (title -> progress 22dp), queue 2dp taller.
+
+## Hifi 3.0 simplified 23 (versionCode 396), from simplified 22
+- Log dots: touch area + ripple are centred on the icon again (40 x 44dp box, dots centred, as in the Album tab). The box is placed so the dots' top right corner = the Hi-Res logo's top right corner; it reaches out over the side gap and above (parents do not clip). Part of the box above the dock is outside the touch area of the page (not important).

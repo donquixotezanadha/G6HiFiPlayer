@@ -918,14 +918,15 @@ class MainActivity : Activity() {
         val logDots = ImageView(this).apply {
             setImageResource(R.drawable.ic_more_vert)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(40) - dp(3), 0, 0, dp(44) - dp(15))   // simplified 22: the 3 x 15dp dots sit in the top right corner of the box = the top right corner of the Hi-Res logo
+            setPadding(dp(18), dp(14), dp(19), dp(15))   // simplified 23: like the Album tab: the 3 x 15dp dots are CENTRED in the 40 x 44dp box (touch area + ripple centred on the icon)
             themed { setColorFilter(MUTED) }
             circleRipple()
             contentDescription = "Audio path log"
             isClickable = true; isFocusable = true
             setOnClickListener { openSettingsWindow(audioInfoInline) }
         }
-        metaFrame.addView(logDots, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) })
+        metaFrame.addView(logDots, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) - dp(14) })   // simplified 23: the dots' top right corner = the logo's top right corner; the box reaches out over the gap / above (parents do not clip)
+        metaFrame.clipChildren = false; metaFrame.clipToPadding = false
         metaFrame.addView(hiResLogo, FrameLayout.LayoutParams(logoSide, logoSide, Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) })   // Hifi 1.49: top level with the title
 
         val times = LinearLayout(this).apply {
