@@ -1182,3 +1182,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 28 (versionCode 401), from simplified 27
 - He wanted the queue page to SLIDE up with the finger (the view grows upward), not fade: the page now moves with translationY = (1-p) x (distance from the top of the stage to the Clear row), so at p = 0 its header sits on the Clear / album row and at p = 1 it is at the top; closing slides it back down. Only a very short alpha ramp (first ~17%) avoids a pop. The Now Playing + cover fade (1-p) stays as it was ("sudah sesuai").
+
+## Hifi 3.0 simplified 29 (versionCode 402), from simplified 28
+- Queue page slide is now 1:1 with the finger: the drag distance = the travel distance (queueOffsetPx = from the Clear row up to the top of the page), before it was a fixed 220dp mapped to a longer travel.
+- The queue page is a SOLID sheet (no alpha at all): it holds a copy of the app backdrop (DarkBackdropDrawable, kept still while the sheet moves) so it covers Now Playing and the fading cover behind it instead of stacking on them. The bottom fade of the list stays (as the Album tab).

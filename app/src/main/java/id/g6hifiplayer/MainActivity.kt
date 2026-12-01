@@ -257,6 +257,8 @@ class MainActivity : Activity() {
     private var queueFullHost: EdgeCutLayout? = null
     private var queueFullScroll: ScrollView? = null
     private var queueProgress = 0f
+    private var queueSheetBg: View? = null
+    private var queueStageRef: View? = null
     private var queueAnimator: android.animation.ValueAnimator? = null
     private lateinit var queueMiniArt: ImageView
     private lateinit var queueMiniTitle: TextView
@@ -330,7 +332,10 @@ class MainActivity : Activity() {
     /** Hifi 3.0 simplified 27: the full queue page: header "Queue" (left) + Clear (right), the list from the top down to the soft bottom fade of the Album tab. */
     private fun makeQueueFull() {
         queueFullRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val overlay = FrameLayout(this).apply { visibility = View.GONE; alpha = 0f; isClickable = true }
+        val overlay = FrameLayout(this).apply { visibility = View.GONE; alpha = 1f; isClickable = true }
+        val sheetBg = View(this).apply { background = newDarkDrawable() }   // the app backdrop, held still while the sheet moves
+        queueSheetBg = sheetBg
+        overlay.addView(sheetBg, FrameLayout.LayoutParams(-1, -1))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(SEEK_SIDE_PAD_DP), dp(6), dp(SEEK_SIDE_PAD_DP), 0) }
         val header = QueueDragRow(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         header.addView(text("Queue", 13f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, dp(34), 1f))
@@ -357,6 +362,16 @@ class MainActivity : Activity() {
         if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(76) + bottomInsetPx + dp(24))
     }
 
+    /** Distance (px) the queue page travels: from its header on the Clear row of Now Playing up to the top of the page. */
+    private fun queueOffsetPx(): Float {
+        val section = queueSectionView; val ov = queueFullOverlay
+        val stage = ov?.parent as? View
+        if (section == null || stage == null) return dp(300).toFloat()
+        val loc = IntArray(2); val ploc = IntArray(2)
+        section.getLocationOnScreen(loc); stage.getLocationOnScreen(ploc)
+        return (loc[1] - ploc[1] - dp(6)).coerceAtLeast(dp(100)).toFloat()
+    }
+
     /** p = 0: Now Playing, p = 1: the full queue. Everything follows p (the finger while dragging): Now Playing and its cover fade out, the queue page fades in and rises a little. */
     private fun setQueueProgress(p: Float) {
         val v = p.coerceIn(0f, 1f)
@@ -364,17 +379,21 @@ class MainActivity : Activity() {
         queueProgress = v
         queueFullOverlay?.let {
             it.visibility = if (v > 0.001f) View.VISIBLE else View.GONE
-            // simplified 28: the page SLIDES up with the finger: at p = 0 its header sits exactly on the Clear / album row of Now Playing, at p = 1 it is at the top (no fade of its own,
-            // only a very short ramp so it never pops in)
-            val loc = IntArray(2); val ploc = IntArray(2)
-            val section = queueSectionView
-            val stage = it.parent as? View
-            val offset = if (section != null && stage != null) {
-                section.getLocationOnScreen(loc); stage.getLocationOnScreen(ploc)
-                (loc[1] - ploc[1] - dp(6)).coerceAtLeast(0).toFloat()
-            } else dp(300).toFloat()
-            it.alpha = (v * 6f).coerceAtMost(1f)
-            it.translationY = (1f - v) * offset
+            // simplified 29: 1:1 with the finger: the page header travels exactly the distance between the Clear row and the top (the drag uses the same distance); the page is a SOLID sheet
+            // (no alpha): it carries the app backdrop with it (kept still, see queueSheetBg) so it covers Now Playing and the fading cover behind it instead of stacking on them.
+            it.alpha = 1f
+            it.translationY = (1f - v) * queueOffsetPx()
+            queueSheetBg?.let { bg ->
+                bg.translationY = -it.translationY
+                val st = queueStageRef; val ps = it.parent as? View
+                if (st != null && ps != null && st.height > 0) {
+                    val a = IntArray(2); val b = IntArray(2)
+                    st.getLocationOnScreen(a); ps.getLocationOnScreen(b)
+                    val lp = bg.layoutParams as FrameLayout.LayoutParams
+                    val top = a[1] - b[1]
+                    if (lp.height != st.height || lp.topMargin != top || lp.width != st.width) { lp.height = st.height; lp.width = st.width; lp.topMargin = top; bg.layoutParams = lp }
+                }
+            }
         }
         scrollFadeHost?.alpha = 1f - v
         playerCoverView?.alpha = 1f - v
@@ -406,7 +425,6 @@ class MainActivity : Activity() {
         private var dragging = false
         private var tracker: android.view.VelocityTracker? = null
         private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-        private val travel = dp(220).toFloat()
 
         private fun begin(ev: MotionEvent) {
             downX = ev.rawX; downY = ev.rawY; dragging = false
@@ -421,7 +439,7 @@ class MainActivity : Activity() {
                 val dir = if (wantUp) up else -up
                 if (dir > slop && dir > kotlin.math.abs(ev.rawX - downX) * 1.2f) { dragging = true; parent?.requestDisallowInterceptTouchEvent(true) }
             }
-            if (dragging) setQueueProgress(base + up / travel)
+            if (dragging) setQueueProgress(base + up / queueOffsetPx())
             return dragging
         }
         private fun finish(cancel: Boolean) {
@@ -771,6 +789,7 @@ class MainActivity : Activity() {
         playerCoverView = coverView
         coverView.topInset = 0   // Hifi 1.49: cover and fade go up to the very top edge (behind the status bar)
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
+        queueStageRef = stage
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
         // Build 1.55: in Classic the page draws behind the (transparent) Android navigation bar; the app's own bottom bar
         // is lifted by the real bar height so its buttons stay tappable.
