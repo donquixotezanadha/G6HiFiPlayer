@@ -1136,3 +1136,8 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 - His wish: progress a little lower; info lines "up above the status-bar boundary, as high as the Album tab boundary" (my reading: the info lines move to the very top of Now Playing, right under the header bar = the top edge where the Album list is cut; colour left as is, he said ignore); the gap title block -> progress is the reference for raising controls and queue.
 - Dock now: title block - G - times/progress - G - controls - G - queue, G = 20dp (progress 6dp lower than before). Title block stays where it was in 15 (queue section height = 2 x measured info block + 24dp), so the controls rise about 36dp and the queue is taller. The queue still extends under the dock to the middle of the navigation bar (updateQueueExtent).
 - Bug "one chosen track not in the queue": cause not found by reading (queue = [track] is set in playTrackAt). Added: short queues scroll to the top, and a log line QUEUE_RENDER rows=.. host=WxH (long press on the info lines opens the log) so the next report shows what happens.
+
+## Hifi 3.0 simplified 17 (versionCode 390), from simplified 16
+- Bug "one chosen track missing from the queue after a theme change": a theme change rebuilds the whole UI (new empty queue list) and nothing refilled it. buildUi now calls renderQueueRows() right after the panels are made.
+- Album grid vertical gap (label bottom -> next cover): label bottom padding 2dp + cell bottom 7dp + row margin 8dp + next cell top 4dp = 21dp (already >= 20dp, unchanged).
+- Progress: the time counters moved UNDER the bar (G=20dp above the bar, 4dp bar -> counters); controls/queue stay about where they were.

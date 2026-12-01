@@ -578,6 +578,7 @@ class MainActivity : Activity() {
         songsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         settingsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         makePlayerPanel(); makeLibraryPanel(); makeSongsPanel(); makeMiniPlayer()
+        if (::queueRows.isInitialized) renderQueueRows()   // Hifi 3.0 simplified 17: a theme change rebuilds the UI; refill the new queue list (a single chosen track was missing)
         songsPanel.setPadding(dp(16), statusBarInset + dp(6), dp(16), dp(8))
         settingsPanel.setPadding(0, statusBarInset + dp(6), 0, dp(8))
         val scanCard = card()
@@ -1012,8 +1013,8 @@ class MainActivity : Activity() {
         // Hifi 3.0 simplified 16: ONE reference gap G = 20dp (title block -> progress, progress -> controls, controls -> queue); the progress is 6dp lower than before (14 -> 20dp).
         // The info lines left the dock (they sit at the top of the page now), the title block stays exactly where it was: the freed room goes to the controls (up) and the queue (taller).
         val gapG = dp(20)
-        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG })
-        bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
+        bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG; bottomMargin = dp(1) })   // Hifi 3.0 simplified 17: the counters moved UNDER the bar
+        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
         // simplified 16: the info lines (format line + route verdict) at the very top of the page, right under the header bar = the same top edge where the Album list is cut. Colour left as it is for now.
         val topInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         topInfo.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(2); gravity = Gravity.CENTER_HORIZONTAL })
