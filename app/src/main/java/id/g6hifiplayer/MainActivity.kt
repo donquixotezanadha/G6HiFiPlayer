@@ -435,7 +435,7 @@ class MainActivity : Activity() {
                     val a = IntArray(2); val b = IntArray(2)
                     st.getLocationOnScreen(a); ps.getLocationOnScreen(b)
                     val lp = bg.layoutParams as FrameLayout.LayoutParams
-                    val top = a[1] - b[1]
+                    val top = (a[1] - b[1]) - ((it.layoutParams as? FrameLayout.LayoutParams)?.topMargin ?: 0)   // simplified 33: the page sits in the stage, 'topMargin' below its top
                     if (lp.height != st.height || lp.topMargin != top || lp.width != st.width) { lp.height = st.height; lp.width = st.width; lp.topMargin = top; bg.layoutParams = lp }
                     // the top edge of the sheet in the coordinates of the (still) backdrop; the edge is feathered, not cut
                     bg.edgeY = it.translationY - lp.topMargin
