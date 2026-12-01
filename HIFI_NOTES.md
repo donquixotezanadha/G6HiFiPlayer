@@ -1232,3 +1232,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## CHECKPOINT: Hifi 3.0 simplified 40 (versionCode 413) = STABLE (confirmed by the user, 1 Dec 2026)
 Return point before the next changes: branch hifi-v3-simplified-40, artifact Hifi-3.0-simplified-40-apk. Includes the full queue window (from Now Playing and from the Album mini player), single info line, log dots, widgets with counters under the progress.
+
+## Hifi 3.0 simplified 41 (versionCode 414)
+- Hi-Res logo and the 3 dots lowered 6dp so their top meets the top of the title letters (was ~6dp higher).

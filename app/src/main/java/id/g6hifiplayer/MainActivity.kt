@@ -1199,6 +1199,7 @@ class MainActivity : Activity() {
         }
         // Hifi 1.48: the Hi-Res logo (24-bit tracks) sits on the right, level with the title / artist / album block (centred on its height); the text
         // always leaves room for it, so the lines never shift. The queue button moved to the bottom centre, below the info lines.
+        val LOGO_DROP_DP = 6   // simplified 41: the title text starts ~8dp below its view top (padding + font space); logo and dots were at 2dp
         val logoSide = (resources.displayMetrics.widthPixels * 0.09f).toInt()
         val metadata = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1245,9 +1246,9 @@ class MainActivity : Activity() {
             isClickable = true; isFocusable = true
             setOnClickListener { openSettingsWindow(audioInfoInline) }
         }
-        metaFrame.addView(logDots, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) - dp(14) })   // simplified 23: the dots' top right corner = the logo's top right corner; the box reaches out over the gap / above (parents do not clip)
+        metaFrame.addView(logDots, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) - dp(14) + dp(LOGO_DROP_DP) })   // simplified 23: the dots' top right corner = the logo's top right corner; the box reaches out over the gap / above (parents do not clip)
         metaFrame.clipChildren = false; metaFrame.clipToPadding = false
-        metaFrame.addView(hiResLogo, FrameLayout.LayoutParams(logoSide, logoSide, Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) })   // Hifi 1.49: top level with the title
+        metaFrame.addView(hiResLogo, FrameLayout.LayoutParams(logoSide, logoSide, Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) + dp(LOGO_DROP_DP) })   // simplified 41: lowered so its top meets the top of the title letters; Hifi 1.49: top level with the title
 
         val times = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
