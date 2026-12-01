@@ -841,9 +841,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             isSingleLine = true
-            ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
-            marqueeRepeatLimit = -1
-            isSelected = true
+            ellipsize = android.text.TextUtils.TruncateAt.END   // simplified 22: a too long line ends with ... instead of scrolling
             setPadding(0, 0, 0, 0)
             visibility = View.VISIBLE
         }
@@ -920,15 +918,14 @@ class MainActivity : Activity() {
         val logDots = ImageView(this).apply {
             setImageResource(R.drawable.ic_more_vert)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            val padSide = dp(40) - dp(3)
-            setPadding(padSide / 2, dp(14), padSide - padSide / 2, dp(15))
+            setPadding(dp(40) - dp(3), 0, 0, dp(44) - dp(15))   // simplified 22: the 3 x 15dp dots sit in the top right corner of the box = the top right corner of the Hi-Res logo
             themed { setColorFilter(MUTED) }
             circleRipple()
             contentDescription = "Audio path log"
             isClickable = true; isFocusable = true
             setOnClickListener { openSettingsWindow(audioInfoInline) }
         }
-        metaFrame.addView(logDots, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(8); topMargin = dp(2) })
+        metaFrame.addView(logDots, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) })
         metaFrame.addView(hiResLogo, FrameLayout.LayoutParams(logoSide, logoSide, Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) })   // Hifi 1.49: top level with the title
 
         val times = LinearLayout(this).apply {
@@ -1025,9 +1022,9 @@ class MainActivity : Activity() {
         // Hifi 3.0 simplified 16: ONE reference gap G = 20dp (title block -> progress, progress -> controls, controls -> queue); the progress is 6dp lower than before (14 -> 20dp).
         // The info lines left the dock (they sit at the top of the page now), the title block stays exactly where it was: the freed room goes to the controls (up) and the queue (taller).
         val gapG = dp(20)
-        bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG; bottomMargin = dp(1) })   // Hifi 3.0 simplified 17: the counters moved UNDER the bar
+        bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG + dp(2); bottomMargin = dp(1) })   // simplified 22: progress 2dp lower (title and controls stay); Hifi 3.0 simplified 17: the counters moved UNDER the bar
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
-        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })   // simplified 18: counters -> controls = 16dp   // the bar has a 1dp bottom margin: the gap under the bar = G
+        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })   // simplified 22: counters -> controls = 14dp (18: 16dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         val queueSection = LinearLayout(this).apply {
@@ -1050,8 +1047,8 @@ class MainActivity : Activity() {
         queueSection.addView(queueHost, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })   // simplified 19: 6dp more gap under Clear
         queueSectionView = queueSection
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
-        queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(7)   // simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
-        bottomDock.addView(queueSection, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(16) })
+        queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(9)   // simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
+        bottomDock.addView(queueSection, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(14) })
         updateQueueExtent()
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
@@ -2543,7 +2540,7 @@ class MainActivity : Activity() {
 
     /** Hifi 3.0 simplified 19: "FLAC 44kHz" (just a space between format and rate; 44.1 -> 44, 88.2 -> 88, 176.4 -> 176). */
     private fun formatRate(type: String, rate: Int?): String {
-        val k = if (rate != null && rate >= 1000) (rate / 1000).toString() + "kHz" else ""
+        val k = if (rate != null && rate >= 1000) String.format(Locale.US, "%.1f", rate / 1000f) + " kHz" else ""
         return listOf(type, k).filter { it.isNotBlank() }.joinToString(" ")
     }
 

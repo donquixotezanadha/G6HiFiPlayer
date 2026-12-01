@@ -1156,3 +1156,9 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 21 (versionCode 394), from simplified 20
 - Fix of the start crash of 20 (crash.txt: NullPointerException in TextView.setText from refreshAudioInfo): the old second info line (audioStatusInline) is not attached to any layout any more, so it has no layout params and setText on it crashed. It is not written any more. Nothing else changed.
+
+## Hifi 3.0 simplified 22 (versionCode 395), from simplified 21 (21 = start crash fixed, he confirmed)
+- Log dots: the glyph sits exactly in the top right corner of the Hi-Res logo (no gap); still under the logo layer, single tap.
+- Sample rate in the album list and queue rows now has the same detail as the info line: "FLAC 44.1 kHz" (was 44kHz).
+- The info line between the counters ends with "..." when too long (no scrolling).
+- Gaps: counters -> controls 14dp, controls -> queue 14dp; controls and title stay, progress 2dp lower (title -> progress 22dp), queue 2dp taller.
