@@ -1172,3 +1172,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 25 (versionCode 398), from simplified 24
 - Grey circle at the left end of the progress bar on every touch of an empty spot: the Now Playing panel is clickable, so its pressed state was passed down to the non-clickable progress bar (ripple background). Fixed twice: the panel no longer dispatches pressed to its children (dispatchSetPressed) and the SeekBar has no background / foreground.
+
+## Hifi 3.0 simplified 26 (versionCode 399), from simplified 25
+- Gaps counters -> controls and controls -> queue 14 -> 12dp. The progress (and the title) stay; controls and queue rise 4dp in total (queue section +4dp taller, bottom anchored). He keeps: bottom fade (same as the Album tab), row spacing, the album line above the progress (balances the 3 dots / Hi-Res logo).
