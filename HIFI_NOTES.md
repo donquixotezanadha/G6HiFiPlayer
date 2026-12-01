@@ -1199,3 +1199,8 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 32 (versionCode 405), from simplified 31 (31 = smoother position)
 - The cut of the cover / Now Playing behind the queue page was a hard edge. The still backdrop of the page (SheetBackdropView) now erases everything above the page's top edge and fades its own top edge in over 40dp (DST_OUT gradient, edge position = page translation - backdrop margin), so while the page is pulled up its top softens together with the fading Now Playing + cover. The header row and the list rows are drawn on top at full strength.
+
+## Hifi 3.0 simplified 33 (versionCode 406), from simplified 32 (32 = "perfect")
+- Bottom limit of the full queue: bottom padding = 22dp + navbar height (= the end of the small queue on Now Playing, updateQueueExtent) and the page keeps the small queue's fade (it no longer grows into the Album fade), so the last rows read clearly.
+- Top of the full queue: the page now lives in the stage (over the empty header bar) and starts 20dp above the content area (placeQueueOverlay, kept in sync by a layout listener); the slide distance accounts for it.
+- Clear button background inconsistent: the two Clear buttons were re-coloured at different moments (Now Playing views only when Now Playing is left, the page's one 0.9 s after a cover change) and so could show different colours. Both are now kept in clearButtons and re-coloured together with the other Now Playing colours (applyPlayerPalette): shape(LINE, 14) with ripple.

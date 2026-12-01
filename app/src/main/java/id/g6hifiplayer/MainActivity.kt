@@ -259,6 +259,7 @@ class MainActivity : Activity() {
     private var queueProgress = 0f
     private var queueSheetBg: SheetBackdropView? = null
     private var queueStageRef: View? = null
+    private var queueContentStageRef: View? = null
     private var queueAnimator: android.animation.ValueAnimator? = null
     private lateinit var queueMiniArt: ImageView
     private lateinit var queueMiniTitle: TextView
@@ -294,6 +295,7 @@ class MainActivity : Activity() {
     private var themeIconView: ImageView? = null   // Hifi 2.11: theme / queue / album row under the controls
     private var albumIconView: ImageView? = null
     private var queueFullAlbumIcon: ImageView? = null
+    private val clearButtons = ArrayList<View>()   // simplified 33: both Clear buttons (Now Playing + queue page) follow the cover colour at the same moment
     private var queueRowsSig = Int.MIN_VALUE
     private var pageScroll: ScrollView? = null
     private var listScrollY = 0
@@ -340,7 +342,7 @@ class MainActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(SEEK_SIDE_PAD_DP), dp(6), dp(SEEK_SIDE_PAD_DP), 0) }
         val header = QueueDragRow(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         // simplified 30: the top of the page is EXACTLY the row of Now Playing (Clear at the left, album icon at the right, no "Queue" text), so nothing jumps while it slides up
-        header.addView(action("Clear", false) { clearQueueNow() }, LinearLayout.LayoutParams(dp(70), dp(30)))
+        header.addView(action("Clear", false) { clearQueueNow() }.also { clearButtons.add(it) }, LinearLayout.LayoutParams(dp(70), dp(30)))
         header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val fullAlbumIcon = ImageView(this).apply {
             setImageResource(UiIcons.pick(R.drawable.ic_row_album))
@@ -376,14 +378,27 @@ class MainActivity : Activity() {
     private fun updateQueueFullFade() {
         // the same fade as the Album tab (full strength mini-player-height + 24dp above the bottom, gone at the middle of the navigation bar); the last row can scroll clear of it
         applyQueueFullFade()
-        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, bottomInsetPx + dp(12))   // simplified 30: the last row stops just above the navigation bar
+        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(12) + dp(10) + bottomInsetPx)   // simplified 33: exactly the end of the small queue (updateQueueExtent)
     }
 
     /** The fade of the queue page stays where the fade of the small queue is at p = 0 (same strength, held on the screen) and grows into the Album tab's fade at p = 1. */
+    /** The page starts 20dp above the content area (over the empty header bar): its top proportions match the other pages. */
+    private fun placeQueueOverlay() {
+        val it = queueFullOverlay ?: return
+        val cs = queueContentStageRef; val stg = queueStageRef
+        if (cs != null && stg != null && cs.height > 0) {
+            val a = IntArray(2); val b = IntArray(2)
+            cs.getLocationOnScreen(a); stg.getLocationOnScreen(b)
+            val lp = it.layoutParams as FrameLayout.LayoutParams
+            val want = (a[1] - b[1] - dp(20)).coerceAtLeast(0)
+            if (lp.topMargin != want) { lp.topMargin = want; it.layoutParams = lp }
+        }
+    }
+
     private fun applyQueueFullFade() {
         val host = queueFullHost ?: return
         val small = dp(34) + bottomInsetPx
-        val album = dp(76) + bottomInsetPx + dp(24)
+        val album = small   // simplified 33: the page keeps the fade of the small queue (the last rows read clearly)
         host.fadeShift = (queueFullOverlay?.translationY ?: 0f).toInt()
         host.configureFade(true, (small + (album - small) * queueProgress).toInt(), bottomInsetPx / 2)
         host.invalidate()
@@ -396,7 +411,8 @@ class MainActivity : Activity() {
         if (section == null || stage == null) return dp(300).toFloat()
         val loc = IntArray(2); val ploc = IntArray(2)
         section.getLocationOnScreen(loc); stage.getLocationOnScreen(ploc)
-        return (loc[1] - ploc[1] - dp(6)).coerceAtLeast(dp(100)).toFloat()
+        val topMargin = (ov.layoutParams as? FrameLayout.LayoutParams)?.topMargin ?: 0
+        return (loc[1] - ploc[1] - topMargin - dp(6)).coerceAtLeast(dp(100)).toFloat()
     }
 
     /** p = 0: Now Playing, p = 1: the full queue. Everything follows p (the finger while dragging): Now Playing and its cover fade out, the queue page fades in and rises a little. */
@@ -406,6 +422,7 @@ class MainActivity : Activity() {
         val wasFull = queueProgress >= 0.999f
         queueProgress = v
         queueFullOverlay?.let {
+            placeQueueOverlay()
             it.visibility = if (v > 0.001f) View.VISIBLE else View.INVISIBLE   // INVISIBLE (not GONE): it stays laid out, so its scroll position can be set before it shows
             // simplified 29: 1:1 with the finger: the page header travels exactly the distance between the Clear row and the top (the drag uses the same distance); the page is a SOLID sheet
             // (no alpha): it carries the app backdrop with it (kept still, see queueSheetBg) so it covers Now Playing and the fading cover behind it instead of stacking on them.
@@ -823,7 +840,8 @@ class MainActivity : Activity() {
         fadeHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         scrollFadeHost = fadeHost
         contentStage.addView(fadeHost, FrameLayout.LayoutParams(-1, -1))
-        queueFullOverlay?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, -1)) }   // simplified 27: above the page, below the mini player
+        queueContentStageRef = contentStage
+        contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeQueueOverlay() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)) }
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -836,6 +854,7 @@ class MainActivity : Activity() {
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         queueStageRef = stage
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
+        queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }   // simplified 33: over the page AND the (empty) header bar so its top can sit 20dp higher
         // Build 1.55: in Classic the page draws behind the (transparent) Android navigation bar; the app's own bottom bar
         // is lifted by the real bar height so its buttons stay tappable.
         stage.setOnApplyWindowInsetsListener { _, insets ->
@@ -1262,7 +1281,8 @@ class MainActivity : Activity() {
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
         }
         val queueHeader = QueueDragRow(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }   // simplified 27: a swipe up on this row opens the full queue
-        queueHeader.addView(action("Clear", false) { clearQueueNow() }, LinearLayout.LayoutParams(dp(70), dp(30)))
+        clearButtons.clear()
+        queueHeader.addView(action("Clear", false) { clearQueueNow() }.also { clearButtons.add(it) }, LinearLayout.LayoutParams(dp(70), dp(30)))
         queueHeader.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))   // simplified 19: "Queue" text gone, Clear sits where it was; the album icon stays at the right
         queueHeader.addView(albumBtn, LinearLayout.LayoutParams(dp(48), dp(34)))
         queueSection.addView(queueHeader, LinearLayout.LayoutParams(-1, dp(34)))
@@ -1534,6 +1554,7 @@ class MainActivity : Activity() {
         themeIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         queueFullAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
+        for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30), shape(LINE, 14), null)
         if (::seek.isInitialized) {
             // Hifi 1.43: no thumb in both themes; only the rounded progress track is visible.
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
