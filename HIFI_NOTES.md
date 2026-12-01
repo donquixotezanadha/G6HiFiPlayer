@@ -1149,3 +1149,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 simplified 19 (versionCode 392), from simplified 18
 - Track now caches the source sample rate (FLAC/WAV/ALAC sniff); the Album page list and the queue rows show "FLAC 44kHz" (format, space, rate; no separator) before year/artist. LIBRARY_CACHE_VERSION 147 -> 148: the library is scanned once again so the rate is filled.
 - Queue header: the "Queue" text is gone, Clear sits at the left where it was, album icon stays right; gap under Clear +6dp (4 -> 10).
+
+## Hifi 3.0 simplified 20 (versionCode 393), from simplified 19
+- Counters 11sp -> 10sp (same as the info). The two info lines at the top are gone: ONE line sits between the two counters (centred, marquee if too long): "● BIT-PERFECT" (green) or "● NOT BIT-PERFECT" (orange) • source rate (-> output rate if it differs) • Headset / Speaker. The detailed reasons stay in the audio path log.
+- The audio path log opens with a single touch on a three-dots button (design of the Album tab) at the top right, at the same place as the Hi-Res logo and UNDER it (hidden while the logo shows). The old long press on the info lines is removed.

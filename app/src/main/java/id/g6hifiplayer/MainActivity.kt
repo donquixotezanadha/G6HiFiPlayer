@@ -844,7 +844,7 @@ class MainActivity : Activity() {
             ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
             marqueeRepeatLimit = -1
             isSelected = true
-            setPadding(0, dp(2), 0, 0)
+            setPadding(0, 0, 0, 0)
             visibility = View.VISIBLE
         }
         audioStatusInline = text("BIT-PERFECT NOT CONFIRMED", 10f, MUTED, false).apply {
@@ -857,12 +857,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(4))
             visibility = View.VISIBLE
         }
-        // Hifi 2.73 classic 68: the audio path log (MD5) opens with a long press on the two info lines of Now Playing: no extra button, no extra icon.
-        // Same window as the queue (80% height, centred, same animation and dim).
-        for (v in listOf(audioInfoInline, audioStatusInline)) {
-            v.isLongClickable = true
-            v.setOnLongClickListener { openSettingsWindow(audioInfoInline); true }
-        }
+        // simplified 20: the audio path log opens with a single touch on the three dots at the top right (under the Hi-Res logo), no long press any more.
         // Hifi 1.41: the title is always exactly one line (a long title is cut with "..." at the queue button), the same padding as when a track
         // starts, and the artist is one line too, so the cover size and the positions of title, queue button and the rest never move.
         titleView = text("", 19f, WHITE, true).apply {
@@ -921,15 +916,30 @@ class MainActivity : Activity() {
         metadata.addView(albumView, LinearLayout.LayoutParams(-1, -2))
         val metaFrame = FrameLayout(this)
         metaFrame.addView(metadata, FrameLayout.LayoutParams(-1, -2))
+        // simplified 20: the log button (three dots, same design as the Album tab) sits UNDER the Hi-Res logo layer, at the same place: hidden while the logo shows, visible without it.
+        val logDots = ImageView(this).apply {
+            setImageResource(R.drawable.ic_more_vert)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val padSide = dp(40) - dp(3)
+            setPadding(padSide / 2, dp(14), padSide - padSide / 2, dp(15))
+            themed { setColorFilter(MUTED) }
+            circleRipple()
+            contentDescription = "Audio path log"
+            isClickable = true; isFocusable = true
+            setOnClickListener { openSettingsWindow(audioInfoInline) }
+        }
+        metaFrame.addView(logDots, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(8); topMargin = dp(2) })
         metaFrame.addView(hiResLogo, FrameLayout.LayoutParams(logoSide, logoSide, Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) })   // Hifi 1.49: top level with the title
 
         val times = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
         }
-        elapsed = text("0:00", 11f, MUTED, false)
-        duration = text("0:00", 11f, MUTED, false)
-        times.addView(elapsed, LinearLayout.LayoutParams(0, -2, 1f))
+        elapsed = text("0:00", 10f, MUTED, false)
+        duration = text("0:00", 10f, MUTED, false)
+        // Hifi 3.0 simplified 20: ONE info line between the two counters: verdict (BIT-PERFECT or not) - source rate - output (headset / speaker).
+        times.addView(elapsed, LinearLayout.LayoutParams(-2, -2))
+        times.addView(audioInfoInline, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8); rightMargin = dp(8) })
         times.addView(duration, LinearLayout.LayoutParams(-2, -2))
 
         seek = SeekBar(this).apply {
@@ -1017,11 +1027,6 @@ class MainActivity : Activity() {
         val gapG = dp(20)
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG; bottomMargin = dp(1) })   // Hifi 3.0 simplified 17: the counters moved UNDER the bar
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
-        // simplified 16: the info lines (format line + route verdict) at the very top of the page, right under the header bar = the same top edge where the Album list is cut. Colour left as it is for now.
-        val topInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        topInfo.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(2); gravity = Gravity.CENTER_HORIZONTAL })
-        topInfo.addView(audioStatusInline, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); gravity = Gravity.CENTER_HORIZONTAL })
-        topInfoView = topInfo
         bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })   // simplified 18: counters -> controls = 16dp   // the bar has a 1dp bottom margin: the gap under the bar = G
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
@@ -1059,7 +1064,6 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        topInfoView?.let { playerPanel.addView(it, FrameLayout.LayoutParams(-1, -2, Gravity.TOP)) }   // simplified 16
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
         val classicCover = ClassicCoverView(this).apply {
@@ -3544,7 +3548,14 @@ class MainActivity : Activity() {
         val status = android.text.SpannableString(verdict + tail)
         status.setSpan(android.text.style.ForegroundColorSpan(color), 0, verdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         status.setSpan(android.text.style.ForegroundColorSpan(grey), verdict.length, status.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        if (audioInfoInline.text.toString() != formatLine) audioInfoInline.text = formatLine
+        // simplified 20: one line = verdict (BIT-PERFECT or NOT BIT-PERFECT, coloured) • source rate (→ output rate when it differs) • headset / speaker.
+        val shortVerdict = if (color == green) "● BIT-PERFECT" else "● NOT BIT-PERFECT"
+        val outRateNow = if (direct) DirectOutputState.rate else 0
+        val rateText = if (direct && srcRate != null && outRateNow != srcRate) sourceKhz + " → " + String.format(Locale.US, "%.1f", outRateNow / 1000f) + " kHz" else "$sourceKhz kHz"
+        val oneLine = android.text.SpannableString(shortVerdict + " • " + rateText + " • " + (if (jack) "Headset" else "Speaker"))
+        oneLine.setSpan(android.text.style.ForegroundColorSpan(color), 0, shortVerdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        oneLine.setSpan(android.text.style.ForegroundColorSpan(grey), shortVerdict.length, oneLine.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        audioInfoInline.text = oneLine
         audioStatusInline.text = status
         audioInfoInline.isSelected = true
         audioStatusInline.isSelected = true
