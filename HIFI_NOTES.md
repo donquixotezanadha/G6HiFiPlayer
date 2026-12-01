@@ -1204,3 +1204,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 - Bottom limit of the full queue: bottom padding = 22dp + navbar height (= the end of the small queue on Now Playing, updateQueueExtent) and the page keeps the small queue's fade (it no longer grows into the Album fade), so the last rows read clearly.
 - Top of the full queue: the page now lives in the stage (over the empty header bar) and starts 20dp above the content area (placeQueueOverlay, kept in sync by a layout listener); the slide distance accounts for it.
 - Clear button background inconsistent: the two Clear buttons were re-coloured at different moments (Now Playing views only when Now Playing is left, the page's one 0.9 s after a cover change) and so could show different colours. Both are now kept in clearButtons and re-coloured together with the other Now Playing colours (applyPlayerPalette): shape(LINE, 14) with ripple.
+
+## Hifi 3.0 simplified 34 (versionCode 407), from simplified 33 (33 = perfect)
+- After the full queue page is closed, the small queue glides the playing track to the top again (queueScrollKey reset + scrollQueueToPlaying 60ms after the page is gone).
+- That scroll (on a track change AND after closing the page) is now smoother: own ValueAnimator on scrollY, ease-out PathInterpolator(0.22, 0.61, 0.36, 1), duration 360ms + 0.22 x distance (max 760ms); a touch on the list stops it at once. (Before: ScrollView.smoothScrollTo.)

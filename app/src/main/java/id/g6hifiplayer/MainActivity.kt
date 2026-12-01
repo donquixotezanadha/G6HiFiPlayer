@@ -448,7 +448,9 @@ class MainActivity : Activity() {
         applyQueueFullFade()
         // the two lists always show the same rows at the same place: opening copies the scroll position of the small queue into the page, closing copies it back
         if (wasHidden && v > 0.001f) queueFullScroll?.scrollTo(0, queueScrollView?.scrollY ?: 0)
-        if (wasFull && v < 0.999f) queueScrollView?.scrollTo(0, queueFullScroll?.scrollY ?: 0)
+        if (wasFull && v < 0.999f) { queueScrollAnim?.cancel(); queueScrollView?.scrollTo(0, queueFullScroll?.scrollY ?: 0) }
+        // back on Now Playing: the playing track glides to the top again (same as on a track change)
+        if (v <= 0.001f && !wasHidden) handler.postDelayed({ if (queueProgress <= 0.001f) { queueScrollKey = 0; scrollQueueToPlaying() } }, 60L)
     }
 
     private fun animateQueue(target: Float) {
@@ -1982,6 +1984,7 @@ class MainActivity : Activity() {
                 addView(queueRows, ViewGroup.LayoutParams(-1, -2))
             }
             queueScrollView = scroll
+            scroll.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) queueScrollAnim?.cancel(); false }
             host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
             updateQueueExtent()
         }
@@ -2791,6 +2794,20 @@ class MainActivity : Activity() {
     }
 
     private var queueScrollKey = 0
+    private var queueScrollAnim: android.animation.ValueAnimator? = null
+
+    /** Hifi 3.0 simplified 34: the playing track glides to the top of the small queue with a soft ease-out (longer for a longer way); a touch on the list stops it at once. */
+    private fun smoothQueueScroll(sv: ScrollView, target: Int) {
+        queueScrollAnim?.cancel()
+        val from = sv.scrollY
+        if (from == target) return
+        queueScrollAnim = android.animation.ValueAnimator.ofInt(from, target).apply {
+            duration = (360f + kotlin.math.abs(target - from) * 0.22f).coerceAtMost(760f).toLong()
+            interpolator = android.view.animation.PathInterpolator(0.22f, 0.61f, 0.36f, 1f)
+            addUpdateListener { sv.scrollTo(0, it.animatedValue as Int) }
+            start()
+        }
+    }
     /** Hifi 3.0 simplified 18: the playing track of the queue always moves to the top of the list (once per track change, not on pause/play). */
     private fun scrollQueueToPlaying() {
         val sv = queueScrollView ?: return
@@ -2798,7 +2815,7 @@ class MainActivity : Activity() {
         val key = queuePlayingMarks.size * 31 + queuePlayingMarks.indexOf(m) * 1009 + currentIndex
         if (key == queueScrollKey) return
         queueScrollKey = key
-        sv.post { try { sv.smoothScrollTo(0, m.row.top) } catch (_: Throwable) {} }
+        sv.post { try { smoothQueueScroll(sv, m.row.top) } catch (_: Throwable) {} }
     }
 
     private fun addNumberedTrackRow(parent: LinearLayout, entry: IndexedValue<Track>, number: Int, albumArtist: String, queueIndices: List<Int>) {
