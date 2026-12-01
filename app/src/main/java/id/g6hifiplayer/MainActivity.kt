@@ -364,8 +364,17 @@ class MainActivity : Activity() {
         queueProgress = v
         queueFullOverlay?.let {
             it.visibility = if (v > 0.001f) View.VISIBLE else View.GONE
-            it.alpha = v
-            it.translationY = (1f - v) * dp(48)
+            // simplified 28: the page SLIDES up with the finger: at p = 0 its header sits exactly on the Clear / album row of Now Playing, at p = 1 it is at the top (no fade of its own,
+            // only a very short ramp so it never pops in)
+            val loc = IntArray(2); val ploc = IntArray(2)
+            val section = queueSectionView
+            val stage = it.parent as? View
+            val offset = if (section != null && stage != null) {
+                section.getLocationOnScreen(loc); stage.getLocationOnScreen(ploc)
+                (loc[1] - ploc[1] - dp(6)).coerceAtLeast(0).toFloat()
+            } else dp(300).toFloat()
+            it.alpha = (v * 6f).coerceAtMost(1f)
+            it.translationY = (1f - v) * offset
         }
         scrollFadeHost?.alpha = 1f - v
         playerCoverView?.alpha = 1f - v
