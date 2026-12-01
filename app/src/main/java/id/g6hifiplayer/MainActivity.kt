@@ -257,7 +257,7 @@ class MainActivity : Activity() {
     private var queueFullHost: EdgeCutLayout? = null
     private var queueFullScroll: ScrollView? = null
     private var queueProgress = 0f
-    private var queueSheetBg: View? = null
+    private var queueSheetBg: SheetBackdropView? = null
     private var queueStageRef: View? = null
     private var queueAnimator: android.animation.ValueAnimator? = null
     private lateinit var queueMiniArt: ImageView
@@ -334,7 +334,7 @@ class MainActivity : Activity() {
     private fun makeQueueFull() {
         queueFullRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val overlay = FrameLayout(this).apply { visibility = View.INVISIBLE; alpha = 1f; isClickable = true }
-        val sheetBg = View(this).apply { background = newDarkDrawable() }   // the app backdrop, held still while the sheet moves
+        val sheetBg = SheetBackdropView(this).apply { background = newDarkDrawable() }   // the app backdrop, held still while the sheet moves
         queueSheetBg = sheetBg
         overlay.addView(sheetBg, FrameLayout.LayoutParams(-1, -1))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(SEEK_SIDE_PAD_DP), dp(6), dp(SEEK_SIDE_PAD_DP), 0) }
@@ -420,6 +420,9 @@ class MainActivity : Activity() {
                     val lp = bg.layoutParams as FrameLayout.LayoutParams
                     val top = a[1] - b[1]
                     if (lp.height != st.height || lp.topMargin != top || lp.width != st.width) { lp.height = st.height; lp.width = st.width; lp.topMargin = top; bg.layoutParams = lp }
+                    // the top edge of the sheet in the coordinates of the (still) backdrop; the edge is feathered, not cut
+                    bg.edgeY = it.translationY - lp.topMargin
+                    bg.invalidate()
                 }
             }
         }
@@ -440,6 +443,22 @@ class MainActivity : Activity() {
             interpolator = android.view.animation.DecelerateInterpolator(1.4f)
             addUpdateListener { setQueueProgress(it.animatedValue as Float) }
             start()
+        }
+    }
+
+    /** simplified 32: the still backdrop of the queue page; everything above the page's top edge is erased and the edge itself fades in over [band] px (a soft top edge instead of a hard cut). */
+    private inner class SheetBackdropView(context: Context) : View(context) {
+        var edgeY = 0f
+        private val band = dp(40).toFloat()
+        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
+        override fun draw(canvas: android.graphics.Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            if (h <= 0f || edgeY + band <= 0f) { super.draw(canvas); return }
+            val save = canvas.saveLayer(0f, 0f, w, h, null)
+            super.draw(canvas)
+            maskPaint.shader = android.graphics.LinearGradient(0f, edgeY, 0f, edgeY + band, intArrayOf(-0x1000000, 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, (edgeY + band).coerceAtMost(h), maskPaint)
+            canvas.restoreToCount(save)
         }
     }
 

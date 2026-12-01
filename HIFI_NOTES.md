@@ -1196,3 +1196,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 - Now: the page is INVISIBLE (not GONE) at p = 0, so it stays laid out. Opening copies the scroll position of the small queue into the page (same rows at the same place); closing copies the page's scroll position back to the small queue. No more scroll-to-playing on opening.
 - The page's bottom fade is held still on the screen (EdgeCutLayout.fadeShift = the page's translationY): at p = 0 it is the fade of the small queue (full strength 34dp + navbar height above the bottom, gone at the middle of the navbar), growing into the Album tab's fade at p = 1.
 - The small queue on Now Playing keeps scrolling the playing track to the top on a track change (as he asked before).
+
+## Hifi 3.0 simplified 32 (versionCode 405), from simplified 31 (31 = smoother position)
+- The cut of the cover / Now Playing behind the queue page was a hard edge. The still backdrop of the page (SheetBackdropView) now erases everything above the page's top edge and fades its own top edge in over 40dp (DST_OUT gradient, edge position = page translation - backdrop margin), so while the page is pulled up its top softens together with the fading Now Playing + cover. The header row and the list rows are drawn on top at full strength.
