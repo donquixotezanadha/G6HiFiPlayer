@@ -1165,3 +1165,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 simplified 23 (versionCode 396), from simplified 22
 - Log dots: touch area + ripple are centred on the icon again (40 x 44dp box, dots centred, as in the Album tab). The box is placed so the dots' top right corner = the Hi-Res logo's top right corner; it reaches out over the side gap and above (parents do not clip). Part of the box above the dock is outside the touch area of the page (not important).
+
+## Hifi 3.0 simplified 24 (versionCode 397), from simplified 23
+- Progress bar touch zone: a FrameLayout around the bar reaches 22dp up (gap above) and 18dp down (counters / info row); a touch anywhere in it drives the SeekBar (location mapped to the bar's centre line, parent intercept disabled) so the bar follows the finger. The bar is drawn exactly where it was (negative margins cancel the zone padding).
+- Widgets with counters (4x2 text + 4x2 blur): the progress line is on top, the counters under it (3dp gap), nothing else changed. WIDGET_RENDER_VERSION 257.

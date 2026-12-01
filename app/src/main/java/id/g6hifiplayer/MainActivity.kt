@@ -1023,7 +1023,23 @@ class MainActivity : Activity() {
         // Hifi 3.0 simplified 16: ONE reference gap G = 20dp (title block -> progress, progress -> controls, controls -> queue); the progress is 6dp lower than before (14 -> 20dp).
         // The info lines left the dock (they sit at the top of the page now), the title block stays exactly where it was: the freed room goes to the controls (up) and the queue (taller).
         val gapG = dp(20)
-        bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG + dp(2); bottomMargin = dp(1) })   // simplified 22: progress 2dp lower (title and controls stay); Hifi 3.0 simplified 17: the counters moved UNDER the bar
+        // Hifi 3.0 simplified 24: the touch zone of the progress bar is big: it reaches up over the gap above (22dp) and down over the counters / info row (18dp); the bar is drawn
+        // exactly where it was (the zone's negative margins cancel its padding). A touch anywhere in the zone drives the bar like a touch on the line: the bar follows the finger.
+        val zoneUp = dp(22); val zoneDown = dp(18)
+        val seekZone = FrameLayout(this).apply {
+            setPadding(0, zoneUp, 0, zoneDown)
+            clipChildren = false; clipToPadding = false
+            addView(seek, FrameLayout.LayoutParams(-1, -2))
+            setOnTouchListener { _, ev ->
+                val copy = android.view.MotionEvent.obtain(ev)
+                copy.setLocation(ev.x - seek.left, seek.height / 2f)
+                if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+                val handled = seek.dispatchTouchEvent(copy)
+                copy.recycle()
+                handled || ev.actionMasked != android.view.MotionEvent.ACTION_DOWN || true
+            }
+        }
+        bottomDock.addView(seekZone, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG + dp(2) - zoneUp; bottomMargin = dp(1) - zoneDown })   // simplified 22: progress 2dp lower (title and controls stay); Hifi 3.0 simplified 17: the counters moved UNDER the bar
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
         bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })   // simplified 22: counters -> controls = 14dp (18: 16dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
