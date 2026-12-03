@@ -309,6 +309,9 @@ class MainActivity : Activity() {
     private var queueMiniCard: View? = null         // simplified 55: the mini player on the Albums tab (above the queue; no background; handler for the slide up; a tap goes back to Now Playing)
     private val MINI_H_DP = 68                  // art 52 + 8 + 8
     private var lastQueueCurrent = -1
+    private var openingPhase = false
+    private var openBase = 0
+    private var openDelta = 0
     private var albumBackBtn: View? = null          // simplified 52: the album tab's button back to Now Playing (floats above the queue, NOT part of it)
     private var fullClearBtn: View? = null          // simplified 52: Clear exists only on the full queue page
     private val queuePills = ArrayList<View>()      // simplified 52: the pill handles of the queue headers
@@ -494,7 +497,17 @@ class MainActivity : Activity() {
         applyQueueFullFade()
         // the two lists always show the same rows at the same place: opening copies the scroll position of the small queue into the page, closing copies it back
         val smallScroll = queueScrollView   // simplified 49: one queue list for both starting points
-        if (wasHidden && v > 0.001f) queueFullScroll?.scrollTo(0, smallScroll?.scrollY ?: 0)
+        if (wasHidden && v > 0.001f) {
+            // simplified 56: the small queue hides the playing row just above its top; the page shows it as before (playing track at the top): while it rises, its list slides down by that row
+            val sy = smallScroll?.scrollY ?: 0
+            val mk = queuePlayingMarks.firstOrNull { it.row.parent === queueRows && it.index == currentIndex && it.bars.visibility == View.VISIBLE }
+            openBase = sy; openDelta = if (mk != null) (sy - mk.row.top).coerceIn(0, sy) else 0; openingPhase = true
+            queueFullScroll?.scrollTo(0, sy)
+        }
+        if (openingPhase) {
+            queueFullScroll?.scrollTo(0, (openBase - openDelta * v).toInt())
+            if (v >= 0.999f || v <= 0.001f) openingPhase = false
+        }
         if (wasFull && v < 0.999f) { queueScrollAnim?.cancel(); smallScroll?.scrollTo(0, queueFullScroll?.scrollY ?: 0) }
         // back on Now Playing / the Album tab: the playing track glides to the top again (same as on a track change)
         if (v <= 0.001f && !wasHidden) handler.postDelayed({ if (queueProgress <= 0.001f) { queueScrollKey = 0; scrollQueueToPlaying() } }, 60L)
@@ -2949,7 +2962,7 @@ class MainActivity : Activity() {
         val key = queuePlayingMarks.size * 31 + queuePlayingMarks.indexOf(m) * 1009 + currentIndex
         if (key == queueScrollKey) return
         queueScrollKey = key
-        sv.post { try { smoothQueueScroll(sv, m.row.top) } catch (_: Throwable) {} }
+        sv.post { try { smoothQueueScroll(sv, m.row.top + m.row.height) } catch (_: Throwable) {} }   // simplified 56: the small queue starts at the NEXT song (the list itself is complete; the end / a single track just show what is there)
     }
 
     /** simplified 48: when the Album tab shows, its queue is laid out first, then the playing track is put at the top at once (before the first frame). */
@@ -2959,7 +2972,7 @@ class MainActivity : Activity() {
             override fun onPreDraw(): Boolean {
                 host.viewTreeObserver.removeOnPreDrawListener(this)
                 val mk = queuePlayingMarks.firstOrNull { it.row.parent === rows && it.index == currentIndex && it.bars.visibility == View.VISIBLE }
-                sv.scrollTo(0, mk?.row?.top ?: 0)
+                sv.scrollTo(0, if (mk != null) mk.row.top + mk.row.height else 0)
                 return true
             }
         })
@@ -4213,12 +4226,7 @@ class MainActivity : Activity() {
         val targets = listOfNotNull(queueRows, if (::queueFullRows.isInitialized) queueFullRows else null)   // simplified 27: the small list and the full page get the same rows
         val queue = playbackQueue.filter { it in tracks.indices }
         if (queue.isEmpty()) { for (c in targets) c.addView(text("The queue is empty. Add an album from the Albums tab.", 13f, MUTED, false)); return }
-        // simplified 55: the queue shows only the NEXT songs (the playing one is already shown above: no double visual); row 1 = the next song
-        val playingPos = queue.indexOf(currentIndex)
-        val firstShown = if (playingPos >= 0) playingPos + 1 else 0
-        if (firstShown >= queue.size) { for (c in targets) c.addView(text("No next songs. Add an album from the Albums tab.", 13f, MUTED, false)); return }
         for (container in targets) queue.forEachIndexed { position, trackIndex ->
-            if (position < firstShown) return@forEachIndexed
             val track = tracks[trackIndex]
             // Build 2.5: same row as the opened-album list (size, spacing, playing highlight and bars), text only, "x" instead of "+".
             val row = LinearLayout(this).apply {
@@ -4230,7 +4238,7 @@ class MainActivity : Activity() {
                 rowRipple()
                 setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position); queueDialog?.dismiss(); if (currentPage != "player" && currentPage != "library") showPlayerAnimated() }   // Hifi 1.37: back to Now Playing at once (simplified 48: not from the Album tab, its queue plays in place)
             }
-            val numberView = text((position - firstShown + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }
+            val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }
             row.addView(numberView, LinearLayout.LayoutParams(dp(34), -2))
             val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
             val titleView = text(track.title, 13f, WHITE, true).apply {
@@ -4259,9 +4267,7 @@ class MainActivity : Activity() {
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         // simplified 16: a short queue (a single chosen track) always starts at the top, and the render is written to the log (long press on the info lines) to find out why a single track did not show
-        queueScrollKey = 0
-        val changedTrack = lastQueueCurrent != currentIndex; lastQueueCurrent = currentIndex
-        queueScrollView?.post { if (changedTrack || queue.size <= 3) queueScrollView?.scrollTo(0, 0) }   // simplified 55: a new playing track = the list starts at its first next song again
+        queueScrollKey = 0; queueScrollView?.post { if (queue.size <= 3) queueScrollView?.scrollTo(0, 0) }
         recordDiagnostic("QUEUE_RENDER rows=" + queue.size + " current=" + currentIndex + " host=" + (queueScrollHost?.width ?: -1) + "x" + (queueScrollHost?.height ?: -1) + " list=" + queueRows.childCount)
     }
     /**

@@ -1277,3 +1277,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 55 (versionCode 428) - EXPERIMENT
 - The queue shows only the NEXT songs (the playing track is not in it: no double visual); row 1 = next song; the list returns to its top on a new playing track. Albums tab: a mini player (68dp, art + title + artist + play/pause + progress, NO card background) sits right above the queue: slide up on it opens the full queue, a tap brings Now Playing back; it comes up from below with a fade on arrival, the queue itself never moves. The floating back button is gone. The album list ends above the mini player. Now Playing is visually shorter than the Albums tab (no mini there) - to think about later.
+
+## Hifi 3.0 simplified 56 (versionCode 429)
+- The queue list is complete and natural again (all tracks, real numbers, playing row with its animation). Only the small queue (front) changed: it starts at the NEXT song (the playing row is just above, out of view); with a single track or at the end of the list the list simply shows what is there. The full page still shows the playing track: while it rises its list slides down by that row. The mini player on the Albums tab from 55 stays.
