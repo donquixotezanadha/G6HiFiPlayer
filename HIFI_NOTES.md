@@ -1250,3 +1250,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 46 (versionCode 419)
 - Controls and queue another 2dp lower each (counters->controls 16dp, controls->queue stays 14dp); queue 2dp shorter, bottom stays; title group stays.
+
+## Hifi 3.0 simplified 47 (versionCode 420)
+- Controls and queue another 2dp lower each (counters->controls 18dp, controls->queue stays 14dp); queue 2dp shorter, bottom stays; title group stays.
