@@ -1280,3 +1280,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 56 (versionCode 429)
 - The queue list is complete and natural again (all tracks, real numbers, playing row with its animation). Only the small queue (front) changed: it starts at the NEXT song (the playing row is just above, out of view); with a single track or at the end of the list the list simply shows what is there. The full page still shows the playing track: while it rises its list slides down by that row. The mini player on the Albums tab from 55 stays.
+
+## Hifi 3.0 simplified 57 (versionCode 430)
+- Full queue page: the list sits up to 10dp lower (grows with the page: 0 at the small queue, 10dp when full), so the Clear button is no longer tight against the first row.

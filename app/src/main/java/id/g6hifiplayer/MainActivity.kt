@@ -309,6 +309,7 @@ class MainActivity : Activity() {
     private var queueMiniCard: View? = null         // simplified 55: the mini player on the Albums tab (above the queue; no background; handler for the slide up; a tap goes back to Now Playing)
     private val MINI_H_DP = 68                  // art 52 + 8 + 8
     private var lastQueueCurrent = -1
+    private val FULL_LIST_DROP_DP = 10   // simplified 57: on the full page the list sits 10dp lower (air under the Clear button); at p = 0 it coincides with the small queue
     private var openingPhase = false
     private var openBase = 0
     private var openDelta = 0
@@ -493,6 +494,11 @@ class MainActivity : Activity() {
         }
         scrollFadeHost?.alpha = 1f - v
         fullClearBtn?.alpha = ((v - 0.6f) / 0.4f).coerceIn(0f, 1f)   // simplified 52: Clear appears only with the full page
+        queueFullHost?.let { h ->
+            val lp = h.layoutParams as? LinearLayout.LayoutParams
+            val want = dp(10) + (dp(FULL_LIST_DROP_DP) * v).toInt()
+            if (lp != null && lp.topMargin != want) { lp.topMargin = want; h.layoutParams = lp }
+        }
         playerCoverView?.alpha = 1f - v
         applyQueueFullFade()
         // the two lists always show the same rows at the same place: opening copies the scroll position of the small queue into the page, closing copies it back
