@@ -1256,3 +1256,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 48 (versionCode 421) - EXPERIMENT
 - The Album tab mini player card is replaced by a second queue section identical to Now Playing (same header row Clear + album icon, same rows, same height, same bottom fade). Album list ends above it with an 18dp soft fade. Swipe up on its header pulls the full queue (origin 1, same geometry as Now Playing). The album icon on the Album tab goes to Now Playing (icon design unchanged for now). Rows play in place (no page jump). Both small queues keep the playing track at the top. Page change = plain fade (no bounce). Go back to simplified 47 / 40 if it does not work.
+
+## Hifi 3.0 simplified 49 (versionCode 422) - EXPERIMENT
+- ONE queue section for the whole app (no copy): it lives above both pages in the content stage, so page effects (fade, slide-up of Now Playing) never touch it. Now Playing keeps an empty placeholder of the same size, so title group / controls do not move. One header row (Clear + album icon: Now Playing -> Albums, Albums -> Now Playing), one list, one gesture (origin from the current page). The album list is CUT (no fade) right above the queue.
