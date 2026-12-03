@@ -1259,3 +1259,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 49 (versionCode 422) - EXPERIMENT
 - ONE queue section for the whole app (no copy): it lives above both pages in the content stage, so page effects (fade, slide-up of Now Playing) never touch it. Now Playing keeps an empty placeholder of the same size, so title group / controls do not move. One header row (Clear + album icon: Now Playing -> Albums, Albums -> Now Playing), one list, one gesture (origin from the current page). The album list is CUT (no fade) right above the queue.
+
+## Hifi 3.0 simplified 50 (versionCode 423)
+- Gap above Clear (cut -> Clear, was ~2dp) = gap under it (Clear -> first row, ~12dp): the queue content (header + list) sits 10dp lower inside the section; the cut above stays; list 10dp shorter at the top, bottom unchanged. Controls come down by the same 10dp (counters->controls 28dp, controls->Clear stays as before); title group stays.
