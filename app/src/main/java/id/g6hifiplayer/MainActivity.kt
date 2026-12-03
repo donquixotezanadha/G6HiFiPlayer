@@ -306,6 +306,9 @@ class MainActivity : Activity() {
     private var queueMiniHost: FrameLayout? = null   // simplified 48: the host of the Album tab's queue section (it replaced the mini player card)
     private var queueSectionView2: View? = null
     private var queueMiniAlbumIcon: ImageView? = null
+    private var albumBackBtn: View? = null          // simplified 52: the album tab's button back to Now Playing (floats above the queue, NOT part of it)
+    private var fullClearBtn: View? = null          // simplified 52: Clear exists only on the full queue page
+    private val queuePills = ArrayList<View>()      // simplified 52: the pill handles of the queue headers
     /** simplified 48: height of the Album tab's queue host = the Now Playing queue section from its top to the screen bottom (the section itself reaches 4dp below, like on Now Playing). */
     private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx
     /** simplified 50: the content of the queue (header + list) sits QUEUE_DROP_DP lower inside the section, the cut above it stays; the controls came down by the same amount, so the placeholder in the dock is that much shorter. */
@@ -337,12 +340,33 @@ class MainActivity : Activity() {
             if (lp2 != null && lp2.height != realQueueBase() + extra) { lp2.height = realQueueBase() + extra; s2.layoutParams = lp2 }
             val hl = h2.layoutParams as? FrameLayout.LayoutParams
             if (hl != null && hl.height != albumQueueHostHeight()) { hl.height = albumQueueHostHeight(); h2.layoutParams = hl }
+            (albumBackBtn?.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> val want = albumQueueHostHeight() + dp(6); if (bl.bottomMargin != want) { bl.bottomMargin = want; albumBackBtn?.layoutParams = bl } }
             queueScrollHost?.configureFade(true, extra + dp(24), dp(4))   // simplified 51: gone exactly at the bottom edge of the screen (the section reaches 4dp below it), not at the middle of the navigation bar
             if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, dp(12) + extra)
             if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(16), dp(5), dp(16), realQueueBase() + dp(12))   // the last album row rests just above the queue (the list is cut there)
             updateBottomFade()
         }
     }
+    /**
+     * simplified 52: the header row of the queue = ONLY a pill (the handle of the swipe up / down; no Clear, no album icon). The row keeps its old size (34dp), so the list stays where it is.
+     * On the full queue page (withClear) the Clear button sits at the left; it fades in only when the page is (nearly) full.
+     */
+    private fun makeQueueHeader(withClear: Boolean): QueueDragRow {
+        val header = QueueDragRow(this, 0).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val frame = FrameLayout(this)
+        val pill = View(this).apply { background = shape(ICON_SOFT, 2) }
+        queuePills.add(pill)
+        frame.addView(pill, FrameLayout.LayoutParams(dp(40), dp(4), Gravity.CENTER))
+        if (withClear) {
+            val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
+            clear.alpha = 0f
+            fullClearBtn = clear
+            frame.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.START or Gravity.CENTER_VERTICAL))
+        }
+        header.addView(frame, LinearLayout.LayoutParams(-1, dp(34)))
+        return header
+    }
+
     private fun restyleClearButtons() {
         for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30), shape(LINE, 14), null)
     }
@@ -363,25 +387,7 @@ class MainActivity : Activity() {
         queueSheetBg = sheetBg
         overlay.addView(sheetBg, FrameLayout.LayoutParams(-1, -1))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(SEEK_SIDE_PAD_DP), dp(6), dp(SEEK_SIDE_PAD_DP), 0) }
-        val header = QueueDragRow(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        // simplified 30: the top of the page is EXACTLY the row of Now Playing (Clear at the left, album icon at the right, no "Queue" text), so nothing jumps while it slides up
-        header.addView(action("Clear", false) { clearQueueNow() }.also { clearButtons.add(it) }, LinearLayout.LayoutParams(dp(70), dp(30)))
-        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val fullAlbumIcon = ImageView(this).apply {
-            setImageResource(UiIcons.pick(R.drawable.ic_row_album))
-            imageTintList = ColorStateList.valueOf(ICON_SOFT)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            scaleY = -1f
-        }
-        queueFullAlbumIcon = fullAlbumIcon
-        val fullAlbumBtn = FrameLayout(this).apply {
-            contentDescription = "Albums"
-            isClickable = true; isFocusable = true
-            setOnClickListener { if (queueOrigin == 1) animateQueue(0f) else slideToPage("library", slideX = 1) }   // from the Album tab the icon just closes the page
-            circleRipple()
-            addView(fullAlbumIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
-        }
-        header.addView(fullAlbumBtn, LinearLayout.LayoutParams(dp(48), dp(34)))
+        val header = makeQueueHeader(true)   // simplified 52: pill in the middle (same place as the small queue), Clear at the left only when the page is full
         col.addView(header, LinearLayout.LayoutParams(-1, dp(34)))
         val host = EdgeCutLayout(this)
         val scroll = QueueFullScrollView(this).apply {
@@ -454,6 +460,7 @@ class MainActivity : Activity() {
                 m.animate().cancel()
                 m.translationY = 0f
                 m.alpha = 1f - v
+                albumBackBtn?.alpha = 1f - v
             }
             queueSheetBg?.let { bg ->
                 bg.translationY = -it.translationY
@@ -471,6 +478,7 @@ class MainActivity : Activity() {
             }
         }
         scrollFadeHost?.alpha = 1f - v
+        fullClearBtn?.alpha = ((v - 0.6f) / 0.4f).coerceIn(0f, 1f)   // simplified 52: Clear appears only with the full page
         playerCoverView?.alpha = 1f - v
         applyQueueFullFade()
         // the two lists always show the same rows at the same place: opening copies the scroll position of the small queue into the page, closing copies it back
@@ -944,6 +952,7 @@ class MainActivity : Activity() {
         queueContentStageRef = contentStage
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeQueueOverlay() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, albumQueueHostHeight(), Gravity.BOTTOM)) }
+        albumBackBtn?.let { contentStage.addView(it, FrameLayout.LayoutParams(dp(48), dp(40), Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(6); bottomMargin = albumQueueHostHeight() + dp(6) }) }
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
         val stage = FrameLayout(this).apply { setBackgroundColor(if (lightTheme) LIGHT_SURFACE else DARK_SURFACE) }
@@ -1374,12 +1383,18 @@ class MainActivity : Activity() {
         }
         bottomDock.addView(seekZone, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG + dp(2) - zoneUp; bottomMargin = dp(1) - zoneDown })   // simplified 22: progress 2dp lower (title and controls stay); Hifi 3.0 simplified 17: the counters moved UNDER the bar
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
-        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) + dp(CONTROL_DROP_DP) })   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
+        // simplified 52: the album button (it left the queue header) sits at the right end of the controls row; it belongs to the Now Playing page, not to the queue group
+        val transportFrame = FrameLayout(this).apply {
+            clipChildren = false; clipToPadding = false
+            addView(transport, FrameLayout.LayoutParams(-1, -2))
+            addView(albumBtn, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
+        }
+        bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) + dp(CONTROL_DROP_DP) })   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         // simplified 49: there is ONE queue section for the whole app (see makeAlbumQueueHost): it lives above both pages, so no page effect (fade, slide) touches it. Here only an empty
         // placeholder of the same size keeps the title group and the controls exactly where they were.
-        clearButtons.clear()
+        clearButtons.clear(); queuePills.clear()
         queueSectionView = android.widget.Space(this)
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP)   // simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
@@ -1648,6 +1663,7 @@ class MainActivity : Activity() {
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         queueFullAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         queueMiniAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
+        for (pill in queuePills) pill.background = shape(ICON_SOFT, 2)
         if (::seek.isInitialized) {
             // Hifi 1.43: no thumb in both themes; only the rounded progress track is visible.
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
@@ -2065,6 +2081,22 @@ class MainActivity : Activity() {
         queueRowsSig = Int.MIN_VALUE
         // The rows of the queue window: they are moved into the floating window while it is open (see openQueueWindow).
         // The mini player lives on the Album page, at the bottom (see show()).
+        // simplified 52: the way back to Now Playing from the Albums tab: a small button above the queue (not part of it)
+        val backIcon = ImageView(this).apply {
+            setImageResource(UiIcons.pick(R.drawable.ic_row_album))
+            imageTintList = ColorStateList.valueOf(ICON_SOFT)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleY = -1f
+        }
+        queueMiniAlbumIcon = backIcon
+        albumBackBtn = FrameLayout(this).apply {
+            contentDescription = "Now Playing"
+            isClickable = true; isFocusable = true
+            visibility = View.GONE
+            themed { background = RippleDrawable(rippleTint(0x30), shape(floatingColor(), 20), null) }
+            setOnClickListener { slideToPage("player", true) }
+            addView(backIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+        }
         queueMiniHost = makeAlbumQueueHost()   // simplified 48: the mini player card is replaced by a second queue section (the card itself is built but no longer shown)
     }
 
@@ -2077,25 +2109,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(SEEK_SIDE_PAD_DP), dp(QUEUE_DROP_DP), dp(SEEK_SIDE_PAD_DP), 0)   // simplified 50: the gap above Clear = the gap under it (the cut stays where it was, the content sits lower)
         }
-        val header = QueueDragRow(this, 1).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(action("Clear", false) { clearQueueNow() }.also { clearButtons.add(it) }, LinearLayout.LayoutParams(dp(70), dp(30)))
-        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val icon = ImageView(this).apply {
-            setImageResource(UiIcons.pick(R.drawable.ic_row_album))
-            imageTintList = ColorStateList.valueOf(ICON_SOFT)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            scaleY = -1f
-        }
-        queueMiniAlbumIcon = icon
-        albumIconView = icon   // one icon for the whole app (tinted with the palette)
-        val btn = FrameLayout(this).apply {
-            contentDescription = "Albums / Now Playing"
-            isClickable = true; isFocusable = true
-            setOnClickListener { if (currentPage == "library") slideToPage("player", true) else slideToPage("library", slideX = 1) }   // simplified 49: one button for both pages: from Now Playing to Albums, from Albums back to Now Playing
-            circleRipple()
-            addView(icon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
-        }
-        header.addView(btn, LinearLayout.LayoutParams(dp(48), dp(34)))
+        val header = makeQueueHeader(false)
         section.addView(header, LinearLayout.LayoutParams(-1, dp(34)))
         val list = EdgeCutLayout(this)
         queueScrollHost = list
@@ -4128,6 +4142,7 @@ class MainActivity : Activity() {
         updateHeaderBack()
         val queueShown = which == "library" || which == "player"
         val wasQueueShown = previousPage == "library" || previousPage == "player"
+        albumBackBtn?.visibility = if (which == "library") View.VISIBLE else View.GONE
         queueMiniHost?.visibility = if (queueShown) View.VISIBLE else View.GONE   // simplified 49: the one queue section lives on Now Playing and Albums only
         if (queueShown && !wasQueueShown && queueProgress <= 0.001f) alignQueue(queueMiniHost, queueScrollView, if (::queueRows.isInitialized) queueRows else null)   // back from another tab: the playing track at the top
         if (which == "library" && previousPage != "library") restoreListScroll()
