@@ -1271,3 +1271,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 53 (versionCode 426)
 - Queue handle row 34 -> 11dp (a third). The freed 23dp: the cut above the queue (bottom limit of the album list) moves 23dp down, the queue list itself stays where it is. Controls 12dp lower. Full queue: Clear is now a child of the page (left, level with the handle), still only visible when the page is full.
+
+## Hifi 3.0 simplified 54 (versionCode 427)
+- Queue handle touch zone 11 -> 20dp (pill 4dp + 8dp above and below), full width of the list; the visible row, the pill and everything around keep their places (the zone overlaps the empty gaps).
