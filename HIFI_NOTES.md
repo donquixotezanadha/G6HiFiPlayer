@@ -1268,3 +1268,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 52 (versionCode 425)
 - Queue header = ONLY a pill handle (40x4dp, centred, row still 34dp so the list stays put); swipe up/down on the row as before. Clear is gone from the small queue and appears (fades in) only on the full queue page, at the left of its header. The album icon left the queue: on Now Playing it sits at the right end of the controls row; on the Albums tab a small floating button above the queue goes back to Now Playing.
+
+## Hifi 3.0 simplified 53 (versionCode 426)
+- Queue handle row 34 -> 11dp (a third). The freed 23dp: the cut above the queue (bottom limit of the album list) moves 23dp down, the queue list itself stays where it is. Controls 12dp lower. Full queue: Clear is now a child of the page (left, level with the handle), still only visible when the page is full.

@@ -313,8 +313,10 @@ class MainActivity : Activity() {
     private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx
     /** simplified 50: the content of the queue (header + list) sits QUEUE_DROP_DP lower inside the section, the cut above it stays; the controls came down by the same amount, so the placeholder in the dock is that much shorter. */
     private val QUEUE_DROP_DP = 10
-    private val CONTROL_DROP_DP = 2   // simplified 51: the controls are only 2dp lower than in 49 (50: 10dp): they sit in the middle between the info line and the Clear row
-    private fun realQueueBase() = queueSectionBasePx + dp(CONTROL_DROP_DP)
+    private val HANDLE_ROW_DP = 11          // simplified 53: the handle row of the queue = a third of the old 34dp
+    private val SECTION_SHRINK_DP = 34 - 11   // the freed 23dp: the cut above the queue moves down by this much (the list itself stays where it is)
+    private val CONTROL_DROP_DP = 14   // simplified 53: controls 12dp lower than 51 (half of the way the queue top came down); 51: 2dp; simplified 51: the controls are only 2dp lower than in 49 (50: 10dp): they sit in the middle between the info line and the Clear row
+    private fun realQueueBase() = queueSectionBasePx + dp(CONTROL_DROP_DP) - dp(SECTION_SHRINK_DP)
     private var scrollFadeHost: EdgeCutLayout? = null
     private var queueSectionView: View? = null
     private var topInfoView: View? = null
@@ -357,13 +359,8 @@ class MainActivity : Activity() {
         val pill = View(this).apply { background = shape(ICON_SOFT, 2) }
         queuePills.add(pill)
         frame.addView(pill, FrameLayout.LayoutParams(dp(40), dp(4), Gravity.CENTER))
-        if (withClear) {
-            val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
-            clear.alpha = 0f
-            fullClearBtn = clear
-            frame.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.START or Gravity.CENTER_VERTICAL))
-        }
-        header.addView(frame, LinearLayout.LayoutParams(-1, dp(34)))
+        header.clipChildren = false; frame.clipChildren = false
+        header.addView(frame, LinearLayout.LayoutParams(-1, dp(HANDLE_ROW_DP)))
         return header
     }
 
@@ -386,9 +383,9 @@ class MainActivity : Activity() {
         val sheetBg = SheetBackdropView(this).apply { background = newDarkDrawable() }   // the app backdrop, held still while the sheet moves
         queueSheetBg = sheetBg
         overlay.addView(sheetBg, FrameLayout.LayoutParams(-1, -1))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(SEEK_SIDE_PAD_DP), dp(6), dp(SEEK_SIDE_PAD_DP), 0) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(SEEK_SIDE_PAD_DP), dp(10), dp(SEEK_SIDE_PAD_DP), 0) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)
         val header = makeQueueHeader(true)   // simplified 52: pill in the middle (same place as the small queue), Clear at the left only when the page is full
-        col.addView(header, LinearLayout.LayoutParams(-1, dp(34)))
+        col.addView(header, LinearLayout.LayoutParams(-1, dp(HANDLE_ROW_DP)))
         val host = EdgeCutLayout(this)
         val scroll = QueueFullScrollView(this).apply {
             clipToPadding = false
@@ -399,6 +396,11 @@ class MainActivity : Activity() {
         host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         col.addView(host, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })
         overlay.addView(col, FrameLayout.LayoutParams(-1, -1))
+        // simplified 53: Clear is a child of the page itself (the 11dp handle row is too low for it): at the left, level with the handle, only visible when the page is full
+        val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
+        clear.alpha = 0f
+        fullClearBtn = clear
+        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.START).apply { leftMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(1) })
         queueFullOverlay = overlay; queueFullHost = host; queueFullScroll = scroll
         queueProgress = 0f
         updateQueueFullFade()
@@ -438,7 +440,7 @@ class MainActivity : Activity() {
         val loc = IntArray(2); val ploc = IntArray(2)
         section.getLocationOnScreen(loc); stage.getLocationOnScreen(ploc)
         val topMargin = (ov.layoutParams as? FrameLayout.LayoutParams)?.topMargin ?: 0
-        return (loc[1] - ploc[1] - topMargin - dp(6) + dp(QUEUE_DROP_DP)).coerceAtLeast(dp(100)).toFloat()   // simplified 50: + the drop of the header inside the section
+        return (loc[1] - ploc[1] - topMargin - dp(10) + dp(QUEUE_DROP_DP)).coerceAtLeast(dp(100)).toFloat()   // simplified 50: + the drop of the header inside the section
     }
 
     /** p = 0: Now Playing, p = 1: the full queue. Everything follows p (the finger while dragging): Now Playing and its cover fade out, the queue page fades in and rises a little. */
@@ -2110,7 +2112,7 @@ class MainActivity : Activity() {
             setPadding(dp(SEEK_SIDE_PAD_DP), dp(QUEUE_DROP_DP), dp(SEEK_SIDE_PAD_DP), 0)   // simplified 50: the gap above Clear = the gap under it (the cut stays where it was, the content sits lower)
         }
         val header = makeQueueHeader(false)
-        section.addView(header, LinearLayout.LayoutParams(-1, dp(34)))
+        section.addView(header, LinearLayout.LayoutParams(-1, dp(HANDLE_ROW_DP)))
         val list = EdgeCutLayout(this)
         queueScrollHost = list
         section.addView(list, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })
