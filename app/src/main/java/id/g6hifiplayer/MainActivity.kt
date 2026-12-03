@@ -310,7 +310,8 @@ class MainActivity : Activity() {
     private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx
     /** simplified 50: the content of the queue (header + list) sits QUEUE_DROP_DP lower inside the section, the cut above it stays; the controls came down by the same amount, so the placeholder in the dock is that much shorter. */
     private val QUEUE_DROP_DP = 10
-    private fun realQueueBase() = queueSectionBasePx + dp(QUEUE_DROP_DP)
+    private val CONTROL_DROP_DP = 2   // simplified 51: the controls are only 2dp lower than in 49 (50: 10dp): they sit in the middle between the info line and the Clear row
+    private fun realQueueBase() = queueSectionBasePx + dp(CONTROL_DROP_DP)
     private var scrollFadeHost: EdgeCutLayout? = null
     private var queueSectionView: View? = null
     private var topInfoView: View? = null
@@ -336,7 +337,7 @@ class MainActivity : Activity() {
             if (lp2 != null && lp2.height != realQueueBase() + extra) { lp2.height = realQueueBase() + extra; s2.layoutParams = lp2 }
             val hl = h2.layoutParams as? FrameLayout.LayoutParams
             if (hl != null && hl.height != albumQueueHostHeight()) { hl.height = albumQueueHostHeight(); h2.layoutParams = hl }
-            queueScrollHost?.configureFade(true, extra + dp(24), bottomInsetPx / 2)
+            queueScrollHost?.configureFade(true, extra + dp(24), dp(4))   // simplified 51: gone exactly at the bottom edge of the screen (the section reaches 4dp below it), not at the middle of the navigation bar
             if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, dp(12) + extra)
             if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(16), dp(5), dp(16), realQueueBase() + dp(12))   // the last album row rests just above the queue (the list is cut there)
             updateBottomFade()
@@ -419,7 +420,7 @@ class MainActivity : Activity() {
         val small = dp(34) + bottomInsetPx
         val album = small   // simplified 33: the page keeps the fade of the small queue (the last rows read clearly)
         host.fadeShift = (queueFullOverlay?.translationY ?: 0f).toInt()
-        host.configureFade(true, (small + (album - small) * queueProgress).toInt(), bottomInsetPx / 2)
+        host.configureFade(true, (small + (album - small) * queueProgress).toInt(), 0)   // simplified 51: gone at the bottom edge of the screen
         host.invalidate()
     }
 
@@ -1373,7 +1374,7 @@ class MainActivity : Activity() {
         }
         bottomDock.addView(seekZone, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG + dp(2) - zoneUp; bottomMargin = dp(1) - zoneDown })   // simplified 22: progress 2dp lower (title and controls stay); Hifi 3.0 simplified 17: the counters moved UNDER the bar
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
-        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) + dp(QUEUE_DROP_DP) })   // simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
+        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) + dp(CONTROL_DROP_DP) })   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         // simplified 49: there is ONE queue section for the whole app (see makeAlbumQueueHost): it lives above both pages, so no page effect (fade, slide) touches it. Here only an empty
@@ -1381,7 +1382,7 @@ class MainActivity : Activity() {
         clearButtons.clear()
         queueSectionView = android.widget.Space(this)
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
-        queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(QUEUE_DROP_DP)   // simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
+        queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP)   // simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
         bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(14) })   // simplified 45: controls -> queue 12 -> 14dp
         updateQueueExtent()
 

@@ -1262,3 +1262,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 50 (versionCode 423)
 - Gap above Clear (cut -> Clear, was ~2dp) = gap under it (Clear -> first row, ~12dp): the queue content (header + list) sits 10dp lower inside the section; the cut above stays; list 10dp shorter at the top, bottom unchanged. Controls come down by the same 10dp (counters->controls 28dp, controls->Clear stays as before); title group stays.
+
+## Hifi 3.0 simplified 51 (versionCode 424)
+- Controls 8dp higher than in 50 (centred between the info line and the Clear row; counters->controls 20dp); queue content and cut unchanged. Bottom fade of the queue (small and full) now gone exactly at the bottom edge of the screen (was the middle of the navigation bar).
