@@ -1244,3 +1244,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 44 (versionCode 417)
 - (43 had only the version bump: its code edit failed.) Icons in the options window 22 -> 16dp; the same play / plus icons (16dp) on the two buttons at the top of an opened album page (flatAction).
+
+## Hifi 3.0 simplified 45 (versionCode 418)
+- Title group (title..progress..counters) stays; controls 2dp lower (gap counters->controls 14dp), queue 4dp lower (gap controls->queue 14dp, queue 4dp shorter at the top; bottom stays).
