@@ -1253,3 +1253,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 47 (versionCode 420)
 - Controls and queue another 2dp lower each (counters->controls 18dp, controls->queue stays 14dp); queue 2dp shorter, bottom stays; title group stays.
+
+## Hifi 3.0 simplified 48 (versionCode 421) - EXPERIMENT
+- The Album tab mini player card is replaced by a second queue section identical to Now Playing (same header row Clear + album icon, same rows, same height, same bottom fade). Album list ends above it with an 18dp soft fade. Swipe up on its header pulls the full queue (origin 1, same geometry as Now Playing). The album icon on the Album tab goes to Now Playing (icon design unchanged for now). Rows play in place (no page jump). Both small queues keep the playing track at the top. Page change = plain fade (no bounce). Go back to simplified 47 / 40 if it does not work.
