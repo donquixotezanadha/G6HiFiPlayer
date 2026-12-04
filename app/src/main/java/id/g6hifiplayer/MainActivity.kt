@@ -326,8 +326,10 @@ class MainActivity : Activity() {
     private val QUEUE_DROP_DP = 10
     private val HANDLE_TOUCH_DP = 20         // simplified 54: the touch zone of the handle = 20dp (the 4dp pill + 8dp above and below); it overlaps the empty gaps around the row, nothing moves
     /** Layout params of the handle row: 20dp tall, pulled back by the 9dp extra so the visible row stays 11dp and the pill keeps its place. */
-    private fun handleRowParams(): LinearLayout.LayoutParams {
+    private fun handleRowParams(upOnly: Boolean = false): LinearLayout.LayoutParams {
         val extra = dp(HANDLE_TOUCH_DP) - dp(HANDLE_ROW_DP)
+        // simplified 66: on Now Playing the zone grows only UPWARD (the list below is drawn over anything that goes under the row, which cut the More album ripple)
+        if (upOnly) return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP)).apply { topMargin = -extra; bottomMargin = 0 }
         return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP)).apply { topMargin = -(extra / 2); bottomMargin = -(extra - extra / 2) }
     }
     private val QUEUE_SHRINK_DP = 12   // simplified 61: 8 -> 12 (another 4dp); 60: 8, 59: 4; was simplified 60: 4 -> 8 (another 4dp); 59: 4
@@ -1456,7 +1458,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             setPadding(dp(SEEK_SIDE_PAD_DP), dp(QUEUE_DROP_DP), dp(SEEK_SIDE_PAD_DP), 0)
-            addView(makeQueueHeader(false) { slideToPage("library", slideX = 1) }, handleRowParams())
+            addView(makeQueueHeader(false) { slideToPage("library", slideX = 1) }, handleRowParams(true))
         }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was

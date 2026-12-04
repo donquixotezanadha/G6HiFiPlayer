@@ -1307,3 +1307,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 65 (versionCode 438)
 - More album centred. One page motion only: to Albums slides left (page + mini player come from the right), back to Now Playing (Back or touching the mini player) slides right. No more slide-up / rise.
+
+## Hifi 3.0 simplified 66 (versionCode 439)
+- Now Playing handler row: the 20dp touch zone now grows only upward (bottom edge = the list top), so the More album ripple is no longer cut. Full page header unchanged.
