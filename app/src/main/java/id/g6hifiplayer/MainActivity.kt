@@ -333,6 +333,7 @@ class MainActivity : Activity() {
         return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP)).apply { topMargin = -(extra / 2); bottomMargin = -(extra - extra / 2) }
     }
     private val HANDLE_UP_DP = 12   // simplified 68: extra invisible touch area above the handler zone on Now Playing
+    private val CONTROL_UP_DP = 4   // simplified 72: controls 4dp higher: the title group, More album and the list stay exactly where they were (the 4dp go to the gap below the controls)
     private val QUEUE_SHRINK_DP = 16   // simplified 61: 8 -> 12 (another 4dp); 60: 8, 59: 4; was simplified 60: 4 -> 8 (another 4dp); 59: 4
     private val HANDLE_ROW_DP = 11          // simplified 53: the handle row of the queue = a third of the old 34dp
     private val SECTION_SHRINK_DP = 34 - 11   // the freed 23dp: the cut above the queue moves down by this much (the list itself stays where it is)
@@ -1451,7 +1452,7 @@ class MainActivity : Activity() {
             clipChildren = false; clipToPadding = false
             addView(transport, FrameLayout.LayoutParams(-1, -2))
         }
-        bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) + dp(CONTROL_DROP_DP) })   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
+        bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) + dp(CONTROL_DROP_DP) - dp(CONTROL_UP_DP) })   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         // simplified 49: there is ONE queue section for the whole app (see makeAlbumQueueHost): it lives above both pages, so no page effect (fade, slide) touches it. Here only an empty
@@ -1469,7 +1470,7 @@ class MainActivity : Activity() {
         }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
-        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(14) })   // simplified 45: controls -> queue 12 -> 14dp
+        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(14) + dp(CONTROL_UP_DP) })   // simplified 45: controls -> queue 12 -> 14dp
         updateQueueExtent()
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.

@@ -1325,3 +1325,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 71 (versionCode 444)
 - More album touch/ripple pill 20 -> 25dp (2.5dp more above and below, text unchanged); width padding 10/6 -> 14/10dp. Handler zone +3dp at the bottom so the pill is touchable everywhere (layout unchanged).
+
+## Hifi 3.0 simplified 72 (versionCode 445)
+- Controls 4dp higher (CONTROL_UP_DP): gap info->controls 4dp smaller, controls->More album 4dp bigger. Title group, More album and the list do not move.
