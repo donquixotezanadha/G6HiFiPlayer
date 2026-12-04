@@ -1289,3 +1289,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 59 (versionCode 432)
 - Queue area 4dp smaller (list top and pill 4dp lower, bottom stays): Now Playing title group and controls move down 4dp with it; the Albums tab mini player and cut follow the list top automatically (nothing else adjusted).
+
+## Hifi 3.0 simplified 60 (versionCode 433)
+- Queue area another 4dp smaller (8dp in total since 58): Now Playing title group, controls and pill 4dp lower again.
