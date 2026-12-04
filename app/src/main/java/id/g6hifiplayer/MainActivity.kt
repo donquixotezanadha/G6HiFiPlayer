@@ -317,7 +317,9 @@ class MainActivity : Activity() {
     private var fullClearBtn: View? = null          // simplified 52: Clear exists only on the full queue page
     private val queuePills = ArrayList<View>()      // simplified 52: the pill handles of the queue headers
     /** simplified 48: height of the Album tab's queue host = the Now Playing queue section from its top to the screen bottom (the section itself reaches 4dp below, like on Now Playing). */
-    private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx
+    /** simplified 58: from the old section top to the top of the LIST (pad 10 + handle row 11 + gap 10): the universal queue is only the list now; handlers belong to the pages. */
+    private val LIST_TOP_DP = 31
+    private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx - dp(LIST_TOP_DP)
     /** simplified 50: the content of the queue (header + list) sits QUEUE_DROP_DP lower inside the section, the cut above it stays; the controls came down by the same amount, so the placeholder in the dock is that much shorter. */
     private val QUEUE_DROP_DP = 10
     private val HANDLE_TOUCH_DP = 20         // simplified 54: the touch zone of the handle = 20dp (the 4dp pill + 8dp above and below); it overlaps the empty gaps around the row, nothing moves
@@ -352,13 +354,13 @@ class MainActivity : Activity() {
         val s2 = queueSectionView2; val h2 = queueMiniHost
         if (s2 != null && h2 != null) {
             val lp2 = s2.layoutParams as? FrameLayout.LayoutParams
-            if (lp2 != null && lp2.height != realQueueBase() + extra) { lp2.height = realQueueBase() + extra; s2.layoutParams = lp2 }
+            if (lp2 != null && lp2.height != realQueueBase() + extra - dp(LIST_TOP_DP)) { lp2.height = realQueueBase() + extra - dp(LIST_TOP_DP); s2.layoutParams = lp2 }
             val hl = h2.layoutParams as? FrameLayout.LayoutParams
             if (hl != null && hl.height != albumQueueHostHeight()) { hl.height = albumQueueHostHeight(); h2.layoutParams = hl }
             (queueMiniCard?.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> val want = albumQueueHostHeight(); if (bl.bottomMargin != want) { bl.bottomMargin = want; queueMiniCard?.layoutParams = bl } }
             queueScrollHost?.configureFade(true, extra + dp(24), dp(4))   // simplified 51: gone exactly at the bottom edge of the screen (the section reaches 4dp below it), not at the middle of the navigation bar
             if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, dp(12) + extra)
-            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(16), dp(5), dp(16), realQueueBase() + dp(MINI_H_DP) + dp(12))   // the last album row rests just above the queue (the list is cut there)
+            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(16), dp(5), dp(16), realQueueBase() - dp(LIST_TOP_DP) + dp(MINI_H_DP) + dp(12))   // the last album row rests just above the queue (the list is cut there)
             updateBottomFade()
         }
     }
@@ -453,7 +455,7 @@ class MainActivity : Activity() {
         val loc = IntArray(2); val ploc = IntArray(2)
         section.getLocationOnScreen(loc); stage.getLocationOnScreen(ploc)
         val topMargin = (ov.layoutParams as? FrameLayout.LayoutParams)?.topMargin ?: 0
-        return (loc[1] - ploc[1] - topMargin - dp(10) + dp(QUEUE_DROP_DP)).coerceAtLeast(dp(100)).toFloat()   // simplified 50: + the drop of the header inside the section
+        return (loc[1] - ploc[1] - topMargin - dp(LIST_TOP_DP)).coerceAtLeast(dp(100)).toFloat()   // simplified 58: the section is the list only; the page's list starts LIST_TOP_DP under its own top (pad + handle row + gap)
     }
 
     /** p = 0: Now Playing, p = 1: the full queue. Everything follows p (the finger while dragging): Now Playing and its cover fade out, the queue page fades in and rises a little. */
@@ -1425,7 +1427,13 @@ class MainActivity : Activity() {
         // simplified 49: there is ONE queue section for the whole app (see makeAlbumQueueHost): it lives above both pages, so no page effect (fade, slide) touches it. Here only an empty
         // placeholder of the same size keeps the title group and the controls exactly where they were.
         clearButtons.clear(); queuePills.clear()
-        queueSectionView = android.widget.Space(this)
+        // simplified 58: the pill (the handler of Now Playing) lives in the page, in the old place: 10dp from the section top; the universal list is drawn above the rest of this area
+        queueSectionView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            setPadding(dp(SEEK_SIDE_PAD_DP), dp(QUEUE_DROP_DP), dp(SEEK_SIDE_PAD_DP), 0)
+            addView(makeQueueHeader(false), handleRowParams())
+        }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP)   // simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
         bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(14) })   // simplified 45: controls -> queue 12 -> 14dp
@@ -2126,13 +2134,12 @@ class MainActivity : Activity() {
     private fun makeAlbumQueueHost(): FrameLayout {
         val section = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(SEEK_SIDE_PAD_DP), dp(QUEUE_DROP_DP), dp(SEEK_SIDE_PAD_DP), 0)   // simplified 50: the gap above Clear = the gap under it (the cut stays where it was, the content sits lower)
+            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
         }
-        val header = makeQueueHeader(false)
-        section.addView(header, handleRowParams())
+        // simplified 58: the ONE universal piece of the queue is only its LIST; the handler (pill on Now Playing, mini player on the Albums tab) belongs to each page
         val list = EdgeCutLayout(this)
         queueScrollHost = list
-        section.addView(list, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })
+        section.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         queueSectionView2 = section
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(12)) }
         queueRows = rows
@@ -2149,7 +2156,7 @@ class MainActivity : Activity() {
         return FrameLayout(this).apply {
             clipChildren = false; clipToPadding = false
             visibility = View.GONE
-            addView(section, FrameLayout.LayoutParams(-1, realQueueBase() + dp(10) + bottomInsetPx))
+            addView(section, FrameLayout.LayoutParams(-1, realQueueBase() + dp(10) + bottomInsetPx - dp(LIST_TOP_DP)))
         }
     }
 

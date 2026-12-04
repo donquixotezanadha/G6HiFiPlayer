@@ -1283,3 +1283,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 57 (versionCode 430)
 - Full queue page: the list sits up to 10dp lower (grows with the page: 0 at the small queue, 10dp when full), so the Clear button is no longer tight against the first row.
+
+## Hifi 3.0 simplified 58 (versionCode 431)
+- The universal queue piece is ONLY the list now. Handlers belong to the pages: Now Playing keeps the pill (inside the page, same place, same 20dp touch zone); the Albums tab has NO pill: the mini player sits directly on top of the list and is the handler (slide up = full queue, tap = Now Playing). The list stays where it was on both pages; the Albums tab gains the 31dp the pill row took.
