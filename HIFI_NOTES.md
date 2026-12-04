@@ -1298,3 +1298,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 62 (versionCode 435)
 - Queue handler: the pill is removed (its row and 20dp touch zone stay); the album icon now sits in its place (touch = Albums tab, swipe = pull the queue); the album icon beside the controls is gone. Full queue page: same icon in the same place (touch closes the page and goes to Albums); Clear moved to the right.
+
+## Hifi 3.0 simplified 63 (versionCode 436)
+- Queue handler row: album icon replaced by text. "List queue" at the left (transparent, no touch, also on the full page); "More album" at the right (transparent, rounded ripple, goes to Albums; only on the small queue of Now Playing, gone on the Albums tab and the full page where Clear is).

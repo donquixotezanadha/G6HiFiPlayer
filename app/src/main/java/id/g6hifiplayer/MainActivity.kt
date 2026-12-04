@@ -315,7 +315,7 @@ class MainActivity : Activity() {
     private var openDelta = 0
     private var albumBackBtn: View? = null          // simplified 52: the album tab's button back to Now Playing (floats above the queue, NOT part of it)
     private var fullClearBtn: View? = null          // simplified 52: Clear exists only on the full queue page
-    private val queueAlbumIcons = ArrayList<ImageView>()   // simplified 62: the album icons of the queue handler rows (retinted with the palette)
+    private val queueAlbumIcons = ArrayList<TextView>()   // simplified 62: the album icons of the queue handler rows (retinted with the palette)
     private val queuePills = ArrayList<View>()      // simplified 52: the pill handles of the queue headers
     /** simplified 48: height of the Album tab's queue host = the Now Playing queue section from its top to the screen bottom (the section itself reaches 4dp below, like on Now Playing). */
     /** simplified 58: from the old section top to the top of the LIST (pad 10 + handle row 11 + gap 10): the universal queue is only the list now; handlers belong to the pages. */
@@ -373,23 +373,21 @@ class MainActivity : Activity() {
     private fun makeQueueHeader(withClear: Boolean, onAlbum: () -> Unit): QueueDragRow {
         val header = QueueDragRow(this, 0).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val frame = FrameLayout(this)
-        // simplified 62: the pill is gone but its row (and touch zone) stays; the album icon sits in its place: a touch goes to the Albums tab, a swipe still pulls the queue
-        val icon = ImageView(this).apply {
-            setImageResource(UiIcons.pick(R.drawable.ic_row_album))
-            imageTintList = ColorStateList.valueOf(ICON_SOFT)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            scaleY = -1f
+        // simplified 63: texts instead of the icon: "List queue" at the left (always, no touch), "More album" at the right (transparent, rounded ripple; only on the small queue of Now Playing)
+        val left = text("List queue", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER_VERTICAL }
+        queueAlbumIcons.add(left)
+        frame.addView(left, FrameLayout.LayoutParams(-2, -1, Gravity.START or Gravity.CENTER_VERTICAL))
+        if (!withClear) {
+            val more = text("More album", 11f, ICON_SOFT, false).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(10), 0, dp(10), 0)
+                isClickable = true; isFocusable = true
+                background = RippleDrawable(rippleTint(0x30), null, shape(WHITE, 10))
+                setOnClickListener { onAlbum() }
+            }
+            queueAlbumIcons.add(more)
+            frame.addView(more, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = -dp(10) })
         }
-        queueAlbumIcons.add(icon)
-        val btn = FrameLayout(this).apply {
-            contentDescription = "Albums"
-            isClickable = true; isFocusable = true
-            setOnClickListener { onAlbum() }
-            circleRipple()
-            clipChildren = false
-            addView(icon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
-        }
-        frame.addView(btn, FrameLayout.LayoutParams(dp(56), -1, Gravity.CENTER))
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
         return header
@@ -1717,7 +1715,7 @@ class MainActivity : Activity() {
         queueFullAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         queueMiniAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         for (pill in queuePills) pill.background = shape(ICON_SOFT, 2)
-        for (ic in queueAlbumIcons) ic.imageTintList = ColorStateList.valueOf(ICON_SOFT)
+        for (ic in queueAlbumIcons) ic.setTextColor(ICON_SOFT)
         if (::seek.isInitialized) {
             // Hifi 1.43: no thumb in both themes; only the rounded progress track is visible.
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
