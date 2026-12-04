@@ -328,7 +328,7 @@ class MainActivity : Activity() {
         val extra = dp(HANDLE_TOUCH_DP) - dp(HANDLE_ROW_DP)
         return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP)).apply { topMargin = -(extra / 2); bottomMargin = -(extra - extra / 2) }
     }
-    private val QUEUE_SHRINK_DP = 8   // simplified 60: 4 -> 8 (another 4dp); 59: 4
+    private val QUEUE_SHRINK_DP = 12   // simplified 61: 8 -> 12 (another 4dp); 60: 8, 59: 4; was simplified 60: 4 -> 8 (another 4dp); 59: 4
     private val HANDLE_ROW_DP = 11          // simplified 53: the handle row of the queue = a third of the old 34dp
     private val SECTION_SHRINK_DP = 34 - 11   // the freed 23dp: the cut above the queue moves down by this much (the list itself stays where it is)
     private val CONTROL_DROP_DP = 14   // simplified 53: controls 12dp lower than 51 (half of the way the queue top came down); 51: 2dp; simplified 51: the controls are only 2dp lower than in 49 (50: 10dp): they sit in the middle between the info line and the Clear row

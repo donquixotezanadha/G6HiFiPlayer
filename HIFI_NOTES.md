@@ -1292,3 +1292,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 60 (versionCode 433)
 - Queue area another 4dp smaller (8dp in total since 58): Now Playing title group, controls and pill 4dp lower again.
+
+## Hifi 3.0 simplified 61 (versionCode 434)
+- Queue area another 4dp smaller (12dp in total since 58): Now Playing title group, controls and pill 4dp lower again.
