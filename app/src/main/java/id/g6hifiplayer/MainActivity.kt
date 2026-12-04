@@ -329,9 +329,10 @@ class MainActivity : Activity() {
     private fun handleRowParams(upOnly: Boolean = false): LinearLayout.LayoutParams {
         val extra = dp(HANDLE_TOUCH_DP) - dp(HANDLE_ROW_DP)
         // simplified 66: on Now Playing the zone grows only UPWARD (the list below is drawn over anything that goes under the row, which cut the More album ripple)
-        if (upOnly) return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP)).apply { topMargin = -extra; bottomMargin = 0 }
+        if (upOnly) return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP)).apply { topMargin = -(extra / 2) - dp(HANDLE_UP_DP); bottomMargin = -(extra - extra / 2) }   // simplified 68: the same 20dp zone as 65 plus HANDLE_UP_DP of invisible touch area ABOVE it
         return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP)).apply { topMargin = -(extra / 2); bottomMargin = -(extra - extra / 2) }
     }
+    private val HANDLE_UP_DP = 12   // simplified 68: extra invisible touch area above the handler zone on Now Playing
     private val QUEUE_SHRINK_DP = 12   // simplified 61: 8 -> 12 (another 4dp); 60: 8, 59: 4; was simplified 60: 4 -> 8 (another 4dp); 59: 4
     private val HANDLE_ROW_DP = 11          // simplified 53: the handle row of the queue = a third of the old 34dp
     private val SECTION_SHRINK_DP = 34 - 11   // the freed 23dp: the cut above the queue moves down by this much (the list itself stays where it is)
@@ -339,6 +340,7 @@ class MainActivity : Activity() {
     private fun realQueueBase() = queueSectionBasePx + dp(CONTROL_DROP_DP) - dp(SECTION_SHRINK_DP)
     private var scrollFadeHost: EdgeCutLayout? = null
     private var queueSectionView: View? = null
+    private var frontMoreBtn: LinearLayout? = null
     private var frontHandleRow: View? = null   // simplified 67
     private var topInfoView: View? = null
     private var queueScrollView: ScrollView? = null
@@ -391,7 +393,7 @@ class MainActivity : Activity() {
             }
             queueArrowIcons.add(arrow)
             val more = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 setPadding(dp(10), 0, dp(6), 0)
                 isClickable = true; isFocusable = true
                 background = RippleDrawable(rippleTint(0x30), null, shape(WHITE, 10))
@@ -400,6 +402,7 @@ class MainActivity : Activity() {
                 addView(arrow, LinearLayout.LayoutParams(dp(14), dp(14)).apply { leftMargin = dp(1) })
             }
             queueAlbumIcons.add(label)
+            frontMoreBtn = more
             frame.addView(more, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))   // simplified 65: More album centred
         }
         header.clipChildren = false; frame.clipChildren = false
@@ -1463,15 +1466,25 @@ class MainActivity : Activity() {
             frontHandleRow = fh
             addView(fh, handleRowParams(true))
         }
-        // simplified 67: the bottom edge of the handler zone sits EXACTLY on the top edge of the real list (measured on screen), so nothing of More album goes under the list
+        // simplified 68: the text keeps its place (as in 65). Only the touch/ripple area of More album is reshaped: its bottom edge stops exactly at the top of the real list (measured on screen) and the invisible extra goes UPWARD
         val fixHandle = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val sec = queueSectionView; val host = queueMiniHost; val row = frontHandleRow
-            if (sec != null && host != null && row != null && sec.height > 0 && host.height > 0) {
+            val host = queueMiniHost; val row = frontHandleRow; val more = frontMoreBtn
+            if (host != null && row != null && more != null && row.height > 0 && host.height > 0) {
                 val a = IntArray(2); val b = IntArray(2)
-                sec.getLocationOnScreen(a); host.getLocationOnScreen(b)
-                val want = (b[1] - a[1]) - dp(QUEUE_DROP_DP) - dp(HANDLE_TOUCH_DP)
-                val lp = row.layoutParams as? LinearLayout.LayoutParams
-                if (lp != null && lp.topMargin != want && want in -dp(60)..dp(60)) { lp.topMargin = want; lp.bottomMargin = 0; row.layoutParams = lp }
+                row.getLocationOnScreen(a); host.getLocationOnScreen(b)
+                val centre = a[1] + dp(HANDLE_UP_DP) + dp(HANDLE_TOUCH_DP) / 2   // where the text sits (unchanged from 65)
+                val cut = b[1]                              // top of the real list
+                val topY = centre - dp(16)
+                val h = (cut - topY).coerceAtLeast(dp(20))
+                val pad = (cut - centre - dp(7)).coerceAtLeast(0)
+                val lp = more.layoutParams as? FrameLayout.LayoutParams
+                if (lp != null) {
+                    val wantTop = topY - a[1]
+                    if (lp.height != h || lp.topMargin != wantTop || more.paddingBottom != pad) {
+                        lp.gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP; lp.height = h; lp.topMargin = wantTop
+                        more.setPadding(dp(10), 0, dp(6), pad); more.layoutParams = lp
+                    }
+                }
             }
         }
         queueSectionView!!.addOnLayoutChangeListener(fixHandle)

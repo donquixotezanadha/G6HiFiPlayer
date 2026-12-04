@@ -1313,3 +1313,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 67 (versionCode 440)
 - Now Playing handler zone (20dp): its bottom edge is measured on screen and set exactly on the top edge of the real list, so More album is never under the list (66 guessed wrong and made it worse).
+
+## Hifi 3.0 simplified 68 (versionCode 441)
+- Back to the visual position of 65 (text unchanged). Handler zone gets 12dp of invisible touch area ABOVE it; the More album ripple area stops exactly at the top of the real list (measured) so it is not cut, the extra goes upward.
