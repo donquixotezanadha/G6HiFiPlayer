@@ -397,7 +397,7 @@ class MainActivity : Activity() {
                 addView(arrow, LinearLayout.LayoutParams(dp(14), dp(14)).apply { leftMargin = dp(1) })
             }
             queueAlbumIcons.add(label)
-            frame.addView(more, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = -dp(6) })
+            frame.addView(more, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER)   // simplified 65: More album centred
         }
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
@@ -2100,7 +2100,8 @@ class MainActivity : Activity() {
             themed { background = RippleDrawable(rippleTint(0x0E), null, android.graphics.drawable.ColorDrawable(0xFFFFFFFF.toInt())) }   // simplified 55: NO card background any more (only a faint touch ripple)
             isClickable = true
             isFocusable = true
-            setOnClickListener { slideToPage("player", true) }   // Hifi 2.73 classic 114: touching the mini player brings Now Playing in sliding up
+            setOnClickListener { slideToPage("player", slideX = -1) }   // simplified 65: only one motion: album <-> Now Playing slides sideways (no slide up)
+            //   // Hifi 2.73 classic 114: touching the mini player brings Now Playing in sliding up
         }
         queueMiniArt = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -4745,7 +4746,7 @@ class MainActivity : Activity() {
         v?.let { it.translationX = 0f; it.alpha = 1f; it.translationY = 0f }
         playerCoverView?.alpha = 1f
         queueMiniCard?.animate()?.cancel()
-        queueMiniCard?.let { it.translationY = 0f; it.alpha = 1f }
+        queueMiniCard?.let { it.translationY = 0f; it.translationX = 0f; it.alpha = 1f }
         if (v == null || currentPage == target) { show(target); return }
         if (currentPage == "library") queueMiniCard?.animate()?.alpha(0f)?.setDuration(70L)?.start()   // simplified 55: only the mini player moves with the page change, the queue below it never does
         // Hifi 2.73 classic 107 (UAPP style): a short simple fade out and a soft fade in, everything the cover touches (page, cover backdrop, mini player) on the same clock and as one layer
@@ -4766,8 +4767,8 @@ class MainActivity : Activity() {
     /** simplified 55: the mini player comes up from below and fades in (the old Albums-tab entrance); the queue under it stays still. */
     private fun riseMini() {
         val m = queueMiniCard ?: return
-        m.translationY = dp(28).toFloat(); m.alpha = 0f
-        m.animate().translationY(0f).alpha(1f).setDuration(220L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start()
+        m.translationX = dp(28).toFloat(); m.alpha = 0f   // simplified 65: the mini player slides in from the right with the page
+        m.animate().translationX(0f).alpha(1f).setDuration(220L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start()
     }
 
     /** The Album mini player comes up from the bottom edge with a soft overshoot (as in 1.17). */

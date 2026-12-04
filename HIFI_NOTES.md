@@ -1304,3 +1304,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 64 (versionCode 437)
 - "List queue" hidden on the front queue (kept on the full page). "More album" gets a right chevron at its right end; the right edge stays the reference, the text shifts left.
+
+## Hifi 3.0 simplified 65 (versionCode 438)
+- More album centred. One page motion only: to Albums slides left (page + mini player come from the right), back to Now Playing (Back or touching the mini player) slides right. No more slide-up / rise.
