@@ -397,7 +397,7 @@ class MainActivity : Activity() {
                 addView(arrow, LinearLayout.LayoutParams(dp(14), dp(14)).apply { leftMargin = dp(1) })
             }
             queueAlbumIcons.add(label)
-            frame.addView(more, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER)   // simplified 65: More album centred
+            frame.addView(more, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))   // simplified 65: More album centred
         }
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
