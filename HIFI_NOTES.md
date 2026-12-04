@@ -1322,3 +1322,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 70 (versionCode 443)
 - Queue area 4dp smaller (QUEUE_SHRINK_DP 12 -> 16): everything above it (title group, controls) moves down 4dp with it.
+
+## Hifi 3.0 simplified 71 (versionCode 444)
+- More album touch/ripple pill 20 -> 25dp (2.5dp more above and below, text unchanged); width padding 10/6 -> 14/10dp. Handler zone +3dp at the bottom so the pill is touchable everywhere (layout unchanged).

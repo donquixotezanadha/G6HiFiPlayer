@@ -329,7 +329,7 @@ class MainActivity : Activity() {
     private fun handleRowParams(upOnly: Boolean = false): LinearLayout.LayoutParams {
         val extra = dp(HANDLE_TOUCH_DP) - dp(HANDLE_ROW_DP)
         // simplified 66: on Now Playing the zone grows only UPWARD (the list below is drawn over anything that goes under the row, which cut the More album ripple)
-        if (upOnly) return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP)).apply { topMargin = -(extra / 2) - dp(HANDLE_UP_DP); bottomMargin = -(extra - extra / 2) }   // simplified 68: the same 20dp zone as 65 plus HANDLE_UP_DP of invisible touch area ABOVE it
+        if (upOnly) return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3)).apply { topMargin = -(extra / 2) - dp(HANDLE_UP_DP); bottomMargin = -(extra - extra / 2) - dp(3) }   // simplified 71: +3dp at the bottom so the 25dp More album pill is touchable all over (layout unchanged)   // simplified 68: the same 20dp zone as 65 plus HANDLE_UP_DP of invisible touch area ABOVE it
         return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP)).apply { topMargin = -(extra / 2); bottomMargin = -(extra - extra / 2) }
     }
     private val HANDLE_UP_DP = 12   // simplified 68: extra invisible touch area above the handler zone on Now Playing
@@ -395,7 +395,7 @@ class MainActivity : Activity() {
             queueArrowIcons.add(arrow)
             val more = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-                setPadding(dp(10), 0, dp(6), 0)
+                setPadding(dp(14), 0, dp(10), 0)
                 isClickable = true; isFocusable = true
                 background = RippleDrawable(rippleTint(0x30), null, shape(WHITE, 10))
                 setOnClickListener { onAlbum() }
@@ -403,7 +403,7 @@ class MainActivity : Activity() {
                 addView(arrow, LinearLayout.LayoutParams(dp(14), dp(14)).apply { leftMargin = dp(1) })
             }
             queueAlbumIcons.add(label)
-            frame.addView(more, FrameLayout.LayoutParams(-2, dp(HANDLE_TOUCH_DP), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = if (upZone) dp(HANDLE_UP_DP) else 0 })   // simplified 65: More album centred
+            frame.addView(more, FrameLayout.LayoutParams(-2, dp(25), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = if (upZone) dp(HANDLE_UP_DP) - (2.5f * resources.displayMetrics.density).toInt() else 0 })   // simplified 71: ripple/touch 25dp (was 20): 2.5dp more above and below, text unchanged   // simplified 65: More album centred
         }
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
