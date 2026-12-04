@@ -1319,3 +1319,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 69 (versionCode 442)
 - Real cause of the cut More album found: the Now Playing queue placeholder clipped its children to its padding box (clipToPadding). Now off. More album ripple is a plain symmetric 20dp pill centred on the text; the front handler zone keeps 12dp of invisible touch area above. The measured-position logic of 67/68 is removed.
+
+## Hifi 3.0 simplified 70 (versionCode 443)
+- Queue area 4dp smaller (QUEUE_SHRINK_DP 12 -> 16): everything above it (title group, controls) moves down 4dp with it.
