@@ -1301,3 +1301,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 63 (versionCode 436)
 - Queue handler row: album icon replaced by text. "List queue" at the left (transparent, no touch, also on the full page); "More album" at the right (transparent, rounded ripple, goes to Albums; only on the small queue of Now Playing, gone on the Albums tab and the full page where Clear is).
+
+## Hifi 3.0 simplified 64 (versionCode 437)
+- "List queue" hidden on the front queue (kept on the full page). "More album" gets a right chevron at its right end; the right edge stays the reference, the text shifts left.

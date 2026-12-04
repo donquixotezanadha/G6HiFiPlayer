@@ -315,6 +315,7 @@ class MainActivity : Activity() {
     private var openDelta = 0
     private var albumBackBtn: View? = null          // simplified 52: the album tab's button back to Now Playing (floats above the queue, NOT part of it)
     private var fullClearBtn: View? = null          // simplified 52: Clear exists only on the full queue page
+    private val queueArrowIcons = ArrayList<ImageView>()
     private val queueAlbumIcons = ArrayList<TextView>()   // simplified 62: the album icons of the queue handler rows (retinted with the palette)
     private val queuePills = ArrayList<View>()      // simplified 52: the pill handles of the queue headers
     /** simplified 48: height of the Album tab's queue host = the Now Playing queue section from its top to the screen bottom (the section itself reaches 4dp below, like on Now Playing). */
@@ -376,17 +377,27 @@ class MainActivity : Activity() {
         // simplified 63: texts instead of the icon: "List queue" at the left (always, no touch), "More album" at the right (transparent, rounded ripple; only on the small queue of Now Playing)
         val left = text("List queue", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER_VERTICAL }
         queueAlbumIcons.add(left)
+        if (!withClear) left.visibility = View.GONE   // simplified 64: hidden on the front (Now Playing), kept on the full page
         frame.addView(left, FrameLayout.LayoutParams(-2, -1, Gravity.START or Gravity.CENTER_VERTICAL))
         if (!withClear) {
-            val more = text("More album", 11f, ICON_SOFT, false).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(10), 0, dp(10), 0)
+            val label = text("More album", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER }
+            val arrow = ImageView(this).apply {
+                setImageResource(R.drawable.ic_chevron_right_24)
+                imageTintList = ColorStateList.valueOf(ICON_SOFT)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            queueArrowIcons.add(arrow)
+            val more = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), 0, dp(6), 0)
                 isClickable = true; isFocusable = true
                 background = RippleDrawable(rippleTint(0x30), null, shape(WHITE, 10))
                 setOnClickListener { onAlbum() }
+                addView(label, LinearLayout.LayoutParams(-2, -2))
+                addView(arrow, LinearLayout.LayoutParams(dp(14), dp(14)).apply { leftMargin = dp(1) })
             }
-            queueAlbumIcons.add(more)
-            frame.addView(more, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = -dp(10) })
+            queueAlbumIcons.add(label)
+            frame.addView(more, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = -dp(6) })
         }
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
@@ -1439,7 +1450,7 @@ class MainActivity : Activity() {
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         // simplified 49: there is ONE queue section for the whole app (see makeAlbumQueueHost): it lives above both pages, so no page effect (fade, slide) touches it. Here only an empty
         // placeholder of the same size keeps the title group and the controls exactly where they were.
-        clearButtons.clear(); queuePills.clear(); queueAlbumIcons.clear()
+        clearButtons.clear(); queuePills.clear(); queueAlbumIcons.clear(); queueArrowIcons.clear()
         // simplified 58: the pill (the handler of Now Playing) lives in the page, in the old place: 10dp from the section top; the universal list is drawn above the rest of this area
         queueSectionView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1716,6 +1727,7 @@ class MainActivity : Activity() {
         queueMiniAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         for (pill in queuePills) pill.background = shape(ICON_SOFT, 2)
         for (ic in queueAlbumIcons) ic.setTextColor(ICON_SOFT)
+        for (ic in queueArrowIcons) ic.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         if (::seek.isInitialized) {
             // Hifi 1.43: no thumb in both themes; only the rounded progress track is visible.
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
