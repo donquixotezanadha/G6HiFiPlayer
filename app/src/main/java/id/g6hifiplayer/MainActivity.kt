@@ -339,6 +339,7 @@ class MainActivity : Activity() {
     private fun realQueueBase() = queueSectionBasePx + dp(CONTROL_DROP_DP) - dp(SECTION_SHRINK_DP)
     private var scrollFadeHost: EdgeCutLayout? = null
     private var queueSectionView: View? = null
+    private var frontHandleRow: View? = null   // simplified 67
     private var topInfoView: View? = null
     private var queueScrollView: ScrollView? = null
     private var queueSectionBasePx = 0
@@ -1458,8 +1459,23 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             setPadding(dp(SEEK_SIDE_PAD_DP), dp(QUEUE_DROP_DP), dp(SEEK_SIDE_PAD_DP), 0)
-            addView(makeQueueHeader(false) { slideToPage("library", slideX = 1) }, handleRowParams(true))
+            val fh = makeQueueHeader(false) { slideToPage("library", slideX = 1) }
+            frontHandleRow = fh
+            addView(fh, handleRowParams(true))
         }
+        // simplified 67: the bottom edge of the handler zone sits EXACTLY on the top edge of the real list (measured on screen), so nothing of More album goes under the list
+        val fixHandle = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val sec = queueSectionView; val host = queueMiniHost; val row = frontHandleRow
+            if (sec != null && host != null && row != null && sec.height > 0 && host.height > 0) {
+                val a = IntArray(2); val b = IntArray(2)
+                sec.getLocationOnScreen(a); host.getLocationOnScreen(b)
+                val want = (b[1] - a[1]) - dp(QUEUE_DROP_DP) - dp(HANDLE_TOUCH_DP)
+                val lp = row.layoutParams as? LinearLayout.LayoutParams
+                if (lp != null && lp.topMargin != want && want in -dp(60)..dp(60)) { lp.topMargin = want; lp.bottomMargin = 0; row.layoutParams = lp }
+            }
+        }
+        queueSectionView!!.addOnLayoutChangeListener(fixHandle)
+        handler.post { queueMiniHost?.addOnLayoutChangeListener(fixHandle) }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
         bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(14) })   // simplified 45: controls -> queue 12 -> 14dp

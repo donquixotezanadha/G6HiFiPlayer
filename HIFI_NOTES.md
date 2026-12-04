@@ -1310,3 +1310,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 66 (versionCode 439)
 - Now Playing handler row: the 20dp touch zone now grows only upward (bottom edge = the list top), so the More album ripple is no longer cut. Full page header unchanged.
+
+## Hifi 3.0 simplified 67 (versionCode 440)
+- Now Playing handler zone (20dp): its bottom edge is measured on screen and set exactly on the top edge of the real list, so More album is never under the list (66 guessed wrong and made it worse).
