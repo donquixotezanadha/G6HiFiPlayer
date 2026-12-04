@@ -377,6 +377,7 @@ class MainActivity : Activity() {
      * On the full queue page (withClear) the Clear button sits at the left; it fades in only when the page is (nearly) full.
      */
     private fun makeQueueHeader(withClear: Boolean, onAlbum: () -> Unit): QueueDragRow {
+        val upZone = !withClear   // simplified 69: the front header has HANDLE_UP_DP of invisible touch area above the 20dp zone
         val header = QueueDragRow(this, 0).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val frame = FrameLayout(this)
         // simplified 63: texts instead of the icon: "List queue" at the left (always, no touch), "More album" at the right (transparent, rounded ripple; only on the small queue of Now Playing)
@@ -393,7 +394,7 @@ class MainActivity : Activity() {
             }
             queueArrowIcons.add(arrow)
             val more = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
                 setPadding(dp(10), 0, dp(6), 0)
                 isClickable = true; isFocusable = true
                 background = RippleDrawable(rippleTint(0x30), null, shape(WHITE, 10))
@@ -402,8 +403,7 @@ class MainActivity : Activity() {
                 addView(arrow, LinearLayout.LayoutParams(dp(14), dp(14)).apply { leftMargin = dp(1) })
             }
             queueAlbumIcons.add(label)
-            frontMoreBtn = more
-            frame.addView(more, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))   // simplified 65: More album centred
+            frame.addView(more, FrameLayout.LayoutParams(-2, dp(HANDLE_TOUCH_DP), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = if (upZone) dp(HANDLE_UP_DP) else 0 })   // simplified 65: More album centred
         }
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
@@ -1461,34 +1461,12 @@ class MainActivity : Activity() {
         queueSectionView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
+            clipToPadding = false   // simplified 69: the real cause of the cut More album: the padding box clipped the top of the handler row
             setPadding(dp(SEEK_SIDE_PAD_DP), dp(QUEUE_DROP_DP), dp(SEEK_SIDE_PAD_DP), 0)
             val fh = makeQueueHeader(false) { slideToPage("library", slideX = 1) }
             frontHandleRow = fh
             addView(fh, handleRowParams(true))
         }
-        // simplified 68: the text keeps its place (as in 65). Only the touch/ripple area of More album is reshaped: its bottom edge stops exactly at the top of the real list (measured on screen) and the invisible extra goes UPWARD
-        val fixHandle = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val host = queueMiniHost; val row = frontHandleRow; val more = frontMoreBtn
-            if (host != null && row != null && more != null && row.height > 0 && host.height > 0) {
-                val a = IntArray(2); val b = IntArray(2)
-                row.getLocationOnScreen(a); host.getLocationOnScreen(b)
-                val centre = a[1] + dp(HANDLE_UP_DP) + dp(HANDLE_TOUCH_DP) / 2   // where the text sits (unchanged from 65)
-                val cut = b[1]                              // top of the real list
-                val topY = centre - dp(16)
-                val h = (cut - topY).coerceAtLeast(dp(20))
-                val pad = (cut - centre - dp(7)).coerceAtLeast(0)
-                val lp = more.layoutParams as? FrameLayout.LayoutParams
-                if (lp != null) {
-                    val wantTop = topY - a[1]
-                    if (lp.height != h || lp.topMargin != wantTop || more.paddingBottom != pad) {
-                        lp.gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP; lp.height = h; lp.topMargin = wantTop
-                        more.setPadding(dp(10), 0, dp(6), pad); more.layoutParams = lp
-                    }
-                }
-            }
-        }
-        queueSectionView!!.addOnLayoutChangeListener(fixHandle)
-        handler.post { queueMiniHost?.addOnLayoutChangeListener(fixHandle) }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
         bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(14) })   // simplified 45: controls -> queue 12 -> 14dp

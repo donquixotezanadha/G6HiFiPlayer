@@ -1316,3 +1316,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 68 (versionCode 441)
 - Back to the visual position of 65 (text unchanged). Handler zone gets 12dp of invisible touch area ABOVE it; the More album ripple area stops exactly at the top of the real list (measured) so it is not cut, the extra goes upward.
+
+## Hifi 3.0 simplified 69 (versionCode 442)
+- Real cause of the cut More album found: the Now Playing queue placeholder clipped its children to its padding box (clipToPadding). Now off. More album ripple is a plain symmetric 20dp pill centred on the text; the front handler zone keeps 12dp of invisible touch area above. The measured-position logic of 67/68 is removed.
