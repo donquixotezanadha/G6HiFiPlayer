@@ -1382,3 +1382,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - Albums row up to 10 albums.
 - The arrow of the Now Playing box has no tile background any more: the covers end in a flat, soft fade (12dp, = the gap) right before it; the arrow is drawn on top, unmasked.
 - The 1.5dp outline of the mini bar fades out over 25% of its width: on Now Playing at the RIGHT end, on the Albums tab (mini player) at the LEFT end, so the bar looks continued by the other page (FadedOutlineDrawable).
+
+## Hifi 3.0 simplified 88 (versionCode 468), from 87
+- The mini bar (Now Playing albums box and the Albums-tab mini player) is about 20% lower: card 80 -> 66dp (outline 68 -> 54dp, 6dp gaps), covers / art 52 -> 42dp (corners 6dp), album pitch 54dp (gap 12dp), arrow 26x42. Length unchanged.
+- Mini player: play button 44x48 -> 36x40 (padding 6), progress margin 7 -> 5dp, so the progress bar is about 18dp longer.

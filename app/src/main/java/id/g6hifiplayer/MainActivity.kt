@@ -309,7 +309,7 @@ class MainActivity : Activity() {
     private var queueMiniAlbumIcon: ImageView? = null
     private var queueMiniCard: View? = null         // simplified 55: the mini player on the Albums tab (above the queue; no background; handler for the slide up; a tap goes back to Now Playing)
     private val ALBUM_STRIP_GAP_DP = 9   // simplified 82
-    private val MINI_H_DP = 80                  // simplified 80: art 52 + 14 + 14 (6dp gap + 8dp padding above and below the outline card)
+    private val MINI_H_DP = 66                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
     private var lastQueueCurrent = -1
     private val FULL_LIST_DROP_DP = 15   // simplified 57: on the full page the list sits 10dp lower (air under the Clear button); at p = 0 it coincides with the small queue
     private var openingPhase = false
@@ -2183,8 +2183,8 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(64)        // cover 52dp + gap 12dp
-        private val coverW = dp(52)
+        private val pitch = dp(54)        // cover 42dp + gap 12dp (simplified 88: covers 52 -> 42dp)
+        private val coverW = dp(42)
         private val tileW = dp(26)
         private val tileGap = dp(12)
         private var items: List<View> = emptyList()
@@ -2314,7 +2314,7 @@ class MainActivity : Activity() {
             themed {
                 val inset = FadedOutlineDrawable(true, (ICON_SOFT and 0x00FFFFFF) or 0x59000000)   // simplified 87: the line of the Now Playing box fades out at its RIGHT end (25%)
                 background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
-                setPadding(dp(26), dp(14), dp(26), dp(14))   // after the background, as the mini player (the inset would replace it)
+                setPadding(dp(26), dp(12), dp(26), dp(12))   // after the background, as the mini player (the inset would replace it)
             }
             isClickable = true; isFocusable = true
             contentDescription = "Albums"
@@ -2322,12 +2322,12 @@ class MainActivity : Activity() {
         }
         val strip = AlbumStripScroller(this)
         albumStripCovers = strip
-        card.addView(strip, LinearLayout.LayoutParams(-1, dp(52)))
+        card.addView(strip, LinearLayout.LayoutParams(-1, dp(42)))
         // simplified 86: the "more" tile is only half as wide (26dp) and lies ABOVE the covers: it is solid (the window colour), so the covers pass under it
         val more = ImageView(this).apply {
             setImageResource(R.drawable.ic_chevron_right_24)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(3), dp(14), dp(3), dp(14))
+            setPadding(dp(3), dp(11), dp(3), dp(11))
             themed {
                 imageTintList = ColorStateList.valueOf(ICON_SOFT)   // simplified 87: no tile background: only the arrow; the covers fade out flat before it (see AlbumStripScroller.dispatchDraw)
             }
@@ -2355,7 +2355,7 @@ class MainActivity : Activity() {
         if (sig == albumStripSig) return
         albumStripSig = sig
         strip.removeAllViews()
-        val moreLp = FrameLayout.LayoutParams(dp(26), dp(52), Gravity.END or Gravity.CENTER_VERTICAL)
+        val moreLp = FrameLayout.LayoutParams(dp(26), dp(42), Gravity.END or Gravity.CENTER_VERTICAL)
         if (cur == null) {
             strip.setItems(emptyList())
             albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) }
@@ -2390,9 +2390,9 @@ class MainActivity : Activity() {
             val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
             val cell = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 8)
-                roundCorners(8)
-                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 8))
+                background = shape(ART, 6)
+                roundCorners(6)
+                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 6))
                 isClickable = true; isFocusable = true
                 contentDescription = "Open album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {
@@ -2410,7 +2410,7 @@ class MainActivity : Activity() {
                 }
             }
             loadArtworkInto(cell, first)
-            strip.addView(cell, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.START or Gravity.CENTER_VERTICAL))
+            strip.addView(cell, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START or Gravity.CENTER_VERTICAL))
             cells.add(cell)
         }
         albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) }   // last child = on top of the covers
@@ -2428,7 +2428,7 @@ class MainActivity : Activity() {
                 val inset = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000)   // simplified 87: the line of the mini player fades out at its LEFT end (25%)
                 background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
                 // simplified 80: a background brings its own padding (the 16dp inset) and REPLACED the padding of the card: that was why the content touched the outline; the padding is set again after it
-                setPadding(dp(26), dp(14), dp(26), dp(14))
+                setPadding(dp(26), dp(12), dp(26), dp(12))
             }
             isClickable = true
             isFocusable = true
@@ -2437,11 +2437,11 @@ class MainActivity : Activity() {
         }
         queueMiniArt = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            themed { background = shape(ART, 8) }
-            roundCorners(8)
+            themed { background = shape(ART, 6) }
+            roundCorners(6)
             contentDescription = "Currently playing artwork"
         }
-        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52), dp(52)))
+        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(42), dp(42)))   // simplified 88: 52 -> 42dp
         val miniInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(8), 0)
@@ -2461,10 +2461,10 @@ class MainActivity : Activity() {
         }
         miniInfo.addView(queueMiniTitle)
         miniInfo.addView(queueMiniArtist, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
-        miniInfo.addView(queueMiniProgress, LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(7) })
+        miniInfo.addView(queueMiniProgress, LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(5) })
         mini.addView(miniInfo, LinearLayout.LayoutParams(0, -2, 1f))
         queueMiniPlayView = ImageView(this).apply {
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             themed { imageTintList = ColorStateList.valueOf(accentColor) }
             setImageResource(if (player?.isPlaying == true) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
@@ -2474,7 +2474,7 @@ class MainActivity : Activity() {
             themed { background = RippleDrawable(rippleTint(0x1A), shape(Color.TRANSPARENT, 15), null) }   // Hifi 2.73 classic 12: faint (was 0x55)
             setOnClickListener { togglePlayback() }
         }
-        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(44), dp(48)))
+        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(36), dp(40)))   // simplified 88: 44x48 -> 36x40 (the progress gets longer)
         queueRowsSig = Int.MIN_VALUE
         // The rows of the queue window: they are moved into the floating window while it is open (see openQueueWindow).
         // The mini player lives on the Album page, at the bottom (see show()).
