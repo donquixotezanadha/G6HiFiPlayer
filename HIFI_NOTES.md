@@ -1077,3 +1077,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 blur 19 (versionCode 451), from 3.0 blur 18
 - FLOAT_ACCENT 14% -> 28% (he found 18 too soft, Light almost the same as the page).
+
+## Hifi 3.0 blur 20 (versionCode 452), from 3.0 blur 19
+- Widgets: card / play button colour = widget veil colour (opaque) + 28% accent (same rule as the windows of blur 19).
+- Ported from Simplified: crash.txt writer (13), sample rate cached in Track and shown as "FLAC 44.1 kHz" in album page rows + queue rows (19/22; library cache version +1 = one rescan).

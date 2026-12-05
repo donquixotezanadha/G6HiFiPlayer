@@ -118,14 +118,35 @@ object G6Widgets {
             val tint = prefs.getInt(K_TINT_LIGHT, AlbumAccent.DEFAULT_LIGHT_TINT)
             accentNow = prefs.getInt(K_ACCENT_LIGHT, AlbumAccent.DEFAULT_LIGHT_ACCENT)
             tintNow = tint
-            cardColorNow = if (tint == AlbumAccent.DEFAULT_LIGHT_TINT) LIGHT_CARD else {
-                fun ch(a: Int) = (a * 0.95f).toInt().coerceIn(0, 255)
-                Color.rgb(ch(Color.red(tint)), ch(Color.green(tint)), ch(Color.blue(tint)))
-            }
+            cardColorNow = softCard(context, true)
             return
         }
         accentNow = prefs.getInt(K_ACCENT, AlbumAccent.DEFAULT_ACCENT)
-        cardColorNow = prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK)
+        cardColorNow = softCard(context, false)
+    }
+
+    // Hifi 3.0 blur 20 (the rule of blur 19 / simplified 10): the widget card / button colour = the widget's own veil colour (opaque) + 28% accent, so widgets match the windows of the app.
+    private const val CARD_ACCENT = 0.28f
+    private var veilKey = ""
+    private var veilCached = 0
+    private fun widgetVeil(context: Context, light: Boolean): Int {
+        val file = File(context.filesDir, ART_FILE)
+        val key = (if (file.exists()) file.lastModified().toString() + ":" + file.length() else "none") + ":" + light
+        if (key == veilKey && veilCached != 0) return veilCached
+        var argb = if (light) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()
+        if (file.exists()) {
+            val raw = try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Throwable) { null }
+            val soft = raw?.let { BackdropBlur.soft(it) }
+            raw?.recycle()
+            if (soft != null) { argb = BackdropBlur.veilColor(soft, light); soft.recycle() }
+        }
+        veilKey = key; veilCached = argb or 0xFF000000.toInt()
+        return veilCached
+    }
+    private fun softCard(context: Context, light: Boolean): Int {
+        val a = widgetVeil(context, light); val b = accentNow
+        fun ch(x: Int, y: Int) = (x + (y - x) * CARD_ACCENT).toInt().coerceIn(0, 255)
+        return Color.rgb(ch(Color.red(a), Color.red(b)), ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)))
     }
 
     private fun storeAccent(prefs: android.content.SharedPreferences, result: AlbumAccent.Result) {

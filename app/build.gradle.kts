@@ -21,8 +21,8 @@ android {
         applicationId = "id.hifi.player.blur"
         minSdk = 28
         targetSdk = 35
-        versionCode = 451
-        versionName = "3.0 blur 19"
+        versionCode = 452
+        versionName = "3.0 blur 20"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
