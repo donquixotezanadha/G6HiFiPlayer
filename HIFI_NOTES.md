@@ -1182,3 +1182,6 @@ Theme / queue / album icons under the Now Playing info (and the gear) use Blur's
 
 ## Hifi 2.73 classic round 32 (versionCode 453), from round 31
 - Ported from Simplified (no colour change; Round keeps its own tuned tint): no grey press circle on the progress bar (25), crash.txt writer (13), sample rate in album page + queue rows "FLAC 44.1 kHz" (19/22, library cache +1 = one rescan).
+
+## Hifi 2.73 classic round 33 (versionCode 456), from round 32
+- Ported from Simplified 42/44: Play album / Add to queue use the rounded icons (filled rounded play triangle + "+" = the x turned 45deg, ic_plus_24), 16dp, in the album options window and on the two album page buttons (replacing the text glyphs). Not for Classic.
