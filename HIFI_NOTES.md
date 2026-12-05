@@ -1389,3 +1389,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 89 (versionCode 469), from 88
 - Mini bar about 8% bigger again (20% was too much): card 66 -> 70dp (outline 58dp), covers / art 42 -> 45dp, album pitch 57dp, arrow 26x45, play button 38x42, progress margin 6dp. Length unchanged.
+
+## Hifi 3.0 simplified 90 (versionCode 470), from 89
+- The cut of the album list above the mini player lies ON the outline (middle of its 1.5dp line), no longer 6dp outside it.
+- An album opened by a tap on a cover in the Now Playing box: Back goes straight to Now Playing (slides right); the album grid is restored behind it (albumFromPlayer). Albums opened from the grid keep going back to the grid.

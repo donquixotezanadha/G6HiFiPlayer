@@ -2176,6 +2176,7 @@ class MainActivity : Activity() {
     private var albumStripCovers: AlbumStripScroller? = null
     private var albumStripSig: String? = null
     private var albumStripMore: View? = null
+    private var albumFromPlayer = false   // simplified 90: the open album was entered from the Now Playing box: Back goes straight to Now Playing
 
     /**
      * simplified 86: the covers of the Now Playing box scroll sideways by the finger (free, no snapping). A cover that reaches the left end does not leave: it STAYS at the first cover's
@@ -2398,6 +2399,7 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     albumBackStack.clear()
                     selectedAlbum = key
+                    albumFromPlayer = true
                     albumPageScrollY = 0
                     renderLibrary()
                     slideToPage("library", slideX = 1)   // straight into that album's songs
@@ -3095,6 +3097,7 @@ class MainActivity : Activity() {
                 contentDescription = "Open songs in album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {
                     albumBackStack.clear()
+                    albumFromPlayer = false
                     swapAlbumView(true) {
                         selectedAlbum = album
                         albumPageScrollY = 0
@@ -5171,6 +5174,13 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (queueProgress > 0.001f) { animateQueue(0f); return }   // simplified 27: Back closes the full queue first
         if (currentPage == "library" && selectedAlbum != null) {
+            if (albumFromPlayer) {   // simplified 90: opened from the Now Playing box = Back returns straight to Now Playing; the grid is ready again behind it
+                albumFromPlayer = false
+                albumBackStack.clear()
+                slideToPage("player", slideX = -1)
+                handler.postDelayed({ if (currentPage == "player") { selectedAlbum = null; renderLibrary() } }, 400L)
+                return
+            }
             goBackFromAlbum()
             return
         }
@@ -5225,8 +5235,9 @@ class MainActivity : Activity() {
             if (cutOn) {
                 // simplified 81: the cut goes INWARD: the list is cut by the shape of the mini player outline grown by its 6dp gap (rounded rectangle, 10dp from the sides, radius 16+6dp),
                 // so the cut edge follows the outline's top corners (concentric) instead of bulging outward (80)
-                val gap = dp(6).toFloat(); val side = dp(16).toFloat() - gap; val r = dp(16).toFloat() + gap
-                val top = (h - cutPx).coerceAtLeast(0f)
+                // simplified 90: the cut lies ON the outline itself (the middle of its 1.5dp line: gap = -0.75dp), not 6dp outside it; the outline top is 6dp under the top of the card
+                val gap = -0.75f * resources.displayMetrics.density; val side = dp(16).toFloat() - gap; val r = dp(16).toFloat() + gap
+                val top = (h - cutPx + dp(6).toFloat() - gap).coerceAtLeast(0f)
                 cutPath.reset()
                 cutPath.addRect(0f, -h, w, h, android.graphics.Path.Direction.CW)
                 cutHole.reset()
