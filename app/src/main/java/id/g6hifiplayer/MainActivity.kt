@@ -100,6 +100,7 @@ class MainActivity : Activity() {
     // Queue stores indices into the scanned library; album playback stays inside that album.
     private var playbackQueue: List<Int> = emptyList()
     private var playbackOrder: List<Int> = emptyList()
+    private var seekZoneRef: View? = null   // simplified 76: the progress bar zone never starts a page swipe
     private var selectedAlbum: String? = null
     private var trackRowHook: (() -> Unit)? = null
     private val albumBackStack = ArrayList<String>()   // Hifi 2.37: albums opened from inside an album; Back returns to the previous one
@@ -413,24 +414,6 @@ class MainActivity : Activity() {
             }
             queueArrowIcons.add(hint)
             frame.addView(hint, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(HANDLE_UP_DP) + dp(1) })   // simplified 74: arrow in the middle, twice as slow (3s)
-            val label = text("Albums", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER }
-            val arrow = ImageView(this).apply {
-                setImageResource(R.drawable.ic_chevron_right_24)
-                imageTintList = ColorStateList.valueOf(ICON_SOFT)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            queueArrowIcons.add(arrow)
-            val more = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-                setPadding(dp(14), 0, dp(10), 0)
-                isClickable = true; isFocusable = true
-                background = RippleDrawable(rippleTint(0x30), null, shape(WHITE, 10))
-                setOnClickListener { onAlbum() }
-                addView(label, LinearLayout.LayoutParams(-2, -2))
-                addView(arrow, LinearLayout.LayoutParams(dp(14), dp(14)).apply { leftMargin = dp(1) })
-            }
-            queueAlbumIcons.add(label)
-            frame.addView(more, FrameLayout.LayoutParams(-2, dp(25), (if (upZone) Gravity.END else Gravity.CENTER_HORIZONTAL) or Gravity.TOP).apply { topMargin = if (upZone) dp(HANDLE_UP_DP) - (2.5f * resources.displayMetrics.density).toInt() else 0; if (upZone) rightMargin = -dp(10) })   // simplified 74: More album moved to the right (its chevron on the content edge)   // simplified 71: ripple/touch 25dp (was 20): 2.5dp more above and below, text unchanged   // simplified 65: More album centred
         }
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
@@ -1458,7 +1441,7 @@ class MainActivity : Activity() {
         // Hifi 3.0 simplified 24: the touch zone of the progress bar is big: it reaches up over the gap above (22dp) and down over the counters / info row (18dp); the bar is drawn
         // exactly where it was (the zone's negative margins cancel its padding). A touch anywhere in the zone drives the bar like a touch on the line: the bar follows the finger.
         val zoneUp = dp(22); val zoneDown = dp(18)
-        val seekZone = FrameLayout(this).apply {
+        val seekZone = FrameLayout(this).also { seekZoneRef = it }.apply {
             setPadding(0, zoneUp, 0, zoneDown)
             clipChildren = false; clipToPadding = false
             addView(seek, FrameLayout.LayoutParams(-1, -2))
@@ -4962,6 +4945,39 @@ class MainActivity : Activity() {
             }
             return handled
         }
+    }
+
+    // simplified 76: swipe LEFT on Now Playing -> Albums tab, swipe RIGHT on the Albums tab -> Now Playing (same slide as the old button / Back). Started on the progress bar, with the full queue open or inside an album it does nothing.
+    private var swDownX = 0f; private var swDownY = 0f
+    private var swArmed = false; private var swDone = false
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swDone = false
+                swDownX = ev.rawX; swDownY = ev.rawY
+                var ok = (currentPage == "player" || (currentPage == "library" && selectedAlbum == null)) && queueProgress <= 0.001f
+                val z = seekZoneRef
+                if (ok && currentPage == "player" && z != null && z.isShown) {
+                    val loc = IntArray(2); z.getLocationOnScreen(loc)
+                    if (ev.rawY >= loc[1] - dp(12) && ev.rawY <= loc[1] + z.height + dp(12)) ok = false
+                }
+                swArmed = ok
+            }
+            MotionEvent.ACTION_MOVE -> if (swArmed && !swDone) {
+                val dx = ev.rawX - swDownX; val dy = ev.rawY - swDownY
+                val big = kotlin.math.abs(dx) > dp(64) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2f
+                if (big && currentPage == "player" && dx < 0) { swDone = true; swArmed = false }
+                else if (big && currentPage == "library" && dx > 0) { swDone = true; swArmed = false }
+                if (swDone) {
+                    val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(c); c.recycle()
+                    if (currentPage == "player") slideToPage("library", slideX = 1) else slideToPage("player", slideX = -1)
+                    return true
+                }
+            } else if (swDone) return true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { val was = swDone; swArmed = false; swDone = false; if (was) return true }
+        }
+        return if (swDone) true else super.dispatchTouchEvent(ev)
     }
 
     override fun onStop() {

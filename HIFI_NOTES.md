@@ -1337,3 +1337,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 75 (versionCode 448)
 - Handler row text "More album" renamed to "Albums".
+
+## Hifi 3.0 simplified 76 (versionCode 449)
+- The Albums text button is removed. Page swipes instead: swipe LEFT on Now Playing -> Albums tab (page slides left), swipe RIGHT on the Albums tab -> Now Playing (slides right). Ignored when the touch starts on the progress bar, while the full queue is open or inside an opened album. The centred swipe-up hint arrow stays.
