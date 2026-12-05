@@ -1347,3 +1347,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 78 (versionCode 458), from 77
 - Mini player outline twice as thick (2.4dp), outline inset 16dp from the screen edges (old card margin), content INSIDE it with the old padding (26/22dp, art 52dp).
 - The handler row (arrow + "List queue") is now part of the universal queue: one view above the list on BOTH pages (fades with the queue sheet). Its distance to the list is measured on Now Playing (same place as before). On the Albums tab the mini player and the album list end above it (the mini player rises by the handler row).
+
+## Hifi 3.0 simplified 79 (versionCode 459), from 78
+- Queue group (list + handler row + arrow) 10dp lower: QUEUE_SHRINK_DP 16 -> 26 (queue area 10dp smaller, bottom stays, the content above follows; Albums tab follows). Mini player content padding now 26/26 like the old card (right was 22).
