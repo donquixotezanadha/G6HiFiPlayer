@@ -1360,3 +1360,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 82 (versionCode 462), from 81
 - Now Playing gets the same round outline box as the mini player (80dp card, 68dp outline, 16dp side inset), between the controls and the queue handler (bottom 9dp above the queue top, like the mini player above the handler on the Albums tab). Title, progress and controls rise by the box height.
 - Inside: up to 4 album covers (52dp, 12dp gaps): first the OTHER albums of the playing artist (grid order), then steady mixed suggestions; a "more" chevron tile on the right. Tap a cover = that album's songs (page slides left); long press = the album options (Play album / Add to queue); tap anywhere else in the box = the Albums tab.
+
+## Hifi 3.0 simplified 83 (versionCode 463), from 82
+- Queue group 4dp lower (QUEUE_SHRINK_DP 26 -> 30: handler, list, and everything above follow, bottom stays). Box / mini player 4dp closer to the handler (handlerLiftPx -4dp; Now Playing box gap 9 -> 4.5dp), so both keep the same place.
+- The albums box row is 5 equal slots (4 covers + the "more" tile) with even gaps; with fewer albums the covers stay left (12dp gaps) and "more" stays right.

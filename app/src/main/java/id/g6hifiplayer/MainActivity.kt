@@ -336,7 +336,7 @@ class MainActivity : Activity() {
     }
     private val HANDLE_UP_DP = 12   // simplified 68: extra invisible touch area above the handler zone on Now Playing
     private val CONTROL_UP_DP = 4   // simplified 72: controls 4dp higher: the title group, More album and the list stay exactly where they were (the 4dp go to the gap below the controls)
-    private val QUEUE_SHRINK_DP = 26   // simplified 79: queue group (list + handler row + arrow) 10dp lower: the queue area is 10dp smaller, its bottom stays, everything above follows (Android 9 has no gesture area at the bottom)   // simplified 61: 8 -> 12 (another 4dp); 60: 8, 59: 4; was simplified 60: 4 -> 8 (another 4dp); 59: 4
+    private val QUEUE_SHRINK_DP = 30   // simplified 79: queue group (list + handler row + arrow) 10dp lower: the queue area is 10dp smaller, its bottom stays, everything above follows (Android 9 has no gesture area at the bottom)   // simplified 61: 8 -> 12 (another 4dp); 60: 8, 59: 4; was simplified 60: 4 -> 8 (another 4dp); 59: 4
     private val HANDLE_ROW_DP = 11          // simplified 53: the handle row of the queue = a third of the old 34dp
     private val SECTION_SHRINK_DP = 34 - 11   // the freed 23dp: the cut above the queue moves down by this much (the list itself stays where it is)
     private val CONTROL_DROP_DP = 14   // simplified 53: controls 12dp lower than 51 (half of the way the queue top came down); 51: 2dp; simplified 51: the controls are only 2dp lower than in 49 (50: 10dp): they sit in the middle between the info line and the Clear row
@@ -346,7 +346,7 @@ class MainActivity : Activity() {
     private var universalHandler: View? = null   // simplified 78: the handler row (arrow + "List queue") belongs to the universal queue: it shows on both pages, right above the list
     private var handlerLiftDTop = 0               // px: top of the list minus the centre of the handler text, measured on Now Playing
     /** simplified 78: how far above the top of the list the mini player's bottom edge sits (the mini player rises by the handler row). */
-    private fun handlerLiftPx() = handlerLiftDTop + dp(22) + dp(2)
+    private fun handlerLiftPx() = handlerLiftDTop + dp(22) + dp(2) - dp(4)   // simplified 83: the mini player / box sit 4dp closer to the handler
     private fun updateHandlerLift() {
         val h = universalHandler ?: return
         val sec = queueSectionView; val host = queueMiniHost; val pc = pageContentView
@@ -1513,7 +1513,7 @@ class MainActivity : Activity() {
         handler.post { queueMiniHost?.addOnLayoutChangeListener(liftListener) }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
-        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(ALBUM_STRIP_GAP_DP) })   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
+        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = (4.5f * resources.displayMetrics.density).toInt() })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
         updateQueueExtent()
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
@@ -2147,6 +2147,7 @@ class MainActivity : Activity() {
     private var albumStrip: LinearLayout? = null
     private var albumStripCovers: LinearLayout? = null
     private var albumStripSig: String? = null
+    private var albumStripMore: View? = null
 
     /** simplified 82: the box of Now Playing: the mini player's round outline, inside it a few album covers (52dp, as the mini player cover) and a "more" tile on the right. */
     private fun makeAlbumStrip(): LinearLayout {
@@ -2165,8 +2166,7 @@ class MainActivity : Activity() {
         }
         val covers = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         albumStripCovers = covers
-        card.addView(covers, LinearLayout.LayoutParams(-2, -1))
-        card.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
+        card.addView(covers, LinearLayout.LayoutParams(-1, -1))   // simplified 83: covers, gaps and the "more" tile are all in this row, spread evenly
         val more = ImageView(this).apply {
             setImageResource(R.drawable.ic_chevron_right_24)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -2177,9 +2177,10 @@ class MainActivity : Activity() {
             }
             contentDescription = "More albums"
         }
-        card.addView(more, LinearLayout.LayoutParams(dp(52), dp(52)))
+        albumStripMore = more
         albumStrip = card
         albumStripSig = null
+        card.post { updateAlbumStrip() }   // simplified 83: the "more" tile is part of the row, so the row is filled once it exists
         return card
     }
 
@@ -2196,7 +2197,11 @@ class MainActivity : Activity() {
         if (sig == albumStripSig) return
         albumStripSig = sig
         covers.removeAllViews()
-        if (cur == null) return
+        if (cur == null) {
+            covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
+            albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); covers.addView(m, LinearLayout.LayoutParams(dp(52), dp(52))) }
+            return
+        }
         val inner = resources.displayMetrics.widthPixels - dp(52)
         val slot = dp(52) + dp(12)
         val count = ((inner - dp(52) - dp(14)) / slot).coerceIn(1, 4)
@@ -2234,8 +2239,11 @@ class MainActivity : Activity() {
                 }
             }
             loadArtworkInto(cell, first)
-            covers.addView(cell, LinearLayout.LayoutParams(dp(52), dp(52)).apply { if (i > 0) leftMargin = dp(12) })
+            if (i > 0) covers.addView(android.widget.Space(this), if (picks.size == count) LinearLayout.LayoutParams(0, 1, 1f) else LinearLayout.LayoutParams(dp(12), 1))   // full row: 5 equal slots
+            covers.addView(cell, LinearLayout.LayoutParams(dp(52), dp(52)))
         }
+        covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
+        albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); covers.addView(m, LinearLayout.LayoutParams(dp(52), dp(52))) }
     }
 
     private fun makeMiniPlayer() {
