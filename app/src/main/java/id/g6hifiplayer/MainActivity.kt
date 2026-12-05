@@ -387,6 +387,32 @@ class MainActivity : Activity() {
         if (!withClear) left.visibility = View.GONE   // simplified 64: hidden on the front (Now Playing), kept on the full page
         frame.addView(left, FrameLayout.LayoutParams(-2, -1, Gravity.START or Gravity.CENTER_VERTICAL))
         if (!withClear) {
+            // simplified 73: a small "swipe up" hint at the left of the handler row: the arrow floats up a few dp while it fades in and out, in a loop (like the home screen slide-up hint)
+            val hint = object : ImageView(this) {
+                private var anim: android.animation.ValueAnimator? = null
+                override fun onAttachedToWindow() {
+                    super.onAttachedToWindow()
+                    anim?.cancel()
+                    anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                        duration = 1500L; repeatCount = android.animation.ValueAnimator.INFINITE
+                        interpolator = android.view.animation.LinearInterpolator()
+                        addUpdateListener { a ->
+                            val t = a.animatedValue as Float
+                            translationY = dp(2) - dp(8) * t   // from +2dp (low) up to -6dp (high)
+                            alpha = if (t < 0.3f) t / 0.3f else if (t < 0.6f) 1f else (1f - t) / 0.4f
+                        }
+                        start()
+                    }
+                }
+                override fun onDetachedFromWindow() { anim?.cancel(); anim = null; super.onDetachedFromWindow() }
+            }.apply {
+                setImageResource(R.drawable.ic_chevron_up_24)
+                imageTintList = ColorStateList.valueOf(ICON_SOFT)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                alpha = 0f
+            }
+            queueArrowIcons.add(hint)
+            frame.addView(hint, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.START or Gravity.TOP).apply { topMargin = dp(HANDLE_UP_DP) + dp(1) })
             val label = text("More album", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER }
             val arrow = ImageView(this).apply {
                 setImageResource(R.drawable.ic_chevron_right_24)

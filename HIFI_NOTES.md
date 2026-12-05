@@ -1328,3 +1328,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 72 (versionCode 445)
 - Controls 4dp higher (CONTROL_UP_DP): gap info->controls 4dp smaller, controls->More album 4dp bigger. Title group, More album and the list do not move.
+
+## Hifi 3.0 simplified 73 (versionCode 446)
+- Swipe-up hint: small chevron-up at the LEFT of the Now Playing handler row; loops (1.5s): floats up ~8dp while fading in then out. Based on checkpoint 72.
