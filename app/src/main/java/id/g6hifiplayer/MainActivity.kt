@@ -2211,7 +2211,7 @@ class MainActivity : Activity() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     vt?.addMovement(e)
-                    if (!dragging && kotlin.math.abs(e.x - downX) > slop && kotlin.math.abs(e.x - downX) > kotlin.math.abs(e.y - downY)) {
+                    if (!dragging && maxScroll > 0 && kotlin.math.abs(e.x - downX) > slop && kotlin.math.abs(e.x - downX) > kotlin.math.abs(e.y - downY)) {
                         dragging = true; lastX = e.x; parent?.requestDisallowInterceptTouchEvent(true)
                     }
                 }
@@ -2226,7 +2226,7 @@ class MainActivity : Activity() {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> return true
                 MotionEvent.ACTION_MOVE -> {
-                    if (!dragging && kotlin.math.abs(e.x - downX) > slop && kotlin.math.abs(e.x - downX) > kotlin.math.abs(e.y - downY)) { dragging = true; lastX = e.x; parent?.requestDisallowInterceptTouchEvent(true) }
+                    if (!dragging && maxScroll > 0 && kotlin.math.abs(e.x - downX) > slop && kotlin.math.abs(e.x - downX) > kotlin.math.abs(e.y - downY)) { dragging = true; lastX = e.x; parent?.requestDisallowInterceptTouchEvent(true) }
                     if (dragging) {
                         val dx = e.x - lastX; lastX = e.x
                         val out = scrollPx < 0f || scrollPx > maxScroll
