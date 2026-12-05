@@ -2155,7 +2155,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             themed {
-                val line = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(16).toFloat(); setStroke((2.4f * resources.displayMetrics.density).toInt().coerceAtLeast(1), (ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
+                val line = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(16).toFloat(); setStroke((1.5f * resources.displayMetrics.density).toInt().coerceAtLeast(1), (ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
                 val inset = android.graphics.drawable.InsetDrawable(line, dp(16), dp(6), dp(16), dp(6))
                 background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
                 setPadding(dp(26), dp(14), dp(26), dp(14))   // after the background, as the mini player (the inset would replace it)
@@ -2202,19 +2202,21 @@ class MainActivity : Activity() {
             albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); covers.addView(m, LinearLayout.LayoutParams(dp(52), dp(52))) }
             return
         }
-        val inner = resources.displayMetrics.widthPixels - dp(52)
-        val slot = dp(52) + dp(12)
-        val count = ((inner - dp(52) - dp(14)) / slot).coerceIn(1, 4)
+        val count = 4   // simplified 84: always 4 albums + the "more" tile = 5 equal slots
         val names = groupCacheNames
         val grouped = groupCacheGrouped
         val artist = names[cur.folder]?.first.orEmpty().ifBlank { cur.artist }.trim()
         val rest = groupCacheAlbums.filter { it != cur.folder }
         val same = if (artist.isBlank()) emptyList() else rest.filter { names[it]?.first.orEmpty().trim().equals(artist, true) }
         val others = rest.filter { it !in same }.sortedBy { (it + cur.folder).hashCode() }
-        val picks = (same + others).take(count)
-        picks.forEachIndexed { i, key ->
+        val picks = (same + others + listOf(cur.folder)).take(count)   // simplified 84: a small library: the playing album fills what is missing
+        for (i in 0 until count) {
+            val key = picks.getOrNull(i)
+            if (i > 0) covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
+            if (key == null) { covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(dp(52), dp(52))); continue }   // too few albums: an empty slot keeps the 5 slots even
             val entries = grouped[key].orEmpty()
-            val first = entries.firstOrNull()?.value ?: return@forEachIndexed
+            val first = entries.firstOrNull()?.value
+            if (first == null) { covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(dp(52), dp(52))); continue }
             val (namedArtist, namedAlbum) = names[key] ?: ("" to key)
             val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
             val cell = ImageView(this).apply {
@@ -2239,7 +2241,6 @@ class MainActivity : Activity() {
                 }
             }
             loadArtworkInto(cell, first)
-            if (i > 0) covers.addView(android.widget.Space(this), if (picks.size == count) LinearLayout.LayoutParams(0, 1, 1f) else LinearLayout.LayoutParams(dp(12), 1))   // full row: 5 equal slots
             covers.addView(cell, LinearLayout.LayoutParams(dp(52), dp(52)))
         }
         covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -2254,7 +2255,7 @@ class MainActivity : Activity() {
             // Hifi 1.36: same background as the floating windows (Setting, album options), 12dp corners; the Album list fades softly behind it (as in 1.20).
             themed {
                 // simplified 77: the card is back as an OUTLINE only (no fill): rounded square, 2.4dp line (simplified 78: twice as thick) in the soft icon colour (35%), inset 16dp from the screen edges as the old card; faint touch ripple inside
-                val line = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(16).toFloat(); setStroke((2.4f * resources.displayMetrics.density).toInt().coerceAtLeast(1), (ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
+                val line = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(16).toFloat(); setStroke((1.5f * resources.displayMetrics.density).toInt().coerceAtLeast(1), (ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
                 val inset = android.graphics.drawable.InsetDrawable(line, dp(16), dp(6), dp(16), dp(6))   // simplified 80: 6dp gap above and below the outline
                 background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
                 // simplified 80: a background brings its own padding (the 16dp inset) and REPLACED the padding of the card: that was why the content touched the outline; the padding is set again after it
@@ -5103,38 +5104,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // simplified 76: swipe LEFT on Now Playing -> Albums tab, swipe RIGHT on the Albums tab -> Now Playing (same slide as the old button / Back). Started on the progress bar, with the full queue open or inside an album it does nothing.
-    private var swDownX = 0f; private var swDownY = 0f
-    private var swArmed = false; private var swDone = false
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                swDone = false
-                swDownX = ev.rawX; swDownY = ev.rawY
-                var ok = (currentPage == "player" || (currentPage == "library" && selectedAlbum == null)) && queueProgress <= 0.001f
-                val z = seekZoneRef
-                if (ok && currentPage == "player" && z != null && z.isShown) {
-                    val loc = IntArray(2); z.getLocationOnScreen(loc)
-                    if (ev.rawY >= loc[1] - dp(12) && ev.rawY <= loc[1] + z.height + dp(12)) ok = false
-                }
-                swArmed = ok
-            }
-            MotionEvent.ACTION_MOVE -> if (swArmed && !swDone) {
-                val dx = ev.rawX - swDownX; val dy = ev.rawY - swDownY
-                val big = kotlin.math.abs(dx) > dp(64) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2f
-                if (big && currentPage == "player" && dx < 0) { swDone = true; swArmed = false }
-                else if (big && currentPage == "library" && dx > 0) { swDone = true; swArmed = false }
-                if (swDone) {
-                    val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
-                    super.dispatchTouchEvent(c); c.recycle()
-                    if (currentPage == "player") slideToPage("library", slideX = 1) else slideToPage("player", slideX = -1)
-                    return true
-                }
-            } else if (swDone) return true
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { val was = swDone; swArmed = false; swDone = false; if (was) return true }
-        }
-        return if (swDone) true else super.dispatchTouchEvent(ev)
-    }
+    // simplified 84: the page swipes (left / right) are gone: the box, the mini player and Back handle the page changes by touch
 
     override fun onStop() {
         persistPlaybackState(force = true)

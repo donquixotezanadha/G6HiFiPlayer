@@ -1364,3 +1364,8 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 83 (versionCode 463), from 82
 - Queue group 4dp lower (QUEUE_SHRINK_DP 26 -> 30: handler, list, and everything above follow, bottom stays). Box / mini player 4dp closer to the handler (handlerLiftPx -4dp; Now Playing box gap 9 -> 4.5dp), so both keep the same place.
 - The albums box row is 5 equal slots (4 covers + the "more" tile) with even gaps; with fewer albums the covers stay left (12dp gaps) and "more" stays right.
+
+## Hifi 3.0 simplified 84 (versionCode 464), from 83
+- Outline thickness of the mini player and of the Now Playing albums box back to 1.5dp (was 2.4dp).
+- The albums box ALWAYS shows 4 album slots + the "more" tile (5 equal slots): the artist's other albums, then suggestions, then (small library) the playing album; an empty slot stays empty so the spacing stays even.
+- The page swipes (left on Now Playing / right on Albums) are removed completely (dispatchTouchEvent override gone); the box, the mini player and Back handle the page changes.
