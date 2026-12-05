@@ -912,6 +912,7 @@ class MainActivity : Activity() {
             thumb = null
             thumbOffset = 0
             splitTrack = false
+            background = null; foreground = null   // Hifi 3.0 blur 18 (from simplified 25): the bar itself never draws a press circle
             minimumHeight = dp(28)
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -3939,7 +3940,23 @@ class MainActivity : Activity() {
      * Hifi 1.35: ONE background for every floating window (Setting, long-press on an album) and for the mini player card: the page surface
      * mixed 12% toward the ink colour, solid, 24dp corners. It follows the theme because callers re-apply it through themed {}.
      */
-    private fun floatingColor(): Int = if (lightTheme) (if (hasAlbumTint) mixColors(albumTint, Color.BLACK, 0.05f) or 0xFF000000.toInt() else mixColors(playerSurface, playerInk, 0.12f)) else albumDark   // Hifi 3.0 blur 3: Blur window colour (Dark = the darkened cover colour)
+    /**
+     * Hifi 3.0 blur 18 (rule from simplified 10): ONE soft colour for every floating window, the album page buttons and the mini player = the page colour (the veil over the
+     * blurred cover, opaque) with [FLOAT_ACCENT] of the accent colour mixed in. A gentle step away from the background in both themes (was: Dark = the darkened cover colour, Light =
+     * a pastel of it, which was sometimes much stronger than the page and sometimes the same).
+     */
+    private var floatCacheBitmap: android.graphics.Bitmap? = null
+    private var floatCacheLight = false
+    private var floatCacheVeil = 0
+    private fun pageVeilOpaque(): Int {
+        val b = darkBackdropBitmap
+        if (b !== floatCacheBitmap || floatCacheLight != lightTheme || floatCacheVeil == 0) {
+            floatCacheBitmap = b; floatCacheLight = lightTheme
+            floatCacheVeil = BackdropBlur.veilColor(b, lightTheme) or 0xFF000000.toInt()
+        }
+        return floatCacheVeil
+    }
+    private fun floatingColor(): Int = mixColors(pageVeilOpaque(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
     private fun floatingBackground() = shape(floatingColor(), 16)
 
     /** Hifi 1.23: floating windows (Setting, long-press on an album) are as wide as the mini player card: screen minus 16dp on each side. */
@@ -4260,6 +4277,9 @@ class MainActivity : Activity() {
     private inner class TouchFrameLayout(context: Context) : FrameLayout(context) {
         init { isClickable = true }
 
+        // Hifi 3.0 blur 18 (from simplified 25): a touch on an empty spot presses this (clickable) panel; Android then hands the pressed state to every non-clickable child, which made the progress bar flash a grey circle at its left end. The panel no longer passes it down (buttons keep their own).
+        override fun dispatchSetPressed(pressed: Boolean) { }
+
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
             val handled = super.dispatchTouchEvent(event)
@@ -4380,6 +4400,7 @@ class MainActivity : Activity() {
         /** Build 2.12: how far the touch glow reaches beyond the button edge (the transport row has 6dp spare above and below). */
         /** Build 2.15: glow size factor (1.0 = size of 2.14). */
         /** Build 2.3: size of the cover on the opened-album page (share of the screen width). */
+        private const val FLOAT_ACCENT = 0.14f   // Hifi 3.0 blur 18 (from simplified 10): share of the accent colour in the window / button / mini player colour; raise for a stronger step, lower for softer
         private const val THUMB_PX = 512
         private const val PREWARM_ALBUMS = 48
         /** Classic theme page colour (the original black). */

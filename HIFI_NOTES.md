@@ -1070,3 +1070,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 blur 17 (versionCode 373), from 3.0 blur 15
 - Same three audio-path changes as Classic Round 29 + 30 + 31 / Classic 131 (diff round 28 -> round 31 applied to Blur 15, no visual change): headset-plug route re-check (pause on PAUSE: ROUTE LEFT DIRECT, never silently on the mixer), dead DIRECT output detected and reopened through the strict open, play watchdog (PLAY STUCK line + player prepared again after 4 s without progress).
 - Round 31 passed his test; root cause of the stuck state after unplug is still unknown.
+
+## Hifi 3.0 blur 18 (versionCode 450), from 3.0 blur 17
+- Soften accent (rule from Simplified 10): every floating window, the album page buttons and the mini player use ONE colour = page veil colour (opaque) + 14% accent (FLOAT_ACCENT) instead of the darkened cover colour (Dark) / pastel (Light). Text and icons unchanged. Widgets not touched yet.
+- Fix from Simplified 25: no grey press circle at the left end of the progress bar when touching an empty spot of Now Playing.
