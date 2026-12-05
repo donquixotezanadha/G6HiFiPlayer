@@ -1179,3 +1179,6 @@ Theme / queue / album icons under the Now Playing info (and the gear) use Blur's
 - Round 30 (dead output reopened) did not change the bug: after unplugging the headset (pause, reason 3) play does nothing, no red line, notification without effect, info line "NOT BIT-PERFECT speaker"; a track change or closing the app heals it, a phone restart does not.
 - Change (PlaybackKeepAliveService only): play watchdog. After a play / toggle command, if the player still wants to play, has no error and no focus suppression, and the position moved less than 0.3 s after 4 s, one red line PLAY STUCK in LOG AUDIO PATH gives the player state, and the player is prepared again at the same position (stop, prepare, seekTo, play); checked once more after another 4 s (line "again after re-prepare", no third try). Normal playback is not touched. The DIRECT open and all strict checks are unchanged.
 - Untested on the phone. The PLAY STUCK line is the diagnosis even if the recovery does not work.
+
+## Hifi 2.73 classic round 32 (versionCode 453), from round 31
+- Ported from Simplified (no colour change; Round keeps its own tuned tint): no grey press circle on the progress bar (25), crash.txt writer (13), sample rate in album page + queue rows "FLAC 44.1 kHz" (19/22, library cache +1 = one rescan).
