@@ -4400,7 +4400,7 @@ class MainActivity : Activity() {
         /** Build 2.12: how far the touch glow reaches beyond the button edge (the transport row has 6dp spare above and below). */
         /** Build 2.15: glow size factor (1.0 = size of 2.14). */
         /** Build 2.3: size of the cover on the opened-album page (share of the screen width). */
-        private const val FLOAT_ACCENT = 0.14f   // Hifi 3.0 blur 18 (from simplified 10): share of the accent colour in the window / button / mini player colour; raise for a stronger step, lower for softer
+        private const val FLOAT_ACCENT = 0.28f   // Hifi 3.0 blur 18 (from simplified 10): share of the accent colour in the window / button / mini player colour; raise for a stronger step, lower for softer
         private const val THUMB_PX = 512
         private const val PREWARM_ALBUMS = 48
         /** Classic theme page colour (the original black). */

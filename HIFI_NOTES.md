@@ -1074,3 +1074,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 blur 18 (versionCode 450), from 3.0 blur 17
 - Soften accent (rule from Simplified 10): every floating window, the album page buttons and the mini player use ONE colour = page veil colour (opaque) + 14% accent (FLOAT_ACCENT) instead of the darkened cover colour (Dark) / pastel (Light). Text and icons unchanged. Widgets not touched yet.
 - Fix from Simplified 25: no grey press circle at the left end of the progress bar when touching an empty spot of Now Playing.
+
+## Hifi 3.0 blur 19 (versionCode 451), from 3.0 blur 18
+- FLOAT_ACCENT 14% -> 28% (he found 18 too soft, Light almost the same as the page).
