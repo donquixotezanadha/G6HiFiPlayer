@@ -308,6 +308,7 @@ class MainActivity : Activity() {
     private var queueSectionView2: View? = null
     private var queueMiniAlbumIcon: ImageView? = null
     private var queueMiniCard: View? = null         // simplified 55: the mini player on the Albums tab (above the queue; no background; handler for the slide up; a tap goes back to Now Playing)
+    private val ALBUM_STRIP_GAP_DP = 9   // simplified 82
     private val MINI_H_DP = 80                  // simplified 80: art 52 + 14 + 14 (6dp gap + 8dp padding above and below the outline card)
     private var lastQueueCurrent = -1
     private val FULL_LIST_DROP_DP = 10   // simplified 57: on the full page the list sits 10dp lower (air under the Clear button); at p = 0 it coincides with the small queue
@@ -1187,6 +1188,7 @@ class MainActivity : Activity() {
         titleView.text = track.title
         artistView.text = track.artist
         albumView.text = track.album
+        updateAlbumStrip()
         val position = try { player?.currentPosition?.toInt()?.coerceAtLeast(0) ?: 0 } catch (_: Exception) { 0 }
         val liveDuration = try {
             player?.duration?.takeIf { it > 0L && it <= Int.MAX_VALUE }?.toInt()
@@ -1490,6 +1492,8 @@ class MainActivity : Activity() {
             addView(transport, FrameLayout.LayoutParams(-1, -2))
         }
         bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) + dp(CONTROL_DROP_DP) - dp(CONTROL_UP_DP) })   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
+        // simplified 82: the albums box of Now Playing: the same round outline box as the mini player of the Albums tab, in the same place (right above the queue handler)
+        bottomDock.addView(makeAlbumStrip(), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)))
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         // simplified 49: there is ONE queue section for the whole app (see makeAlbumQueueHost): it lives above both pages, so no page effect (fade, slide) touches it. Here only an empty
@@ -1509,7 +1513,7 @@ class MainActivity : Activity() {
         handler.post { queueMiniHost?.addOnLayoutChangeListener(liftListener) }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
-        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(14) + dp(CONTROL_UP_DP) })   // simplified 45: controls -> queue 12 -> 14dp
+        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(ALBUM_STRIP_GAP_DP) })   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
         updateQueueExtent()
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
@@ -2140,6 +2144,100 @@ class MainActivity : Activity() {
     }
 
     /** Hifi 1.38: builds the Album mini player and the (empty) queue row list; the queue itself is the floating window of openQueueWindow(). */
+    private var albumStrip: LinearLayout? = null
+    private var albumStripCovers: LinearLayout? = null
+    private var albumStripSig: String? = null
+
+    /** simplified 82: the box of Now Playing: the mini player's round outline, inside it a few album covers (52dp, as the mini player cover) and a "more" tile on the right. */
+    private fun makeAlbumStrip(): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            themed {
+                val line = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(16).toFloat(); setStroke((2.4f * resources.displayMetrics.density).toInt().coerceAtLeast(1), (ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
+                val inset = android.graphics.drawable.InsetDrawable(line, dp(16), dp(6), dp(16), dp(6))
+                background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
+                setPadding(dp(26), dp(14), dp(26), dp(14))   // after the background, as the mini player (the inset would replace it)
+            }
+            isClickable = true; isFocusable = true
+            contentDescription = "Albums"
+            setOnClickListener { slideToPage("library", slideX = 1) }   // touching the box = the album list (the page slides left, as the album button / swipe)
+        }
+        val covers = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        albumStripCovers = covers
+        card.addView(covers, LinearLayout.LayoutParams(-2, -1))
+        card.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val more = ImageView(this).apply {
+            setImageResource(R.drawable.ic_chevron_right_24)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            themed {
+                imageTintList = ColorStateList.valueOf(ICON_SOFT)
+                background = shape((ICON_SOFT and 0x00FFFFFF) or 0x1E000000, 8)
+            }
+            contentDescription = "More albums"
+        }
+        card.addView(more, LinearLayout.LayoutParams(dp(52), dp(52)))
+        albumStrip = card
+        albumStripSig = null
+        return card
+    }
+
+    /** simplified 82: fills the box: first the OTHER albums of the artist that is playing (grid order), then suggestions (a steady, mixed pick of the rest) until the row is full. */
+    private fun updateAlbumStrip() {
+        val covers = albumStripCovers ?: return
+        if (tracks.isNotEmpty() && groupCacheTracks !== tracks) {
+            val g = tracks.withIndex().groupBy { it.value.folder }
+            val (a, n) = albumOrder(g.mapValues { e -> e.value.map { it.value } })
+            groupCacheGrouped = g; groupCacheAlbums = a; groupCacheNames = n; groupCacheTracks = tracks
+        }
+        val cur = tracks.getOrNull(currentIndex)
+        val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + paletteVersion
+        if (sig == albumStripSig) return
+        albumStripSig = sig
+        covers.removeAllViews()
+        if (cur == null) return
+        val inner = resources.displayMetrics.widthPixels - dp(52)
+        val slot = dp(52) + dp(12)
+        val count = ((inner - dp(52) - dp(14)) / slot).coerceIn(1, 4)
+        val names = groupCacheNames
+        val grouped = groupCacheGrouped
+        val artist = names[cur.folder]?.first.orEmpty().ifBlank { cur.artist }.trim()
+        val rest = groupCacheAlbums.filter { it != cur.folder }
+        val same = if (artist.isBlank()) emptyList() else rest.filter { names[it]?.first.orEmpty().trim().equals(artist, true) }
+        val others = rest.filter { it !in same }.sortedBy { (it + cur.folder).hashCode() }
+        val picks = (same + others).take(count)
+        picks.forEachIndexed { i, key ->
+            val entries = grouped[key].orEmpty()
+            val first = entries.firstOrNull()?.value ?: return@forEachIndexed
+            val (namedArtist, namedAlbum) = names[key] ?: ("" to key)
+            val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
+            val cell = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = shape(ART, 8)
+                roundCorners(8)
+                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 8))
+                isClickable = true; isFocusable = true
+                contentDescription = "Open album " + albumLabel(namedArtist, namedAlbum)
+                setOnClickListener {
+                    albumBackStack.clear()
+                    selectedAlbum = key
+                    albumPageScrollY = 0
+                    renderLibrary()
+                    slideToPage("library", slideX = 1)   // straight into that album's songs
+                }
+                setOnLongClickListener {   // the same options as the three dots of the album grid
+                    showAlbumOptions(namedAlbum.ifBlank { key }, rowIndices, this, albumLabel(namedArtist, namedAlbum.ifBlank { key }), null, emptyList()) {
+                        addAlbumToQueue(rowIndices, key, "", namedAlbum.ifBlank { key }, namedArtist)
+                    }
+                    true
+                }
+            }
+            loadArtworkInto(cell, first)
+            covers.addView(cell, LinearLayout.LayoutParams(dp(52), dp(52)).apply { if (i > 0) leftMargin = dp(12) })
+        }
+    }
+
     private fun makeMiniPlayer() {
         val mini = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2246,6 +2344,7 @@ class MainActivity : Activity() {
     /** Hifi 1.36: the mini player is not part of the queue view any more, so the queue has no animation for it (kept as an empty hook). */
     @Suppress("UNUSED_PARAMETER")
     private fun updateQueueMiniPlayer() {
+        updateAlbumStrip()
         if (!::queueMiniTitle.isInitialized) return
         if (currentIndex !in tracks.indices) {
             queueMiniTitle.text = "Nothing playing"
@@ -3373,6 +3472,7 @@ class MainActivity : Activity() {
         titleView.setPadding(0, dp(2), 0, dp(1))
         artistView.text = track.artist
         albumView.text = track.album
+        updateAlbumStrip()
         elapsed.text = "0:00"
         duration.text = "0:00"
         seek.progress = 0

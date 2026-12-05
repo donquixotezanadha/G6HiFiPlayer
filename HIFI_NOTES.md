@@ -1356,3 +1356,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 81 (versionCode 461), from 80
 - Album list cut above the mini player goes INWARD (concentric with the outline): the list is cut by a rounded rectangle = outline + 6dp gap (10dp from the sides, radius 22dp), instead of the outward rounded corners of 80.
+
+## Hifi 3.0 simplified 82 (versionCode 462), from 81
+- Now Playing gets the same round outline box as the mini player (80dp card, 68dp outline, 16dp side inset), between the controls and the queue handler (bottom 9dp above the queue top, like the mini player above the handler on the Albums tab). Title, progress and controls rise by the box height.
+- Inside: up to 4 album covers (52dp, 12dp gaps): first the OTHER albums of the playing artist (grid order), then steady mixed suggestions; a "more" chevron tile on the right. Tap a cover = that album's songs (page slides left); long press = the album options (Play album / Add to queue); tap anywhere else in the box = the Albums tab.
