@@ -5218,6 +5218,9 @@ class MainActivity : Activity() {
 
         private var cutOn = false
         private var cutPx = 0
+        private val holePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT); color = 0xFF000000.toInt()
+        }
         private val cutPath = android.graphics.Path()
         private val cutHole = android.graphics.Path()
 
@@ -5245,12 +5248,14 @@ class MainActivity : Activity() {
                 // simplified 90: the cut lies ON the outline itself (the middle of its 1.5dp line: gap = -0.75dp), not 6dp outside it; the outline top is 6dp under the top of the card
                 val gap = -0.75f * resources.displayMetrics.density; val side = dp(16).toFloat() - gap; val r = dp(16).toFloat() + gap
                 val top = (h - cutPx + dp(6).toFloat() - gap).coerceAtLeast(0f)
-                cutPath.reset()
-                cutPath.addRect(0f, -h, w, h, android.graphics.Path.Direction.CW)
+                // simplified 92: NOT a clip path any more (clipPath with a path difference left a band where the text of one row was not drawn, on this phone); the list is drawn into a layer and the
+                // rounded hole is erased from it (DST_OUT), which also gives a smooth (anti-aliased) edge
                 cutHole.reset()
                 cutHole.addRoundRect(android.graphics.RectF(side, top, w - side, h + r), r, r, android.graphics.Path.Direction.CW)
-                cutPath.op(cutHole, android.graphics.Path.Op.DIFFERENCE)
-                canvas.save(); canvas.clipPath(cutPath); super.dispatchDraw(canvas); canvas.restore()
+                val layer = canvas.saveLayer(0f, 0f, w, h, null)
+                super.dispatchDraw(canvas)
+                canvas.drawPath(cutHole, holePaint)
+                canvas.restoreToCount(layer)
                 return
             }
             val bandTop = h - fadeFull - fadeShift

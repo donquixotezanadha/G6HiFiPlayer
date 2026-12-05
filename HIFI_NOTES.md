@@ -1396,3 +1396,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 91 (versionCode 471), from 90
 - Bug: with a single track in the queue (or when the playing track is the last one) the small queue was scrolled by one row and the row was cut at the top. Now the small queue starts at the NEXT song only when there is one; otherwise the playing row stays at the top, whole (queueScrollTarget).
+
+## Hifi 3.0 simplified 92 (versionCode 472), from 91
+- Bug (found by the user): on the album page one row at a FIXED screen position (changes with the scroll) lost its title / info line (number and "+" stayed, still tappable). Suspect: the rounded cut of the list above the mini player used canvas.clipPath with a path difference (since build 80/81). Now the list is drawn into a layer and the rounded hole is erased with DST_OUT (no clip path).
