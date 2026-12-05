@@ -2144,6 +2144,34 @@ class MainActivity : Activity() {
     }
 
     /** Hifi 1.38: builds the Album mini player and the (empty) queue row list; the queue itself is the floating window of openQueueWindow(). */
+    /**
+     * simplified 87: the round outline of the mini bar (1.5dp line, 16dp from the screen edges, 6dp from the top and bottom of its 80dp card) that fades out over 25% of its width at one end:
+     * on Now Playing at the RIGHT end, on the Albums tab at the LEFT end: so the bar looks cut off at the side where the other page continues it.
+     */
+    private inner class FadedOutlineDrawable(private val fadeRight: Boolean, lineColor: Int) : android.graphics.drawable.Drawable() {
+        private val strokePx = (1.5f * resources.displayMetrics.density).coerceAtLeast(1f)
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = strokePx; color = lineColor }
+        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+        private val rect = android.graphics.RectF()
+        override fun draw(canvas: android.graphics.Canvas) {
+            val b = bounds
+            val h = strokePx / 2f
+            rect.set(b.left + dp(16) + h, b.top + dp(6) + h, b.right - dp(16) - h, b.bottom - dp(6) - h)
+            val layer = canvas.saveLayer(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), null)
+            canvas.drawRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), paint)
+            val w = rect.width()
+            val x0 = if (fadeRight) rect.left + w * 0.75f else rect.left
+            val x1 = if (fadeRight) rect.right else rect.left + w * 0.25f
+            maskPaint.shader = android.graphics.LinearGradient(x0, 0f, x1, 0f, if (fadeRight) intArrayOf(-1, 0) else intArrayOf(0, -1), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), maskPaint)
+            canvas.restoreToCount(layer)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+        @Suppress("OVERRIDE_DEPRECATION")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
     private var albumStrip: LinearLayout? = null
     private var albumStripCovers: AlbumStripScroller? = null
     private var albumStripSig: String? = null
@@ -2172,6 +2200,26 @@ class MainActivity : Activity() {
             override fun run() {
                 if (scroller.computeScrollOffset()) { scrollPx = scroller.currX.toFloat(); place(); postOnAnimation(this) }
             }
+        }
+
+        private var skipTile = false
+        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+        override fun drawChild(canvas: android.graphics.Canvas, child: View, drawingTime: Long): Boolean {
+            if (skipTile && child === albumStripMore) return false
+            return super.drawChild(canvas, child, drawingTime)
+        }
+        /** simplified 87: the covers end in a flat, soft fade (12dp = the gap) right before the arrow; the arrow itself is drawn on top, unmasked. */
+        override fun dispatchDraw(canvas: android.graphics.Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            val layer = canvas.saveLayer(0f, 0f, w, h, null)
+            skipTile = true
+            super.dispatchDraw(canvas)
+            skipTile = false
+            val end = w - tileW
+            maskPaint.shader = android.graphics.LinearGradient(end - tileGap, 0f, end, 0f, intArrayOf(-1, 0), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, maskPaint)
+            canvas.restoreToCount(layer)
+            albumStripMore?.let { m -> if (m.parent === this) super.drawChild(canvas, m, getDrawingTime()) }
         }
 
         fun setItems(list: List<View>) {
@@ -2264,8 +2312,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             themed {
-                val line = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(16).toFloat(); setStroke((1.5f * resources.displayMetrics.density).toInt().coerceAtLeast(1), (ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
-                val inset = android.graphics.drawable.InsetDrawable(line, dp(16), dp(6), dp(16), dp(6))
+                val inset = FadedOutlineDrawable(true, (ICON_SOFT and 0x00FFFFFF) or 0x59000000)   // simplified 87: the line of the Now Playing box fades out at its RIGHT end (25%)
                 background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
                 setPadding(dp(26), dp(14), dp(26), dp(14))   // after the background, as the mini player (the inset would replace it)
             }
@@ -2282,8 +2329,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(3), dp(14), dp(3), dp(14))
             themed {
-                imageTintList = ColorStateList.valueOf(ICON_SOFT)
-                background = shape(floatingColor(), 8)
+                imageTintList = ColorStateList.valueOf(ICON_SOFT)   // simplified 87: no tile background: only the arrow; the covers fade out flat before it (see AlbumStripScroller.dispatchDraw)
             }
             contentDescription = "More albums"
             isClickable = true; isFocusable = true
@@ -2333,8 +2379,8 @@ class MainActivity : Activity() {
         }
         sameArtist.firstOrNull { it !in picks }?.let { picks.add(it) }
         for (k in suggestions) { if (picks.size >= 4) break; if (k !in picks) picks.add(k) }
-        for (k in sameArtist) { if (picks.size >= 8) break; if (k !in picks) picks.add(k) }
-        for (k in suggestions) { if (picks.size >= 8) break; if (k !in picks) picks.add(k) }
+        for (k in sameArtist) { if (picks.size >= 10) break; if (k !in picks) picks.add(k) }
+        for (k in suggestions) { if (picks.size >= 10) break; if (k !in picks) picks.add(k) }
         if (picks.isEmpty()) picks.add(cur.folder)
         val cells = ArrayList<View>()
         for (key in picks) {
@@ -2379,8 +2425,7 @@ class MainActivity : Activity() {
             // Hifi 1.36: same background as the floating windows (Setting, album options), 12dp corners; the Album list fades softly behind it (as in 1.20).
             themed {
                 // simplified 77: the card is back as an OUTLINE only (no fill): rounded square, 2.4dp line (simplified 78: twice as thick) in the soft icon colour (35%), inset 16dp from the screen edges as the old card; faint touch ripple inside
-                val line = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(16).toFloat(); setStroke((1.5f * resources.displayMetrics.density).toInt().coerceAtLeast(1), (ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
-                val inset = android.graphics.drawable.InsetDrawable(line, dp(16), dp(6), dp(16), dp(6))   // simplified 80: 6dp gap above and below the outline
+                val inset = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000)   // simplified 87: the line of the mini player fades out at its LEFT end (25%)
                 background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
                 // simplified 80: a background brings its own padding (the 16dp inset) and REPLACED the padding of the card: that was why the content touched the outline; the padding is set again after it
                 setPadding(dp(26), dp(14), dp(26), dp(14))

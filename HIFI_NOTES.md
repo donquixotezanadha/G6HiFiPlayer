@@ -1377,3 +1377,8 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 86 (versionCode 466), from 85
 - Now Playing albums box: the "more" tile is half as wide (26dp) and SOLID (window colour) and lies above the covers. The row holds up to 8 albums (4 by the rule of 85, then the other artist albums, then more suggestions), 12dp gaps, so the 5th cover peeks out half under the tile.
 - The row scrolls sideways by the finger (free, no snapping, fling). A cover that reaches the left end STAYS at the first cover's place and piles up (smaller and fainter the deeper it lies, iOS app-switcher style); the next cover slides over it. Pulled past either end, the row springs back (the last cover ends next to the tile = regular grid spacing). Tap on a cover = its album, long press = options, tap elsewhere / on the tile = the Albums tab.
+
+## Hifi 3.0 simplified 87 (versionCode 467), from 86
+- Albums row up to 10 albums.
+- The arrow of the Now Playing box has no tile background any more: the covers end in a flat, soft fade (12dp, = the gap) right before it; the arrow is drawn on top, unmasked.
+- The 1.5dp outline of the mini bar fades out over 25% of its width: on Now Playing at the RIGHT end, on the Albums tab (mini player) at the LEFT end, so the bar looks continued by the other page (FadedOutlineDrawable).
