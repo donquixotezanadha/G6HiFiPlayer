@@ -1350,3 +1350,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 79 (versionCode 459), from 78
 - Queue group (list + handler row + arrow) 10dp lower: QUEUE_SHRINK_DP 16 -> 26 (queue area 10dp smaller, bottom stays, the content above follows; Albums tab follows). Mini player content padding now 26/26 like the old card (right was 22).
+
+## Hifi 3.0 simplified 80 (versionCode 460), from 79
+- Real cause of the mini player overlap: the outline drawable has a 16dp inset = drawable padding, which REPLACED the padding of the card (content touched the outline). Padding (26/14) is now set after the background. Mini card 80dp (MINI_H_DP): 6dp gap above and below the 68dp outline. The album list cut above it has ROUNDED bottom corners (16dp, same width/radius as the outline).

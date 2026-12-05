@@ -308,7 +308,7 @@ class MainActivity : Activity() {
     private var queueSectionView2: View? = null
     private var queueMiniAlbumIcon: ImageView? = null
     private var queueMiniCard: View? = null         // simplified 55: the mini player on the Albums tab (above the queue; no background; handler for the slide up; a tap goes back to Now Playing)
-    private val MINI_H_DP = 68                  // art 52 + 8 + 8
+    private val MINI_H_DP = 80                  // simplified 80: art 52 + 14 + 14 (6dp gap + 8dp padding above and below the outline card)
     private var lastQueueCurrent = -1
     private val FULL_LIST_DROP_DP = 10   // simplified 57: on the full page the list sits 10dp lower (air under the Clear button); at p = 0 it coincides with the small queue
     private var openingPhase = false
@@ -2149,8 +2149,10 @@ class MainActivity : Activity() {
             themed {
                 // simplified 77: the card is back as an OUTLINE only (no fill): rounded square, 2.4dp line (simplified 78: twice as thick) in the soft icon colour (35%), inset 16dp from the screen edges as the old card; faint touch ripple inside
                 val line = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(16).toFloat(); setStroke((2.4f * resources.displayMetrics.density).toInt().coerceAtLeast(1), (ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
-                val inset = android.graphics.drawable.InsetDrawable(line, dp(16), 0, dp(16), 0)
+                val inset = android.graphics.drawable.InsetDrawable(line, dp(16), dp(6), dp(16), dp(6))   // simplified 80: 6dp gap above and below the outline
                 background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
+                // simplified 80: a background brings its own padding (the 16dp inset) and REPLACED the padding of the card: that was why the content touched the outline; the padding is set again after it
+                setPadding(dp(26), dp(14), dp(26), dp(14))
             }
             isClickable = true
             isFocusable = true
@@ -4921,6 +4923,7 @@ class MainActivity : Activity() {
 
         private var cutOn = false
         private var cutPx = 0
+        private val cutPath = android.graphics.Path()
 
         fun configureFade(enabled: Boolean, full: Int, gone: Int) {
             val g = gone.coerceAtMost(full - dp(8))
@@ -4941,7 +4944,12 @@ class MainActivity : Activity() {
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
             if (cutOn) {
-                canvas.save(); canvas.clipRect(0f, 0f, w, (h - cutPx).coerceAtLeast(0f)); super.dispatchDraw(canvas); canvas.restore()
+                // simplified 80: the cut has ROUNDED bottom corners (16dp, same width and radius as the outline of the mini player) so it matches it
+                val r = dp(16).toFloat(); val side = dp(16).toFloat()
+                val bottom = (h - cutPx).coerceAtLeast(0f)
+                cutPath.reset()
+                cutPath.addRoundRect(android.graphics.RectF(side, -h, w - side, bottom), floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r), android.graphics.Path.Direction.CW)
+                canvas.save(); canvas.clipPath(cutPath); super.dispatchDraw(canvas); canvas.restore()
                 return
             }
             val bandTop = h - fadeFull - fadeShift
