@@ -1081,3 +1081,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi 3.0 blur 20 (versionCode 452), from 3.0 blur 19
 - Widgets: card / play button colour = widget veil colour (opaque) + 28% accent (same rule as the windows of blur 19).
 - Ported from Simplified: crash.txt writer (13), sample rate cached in Track and shown as "FLAC 44.1 kHz" in album page rows + queue rows (19/22; library cache version +1 = one rescan).
+
+## Hifi 3.0 blur 21 (versionCode 455), from 3.0 blur 20
+- Ported from Simplified 42/44: Play album / Add to queue use the rounded icons (filled rounded play triangle + "+" = the x turned 45deg, ic_plus_24), 16dp, in the album options window and on the two album page buttons (replacing the text glyphs). Not for Classic.
