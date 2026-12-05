@@ -1334,3 +1334,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 74 (versionCode 447)
 - Swipe-up hint arrow: cycle 1.5s -> 3s (2x slower) and moved to the CENTRE of the handler row; More album moved to the right (chevron on the content edge).
+
+## Hifi 3.0 simplified 75 (versionCode 448)
+- Handler row text "More album" renamed to "Albums".

@@ -413,7 +413,7 @@ class MainActivity : Activity() {
             }
             queueArrowIcons.add(hint)
             frame.addView(hint, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(HANDLE_UP_DP) + dp(1) })   // simplified 74: arrow in the middle, twice as slow (3s)
-            val label = text("More album", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER }
+            val label = text("Albums", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER }
             val arrow = ImageView(this).apply {
                 setImageResource(R.drawable.ic_chevron_right_24)
                 imageTintList = ColorStateList.valueOf(ICON_SOFT)
