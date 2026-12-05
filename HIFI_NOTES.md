@@ -1373,3 +1373,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 85 (versionCode 465), from 84
 - Gap between the "List queue" text and the first queue row 5dp smaller (LIST_TOP_DP 31 -> 26; the full queue page keeps its look: list margin 10 -> 5dp, drop 10 -> 15dp).
 - New rule for the 4 albums of the Now Playing box: slot 1 = the album that plays by itself after this one (first other album after the playing track in the queue order, else the next album of the grid when auto next album is on); slot 2 = one more album of the same artist (if any); the rest = suggestions (steady mixed pick); with no artist album all three are suggestions; the playing album only fills a tiny library. The box refreshes when the queue changes.
+
+## Hifi 3.0 simplified 86 (versionCode 466), from 85
+- Now Playing albums box: the "more" tile is half as wide (26dp) and SOLID (window colour) and lies above the covers. The row holds up to 8 albums (4 by the rule of 85, then the other artist albums, then more suggestions), 12dp gaps, so the 5th cover peeks out half under the tile.
+- The row scrolls sideways by the finger (free, no snapping, fling). A cover that reaches the left end STAYS at the first cover's place and piles up (smaller and fainter the deeper it lies, iOS app-switcher style); the next cover slides over it. Pulled past either end, the row springs back (the last cover ends next to the tile = regular grid spacing). Tap on a cover = its album, long press = options, tap elsewhere / on the tile = the Albums tab.

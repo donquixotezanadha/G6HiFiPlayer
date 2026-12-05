@@ -2145,9 +2145,118 @@ class MainActivity : Activity() {
 
     /** Hifi 1.38: builds the Album mini player and the (empty) queue row list; the queue itself is the floating window of openQueueWindow(). */
     private var albumStrip: LinearLayout? = null
-    private var albumStripCovers: LinearLayout? = null
+    private var albumStripCovers: AlbumStripScroller? = null
     private var albumStripSig: String? = null
     private var albumStripMore: View? = null
+
+    /**
+     * simplified 86: the covers of the Now Playing box scroll sideways by the finger (free, no snapping). A cover that reaches the left end does not leave: it STAYS at the first cover's
+     * place and piles up there (smaller and fainter the deeper it lies, like the cards of the iOS app switcher); the next cover slides over it. The covers pass UNDER the half tile on the right.
+     * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
+     */
+    private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
+        private val pitch = dp(64)        // cover 52dp + gap 12dp
+        private val coverW = dp(52)
+        private val tileW = dp(26)
+        private val tileGap = dp(12)
+        private var items: List<View> = emptyList()
+        private var scrollPx = 0f
+        private var maxScroll = 0
+        private val scroller = android.widget.OverScroller(ctx)
+        private var vt: android.view.VelocityTracker? = null
+        private var downX = 0f; private var downY = 0f; private var lastX = 0f
+        private var dragging = false
+        private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
+        private val minFling = android.view.ViewConfiguration.get(ctx).scaledMinimumFlingVelocity
+        private val tick = object : Runnable {
+            override fun run() {
+                if (scroller.computeScrollOffset()) { scrollPx = scroller.currX.toFloat(); place(); postOnAnimation(this) }
+            }
+        }
+
+        fun setItems(list: List<View>) {
+            scroller.abortAnimation()
+            items = list; scrollPx = 0f
+            recompute(); place()
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); recompute(); place() }
+
+        private fun recompute() {
+            maxScroll = if (items.isEmpty() || width <= 0) 0 else ((items.size - 1) * pitch + coverW - (width - tileW - tileGap)).coerceAtLeast(0)
+        }
+
+        /** The covers are placed by translation: a cover at the left end stays at x = 0 and sinks into the pile. */
+        private fun place() {
+            for ((i, v) in items.withIndex()) {
+                val p = i * pitch - scrollPx
+                if (p >= 0f) { v.translationX = p; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f; v.visibility = View.VISIBLE }
+                else {
+                    val d = (-p / pitch)
+                    v.translationX = 0f
+                    val sc = 1f - 0.07f * minOf(d, 3f)
+                    v.scaleX = sc; v.scaleY = sc
+                    v.alpha = (1f - 0.3f * d).coerceIn(0f, 1f)
+                    v.visibility = if (v.alpha <= 0.02f) View.INVISIBLE else View.VISIBLE   // no touches on what has sunk out of sight
+                }
+            }
+        }
+
+        override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.x; downY = e.y; lastX = e.x; dragging = false
+                    vt?.recycle(); vt = android.view.VelocityTracker.obtain(); vt?.addMovement(e)
+                    if (!scroller.isFinished) { scroller.abortAnimation(); dragging = true; parent?.requestDisallowInterceptTouchEvent(true) }   // a touch stops a running glide and grabs the row
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    vt?.addMovement(e)
+                    if (!dragging && kotlin.math.abs(e.x - downX) > slop && kotlin.math.abs(e.x - downX) > kotlin.math.abs(e.y - downY)) {
+                        dragging = true; lastX = e.x; parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { if (!dragging) { vt?.recycle(); vt = null } }
+            }
+            return dragging
+        }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (vt == null) vt = android.view.VelocityTracker.obtain()
+            if (e.actionMasked != MotionEvent.ACTION_DOWN) vt?.addMovement(e) else { vt?.clear(); vt?.addMovement(e); downX = e.x; downY = e.y; lastX = e.x }
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> return true
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && kotlin.math.abs(e.x - downX) > slop && kotlin.math.abs(e.x - downX) > kotlin.math.abs(e.y - downY)) { dragging = true; lastX = e.x; parent?.requestDisallowInterceptTouchEvent(true) }
+                    if (dragging) {
+                        val dx = e.x - lastX; lastX = e.x
+                        val out = scrollPx < 0f || scrollPx > maxScroll
+                        scrollPx -= if (out) dx * 0.4f else dx   // beyond an end the row follows the finger only a little (rubber band)
+                        place()
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (dragging) {
+                        vt?.computeCurrentVelocity(1000)
+                        val vx = vt?.xVelocity ?: 0f
+                        val x = scrollPx.toInt()
+                        if (scrollPx < 0f || scrollPx > maxScroll) scroller.springBack(x, 0, 0, maxScroll, 0, 0)
+                        else if (kotlin.math.abs(vx) > minFling) scroller.fling(x, 0, (-vx).toInt(), 0, 0, maxScroll, 0, 0, dp(36), 0)
+                        else scroller.abortAnimation()
+                        postOnAnimation(tick)
+                    } else (parent as? View)?.performClick()   // a tap on the empty part of the row = a tap on the box
+                    dragging = false; vt?.recycle(); vt = null
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) {
+                        val x = scrollPx.toInt()
+                        if (scrollPx < 0f || scrollPx > maxScroll) { scroller.springBack(x, 0, 0, maxScroll, 0, 0); postOnAnimation(tick) }
+                    }
+                    dragging = false; vt?.recycle(); vt = null
+                }
+            }
+            return true
+        }
+    }
 
     /** simplified 82: the box of Now Playing: the mini player's round outline, inside it a few album covers (52dp, as the mini player cover) and a "more" tile on the right. */
     private fun makeAlbumStrip(): LinearLayout {
@@ -2164,29 +2273,32 @@ class MainActivity : Activity() {
             contentDescription = "Albums"
             setOnClickListener { slideToPage("library", slideX = 1) }   // touching the box = the album list (the page slides left, as the album button / swipe)
         }
-        val covers = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        albumStripCovers = covers
-        card.addView(covers, LinearLayout.LayoutParams(-1, -1))   // simplified 83: covers, gaps and the "more" tile are all in this row, spread evenly
+        val strip = AlbumStripScroller(this)
+        albumStripCovers = strip
+        card.addView(strip, LinearLayout.LayoutParams(-1, dp(52)))
+        // simplified 86: the "more" tile is only half as wide (26dp) and lies ABOVE the covers: it is solid (the window colour), so the covers pass under it
         val more = ImageView(this).apply {
             setImageResource(R.drawable.ic_chevron_right_24)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(3), dp(14), dp(3), dp(14))
             themed {
                 imageTintList = ColorStateList.valueOf(ICON_SOFT)
-                background = shape((ICON_SOFT and 0x00FFFFFF) or 0x1E000000, 8)
+                background = shape(floatingColor(), 8)
             }
             contentDescription = "More albums"
+            isClickable = true; isFocusable = true
+            setOnClickListener { slideToPage("library", slideX = 1) }
         }
         albumStripMore = more
         albumStrip = card
         albumStripSig = null
-        card.post { updateAlbumStrip() }   // simplified 83: the "more" tile is part of the row, so the row is filled once it exists
+        card.post { updateAlbumStrip() }   // the "more" tile is part of the row, so the row is filled once it exists
         return card
     }
 
-    /** simplified 82: fills the box: first the OTHER albums of the artist that is playing (grid order), then suggestions (a steady, mixed pick of the rest) until the row is full. */
+    /** simplified 82/86: fills the box (up to 8 albums): see the rule in the code. */
     private fun updateAlbumStrip() {
-        val covers = albumStripCovers ?: return
+        val strip = albumStripCovers ?: return
         if (tracks.isNotEmpty() && groupCacheTracks !== tracks) {
             val g = tracks.withIndex().groupBy { it.value.folder }
             val (a, n) = albumOrder(g.mapValues { e -> e.value.map { it.value } })
@@ -2196,19 +2308,22 @@ class MainActivity : Activity() {
         val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + paletteVersion + "|" + currentIndex + "|" + playbackOrder.hashCode() + "|" + autoNextAlbum
         if (sig == albumStripSig) return
         albumStripSig = sig
-        covers.removeAllViews()
+        strip.removeAllViews()
+        val moreLp = FrameLayout.LayoutParams(dp(26), dp(52), Gravity.END or Gravity.CENTER_VERTICAL)
         if (cur == null) {
-            covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
-            albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); covers.addView(m, LinearLayout.LayoutParams(dp(52), dp(52))) }
+            strip.setItems(emptyList())
+            albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) }
             return
         }
-        val count = 4   // simplified 84: always 4 albums + the "more" tile = 5 equal slots
         val names = groupCacheNames
         val grouped = groupCacheGrouped
         val artist = names[cur.folder]?.first.orEmpty().ifBlank { cur.artist }.trim()
         val rest = groupCacheAlbums.filter { it != cur.folder }
-        // simplified 85: the rule of the box: 1) the album that plays by itself when this one ends (queued by the user, or the next album of the grid when "Play album" was used),
-        // 2) one more album of the same artist (if there is one), 3) suggestions for the rest (all three when there is no artist album); the playing album only fills a small library
+        val sameArtist = if (artist.isBlank()) emptyList() else rest.filter { names[it]?.first.orEmpty().trim().equals(artist, true) }
+        val suggestions = rest.sortedBy { (it + cur.folder).hashCode() }
+        // the rule of the box: 1) the album that plays by itself when this one ends (queued by the user, or the next album of the grid when "Play album" was used),
+        // 2) one more album of the same artist (if there is one), 3) suggestions for the next two places (all three when there is no artist album);
+        // then (simplified 86, up to 8 albums) the other albums of the artist, then more suggestions
         val picks = ArrayList<String>()
         run {
             val at = playbackOrder.indexOf(currentIndex).coerceAtLeast(0)
@@ -2216,16 +2331,15 @@ class MainActivity : Activity() {
             val next = queued ?: if (autoNextAlbum) groupCacheAlbums.indexOf(cur.folder).let { pos -> if (pos >= 0) groupCacheAlbums.getOrNull(pos + 1) else null } else null
             if (next != null && next != cur.folder) picks.add(next)
         }
-        if (artist.isNotBlank()) rest.firstOrNull { it !in picks && names[it]?.first.orEmpty().trim().equals(artist, true) }?.let { picks.add(it) }
-        for (k in rest.filter { it !in picks }.sortedBy { (it + cur.folder).hashCode() }) { if (picks.size >= count) break; picks.add(k) }
-        if (picks.size < count) picks.add(cur.folder)
-        for (i in 0 until count) {
-            val key = picks.getOrNull(i)
-            if (i > 0) covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
-            if (key == null) { covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(dp(52), dp(52))); continue }   // too few albums: an empty slot keeps the 5 slots even
+        sameArtist.firstOrNull { it !in picks }?.let { picks.add(it) }
+        for (k in suggestions) { if (picks.size >= 4) break; if (k !in picks) picks.add(k) }
+        for (k in sameArtist) { if (picks.size >= 8) break; if (k !in picks) picks.add(k) }
+        for (k in suggestions) { if (picks.size >= 8) break; if (k !in picks) picks.add(k) }
+        if (picks.isEmpty()) picks.add(cur.folder)
+        val cells = ArrayList<View>()
+        for (key in picks) {
             val entries = grouped[key].orEmpty()
-            val first = entries.firstOrNull()?.value
-            if (first == null) { covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(dp(52), dp(52))); continue }
+            val first = entries.firstOrNull()?.value ?: continue
             val (namedArtist, namedAlbum) = names[key] ?: ("" to key)
             val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
             val cell = ImageView(this).apply {
@@ -2250,10 +2364,11 @@ class MainActivity : Activity() {
                 }
             }
             loadArtworkInto(cell, first)
-            covers.addView(cell, LinearLayout.LayoutParams(dp(52), dp(52)))
+            strip.addView(cell, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.START or Gravity.CENTER_VERTICAL))
+            cells.add(cell)
         }
-        covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
-        albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); covers.addView(m, LinearLayout.LayoutParams(dp(52), dp(52))) }
+        albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) }   // last child = on top of the covers
+        strip.setItems(cells)
     }
 
     private fun makeMiniPlayer() {
