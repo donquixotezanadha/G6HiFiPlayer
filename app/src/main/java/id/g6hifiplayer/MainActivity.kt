@@ -69,7 +69,9 @@ class MainActivity : Activity() {
                                   /** Build 2.4: year from the ID tag. null = not read yet (library saved by an older build), "" = the file has none. */
                                   val year: String? = null,
                                   /** Build 2.31: source bit depth cached during library scan for persistent Hi-Res cover badges. */
-                                  val bitDepth: Int? = null) {
+                                  val bitDepth: Int? = null,
+                                  /** ported from simplified 19: source sample rate in Hz, cached during the scan. */
+                                  val sampleRate: Int? = null) {
         /** Hifi 2.34: the folder the file sits in. One folder = one album, whatever the album tags of its files say. */
         val folder: String by lazy {
             val u = uri.toString()
@@ -408,6 +410,18 @@ class MainActivity : Activity() {
         val savedLightTheme = getPreferences(MODE_PRIVATE).getBoolean("light_theme", true)
         setTheme(if (savedLightTheme) R.style.Theme_G6HiFiPlayer else R.style.Theme_G6HiFiPlayer_Dark)
         super.onCreate(savedInstanceState)
+        // ported from Hifi 3.0 simplified 13: a crash is written to a plain text file (Android/data/<app id>/files/crash.txt, readable with the file manager) before the app closes
+        try {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            val crashFile = java.io.File(getExternalFilesDir(null) ?: filesDir, "crash.txt")
+            Thread.setDefaultUncaughtExceptionHandler { t, e ->
+                try {
+                    val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw))
+                    crashFile.writeText(java.util.Date().toString() + "  thread=" + t.name + "\n" + sw.toString())
+                } catch (_: Throwable) {}
+                previous?.uncaughtException(t, e)
+            }
+        } catch (_: Throwable) {}
         AudioPathLog.init(this)   // Hifi 1.40
         lightTheme = savedLightTheme
         classicUi = true   // Hifi 2.67b: pure Classic, no Adaptive / blur any more
@@ -922,6 +936,7 @@ class MainActivity : Activity() {
             thumb = null
             thumbOffset = 0
             splitTrack = false
+            background = null; foreground = null   // ported from simplified 25: the bar itself never draws a press circle
             minimumHeight = dp(28)
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1715,7 +1730,8 @@ class MainActivity : Activity() {
                                 coverText.takeIf { it.isNotBlank() }?.let { Uri.parse(it) },
                                 item.optInt("trackNumber", Int.MAX_VALUE),
                                 if (item.has("year")) item.optString("year", "") else null,
-                                item.optInt("bitDepth", 0).takeIf { it > 0 }
+                                item.optInt("bitDepth", 0).takeIf { it > 0 },
+                                item.optInt("sampleRate", 0).takeIf { it > 0 }
                             ))
                         }
                         if (list.isNotEmpty()) cached = list
@@ -1897,6 +1913,7 @@ class MainActivity : Activity() {
                     .apply {
                         track.year?.let { put("year", it) }
                         track.bitDepth?.let { put("bitDepth", it) }
+                        track.sampleRate?.let { put("sampleRate", it) }
                     })
             }
             val root = org.json.JSONObject().put("cacheVersion", LIBRARY_CACHE_VERSION).put("treeUri", treeUri.toString()).put("tracks", array)
@@ -2057,8 +2074,8 @@ class MainActivity : Activity() {
         if (!albumTagged && artist.isNotBlank() && album.startsWith("$artist - ", true)) album = album.substring(artist.length + 3).trim()
         // AudioSniffer currently identifies integer bit depth for FLAC/WAV; skip unrelated formats during a large library scan.
         val extension = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase(Locale.ROOT)
-        val bitDepth = if (extension == "flac" || extension == "wav" || extension == "wave" || extension == "m4a" || extension == "mp4" || extension == "alac") AudioSniffer.sniff(this, uri)?.bits else null
-        return Track(uri, title, artist, album, coverUri, trackNumber, year, bitDepth)
+        val sniffed = if (extension == "flac" || extension == "wav" || extension == "wave" || extension == "m4a" || extension == "mp4" || extension == "alac") AudioSniffer.sniff(this, uri) else null
+        return Track(uri, title, artist, album, coverUri, trackNumber, year, sniffed?.bits, sniffed?.sampleRate?.takeIf { it > 0 })
     }
 
     /** Hifi 2.73 classic 82: a rebuild done in the background (library re-scan) keeps the page where it was instead of jumping to the top. */
@@ -2432,7 +2449,7 @@ class MainActivity : Activity() {
         details.addView(titleView)
         // File type from the file name, year from the ID tag; both are left out when the file does not have them.
         val fileType = t.uri.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..5 }?.uppercase(Locale.ROOT).orEmpty()
-        val parts = listOf(fileType, t.year.orEmpty(), if (t.artist.isNotBlank() && t.artist != albumArtist) t.artist else "").filter { it.isNotBlank() }
+        val parts = listOf(formatRate(fileType, t.sampleRate), t.year.orEmpty(), if (t.artist.isNotBlank() && t.artist != albumArtist) t.artist else "").filter { it.isNotBlank() }
         if (parts.isNotEmpty()) {
             details.addView(text(parts.joinToString(" • "), 11f, MUTED, false).apply {
                 maxLines = 1
@@ -3669,7 +3686,7 @@ class MainActivity : Activity() {
             }
             details.addView(titleView)
             val fileType = track.uri.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..5 }?.uppercase(Locale.ROOT).orEmpty()
-            val parts = listOf(fileType, track.year.orEmpty(), track.artist).filter { it.isNotBlank() }
+            val parts = listOf(formatRate(fileType, track.sampleRate), track.year.orEmpty(), track.artist).filter { it.isNotBlank() }
             if (parts.isNotEmpty()) {
                 details.addView(text(parts.joinToString(" • "), 11f, MUTED, false).apply {
                     maxLines = 1
@@ -3950,6 +3967,11 @@ class MainActivity : Activity() {
     private fun time(ms: Int): String {
         val s = ms.coerceAtLeast(0) / 1000
         return String.format(Locale.getDefault(), "%d:%02d", s / 60, s % 60)
+    }
+    /** ported from simplified 22: "FLAC 44.1 kHz" (format, then the rate; the scan stores the rate once, so a saved library is scanned again one time). */
+    private fun formatRate(type: String, rate: Int?): String {
+        val k = if (rate != null && rate >= 1000) String.format(Locale.US, "%.1f", rate / 1000f) + " kHz" else ""
+        return listOf(type, k).filter { it.isNotBlank() }.joinToString(" ")
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
     /** Hifi 2.73 classic 122: half a dp in pixels; used as padding on both sides so a plus / x icon becomes 1 dp smaller (the layout and the text beside it stay where they are). */
@@ -4280,6 +4302,9 @@ class MainActivity : Activity() {
     private inner class TouchFrameLayout(context: Context) : FrameLayout(context) {
         init { isClickable = true }
 
+        // ported from simplified 25: a touch on an empty spot presses this (clickable) panel; Android then hands the pressed state to every non-clickable child, which made the progress bar flash a grey circle at its left end. The panel no longer passes it down.
+        override fun dispatchSetPressed(pressed: Boolean) { }
+
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
             val handled = super.dispatchTouchEvent(event)
@@ -4367,7 +4392,7 @@ class MainActivity : Activity() {
         }
         private const val REQUEST_FOLDER = 1002
         /** Bump when the scan changes what it stores, so an older saved library is scanned again once. */
-        private const val LIBRARY_CACHE_VERSION = 147
+        private const val LIBRARY_CACHE_VERSION = 148
         /** Hifi 1.44: longest side of the Now Playing cover (1200 before). */
         private const val NOW_PLAYING_COVER_PX = 1440
         private const val DEFAULT_ACCENT = 0xFF6662C6.toInt()

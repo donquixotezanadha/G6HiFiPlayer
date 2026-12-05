@@ -1094,3 +1094,6 @@ Notification "Close player" x (ic_close_24_sharp) 2 dp smaller: the glyph was 14
   2. A DIRECT track that is playing, accepts nothing and does not move for 1.5 s is treated as dead and reopened through the normal strict open (OUTPUT STALLED / OUTPUT START FAILED lines).
   3. Play watchdog: after play, no progress for 4 s -> red PLAY STUCK line with the player state, player prepared again at the same position (seen after unplugging the headset, state BUFFERING; one in about two cycles, only a short extra pause).
 - Round 31 passed his test (many plug/unplug cycles: always plays again). Root cause of the stuck state is still unknown.
+
+## Hifi 2.73 classic 132 (versionCode 454), from classic 131
+- Ported from Simplified (no colour change, Classic stays pure black/white): no grey press circle on the progress bar (25), crash.txt writer (13), sample rate in album page + queue rows "FLAC 44.1 kHz" (19/22, library cache +1 = one rescan).
