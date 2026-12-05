@@ -311,7 +311,7 @@ class MainActivity : Activity() {
     private val ALBUM_STRIP_GAP_DP = 9   // simplified 82
     private val MINI_H_DP = 80                  // simplified 80: art 52 + 14 + 14 (6dp gap + 8dp padding above and below the outline card)
     private var lastQueueCurrent = -1
-    private val FULL_LIST_DROP_DP = 10   // simplified 57: on the full page the list sits 10dp lower (air under the Clear button); at p = 0 it coincides with the small queue
+    private val FULL_LIST_DROP_DP = 15   // simplified 57: on the full page the list sits 10dp lower (air under the Clear button); at p = 0 it coincides with the small queue
     private var openingPhase = false
     private var openBase = 0
     private var openDelta = 0
@@ -322,7 +322,7 @@ class MainActivity : Activity() {
     private val queuePills = ArrayList<View>()      // simplified 52: the pill handles of the queue headers
     /** simplified 48: height of the Album tab's queue host = the Now Playing queue section from its top to the screen bottom (the section itself reaches 4dp below, like on Now Playing). */
     /** simplified 58: from the old section top to the top of the LIST (pad 10 + handle row 11 + gap 10): the universal queue is only the list now; handlers belong to the pages. */
-    private val LIST_TOP_DP = 31
+    private val LIST_TOP_DP = 26   // simplified 85: 31 -> 26: the list rises 5dp towards the handler (the full page keeps its look: see FULL_LIST_DROP_DP and its list margin)
     private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx - dp(LIST_TOP_DP)
     /** simplified 50: the content of the queue (header + list) sits QUEUE_DROP_DP lower inside the section, the cut above it stays; the controls came down by the same amount, so the placeholder in the dock is that much shorter. */
     private val QUEUE_DROP_DP = 10
@@ -477,7 +477,7 @@ class MainActivity : Activity() {
             addView(queueFullRows, ViewGroup.LayoutParams(-1, -2))
         }
         host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
-        col.addView(host, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })
+        col.addView(host, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(5) })   // simplified 85: 10 -> 5dp (with LIST_TOP_DP 26); the drop below makes up the difference at p = 1
         overlay.addView(col, FrameLayout.LayoutParams(-1, -1))
         // simplified 53: Clear is a child of the page itself (the 11dp handle row is too low for it): at the left, level with the handle, only visible when the page is full
         val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
@@ -567,7 +567,7 @@ class MainActivity : Activity() {
         fullClearBtn?.alpha = ((v - 0.6f) / 0.4f).coerceIn(0f, 1f)   // simplified 52: Clear appears only with the full page
         queueFullHost?.let { h ->
             val lp = h.layoutParams as? LinearLayout.LayoutParams
-            val want = dp(10) + (dp(FULL_LIST_DROP_DP) * v).toInt()
+            val want = dp(5) + (dp(FULL_LIST_DROP_DP) * v).toInt()
             if (lp != null && lp.topMargin != want) { lp.topMargin = want; h.layoutParams = lp }
         }
         playerCoverView?.alpha = 1f - v
@@ -2193,7 +2193,7 @@ class MainActivity : Activity() {
             groupCacheGrouped = g; groupCacheAlbums = a; groupCacheNames = n; groupCacheTracks = tracks
         }
         val cur = tracks.getOrNull(currentIndex)
-        val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + paletteVersion
+        val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + paletteVersion + "|" + currentIndex + "|" + playbackOrder.hashCode() + "|" + autoNextAlbum
         if (sig == albumStripSig) return
         albumStripSig = sig
         covers.removeAllViews()
@@ -2207,9 +2207,18 @@ class MainActivity : Activity() {
         val grouped = groupCacheGrouped
         val artist = names[cur.folder]?.first.orEmpty().ifBlank { cur.artist }.trim()
         val rest = groupCacheAlbums.filter { it != cur.folder }
-        val same = if (artist.isBlank()) emptyList() else rest.filter { names[it]?.first.orEmpty().trim().equals(artist, true) }
-        val others = rest.filter { it !in same }.sortedBy { (it + cur.folder).hashCode() }
-        val picks = (same + others + listOf(cur.folder)).take(count)   // simplified 84: a small library: the playing album fills what is missing
+        // simplified 85: the rule of the box: 1) the album that plays by itself when this one ends (queued by the user, or the next album of the grid when "Play album" was used),
+        // 2) one more album of the same artist (if there is one), 3) suggestions for the rest (all three when there is no artist album); the playing album only fills a small library
+        val picks = ArrayList<String>()
+        run {
+            val at = playbackOrder.indexOf(currentIndex).coerceAtLeast(0)
+            val queued = playbackOrder.drop(at + 1).firstNotNullOfOrNull { i -> tracks.getOrNull(i)?.folder?.takeIf { it != cur.folder } }
+            val next = queued ?: if (autoNextAlbum) groupCacheAlbums.indexOf(cur.folder).let { pos -> if (pos >= 0) groupCacheAlbums.getOrNull(pos + 1) else null } else null
+            if (next != null && next != cur.folder) picks.add(next)
+        }
+        if (artist.isNotBlank()) rest.firstOrNull { it !in picks && names[it]?.first.orEmpty().trim().equals(artist, true) }?.let { picks.add(it) }
+        for (k in rest.filter { it !in picks }.sortedBy { (it + cur.folder).hashCode() }) { if (picks.size >= count) break; picks.add(k) }
+        if (picks.size < count) picks.add(cur.folder)
         for (i in 0 until count) {
             val key = picks.getOrNull(i)
             if (i > 0) covers.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))

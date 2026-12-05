@@ -1369,3 +1369,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - Outline thickness of the mini player and of the Now Playing albums box back to 1.5dp (was 2.4dp).
 - The albums box ALWAYS shows 4 album slots + the "more" tile (5 equal slots): the artist's other albums, then suggestions, then (small library) the playing album; an empty slot stays empty so the spacing stays even.
 - The page swipes (left on Now Playing / right on Albums) are removed completely (dispatchTouchEvent override gone); the box, the mini player and Back handle the page changes.
+
+## Hifi 3.0 simplified 85 (versionCode 465), from 84
+- Gap between the "List queue" text and the first queue row 5dp smaller (LIST_TOP_DP 31 -> 26; the full queue page keeps its look: list margin 10 -> 5dp, drop 10 -> 15dp).
+- New rule for the 4 albums of the Now Playing box: slot 1 = the album that plays by itself after this one (first other album after the playing track in the queue order, else the next album of the grid when auto next album is on); slot 2 = one more album of the same artist (if any); the rest = suggestions (steady mixed pick); with no artist album all three are suggestions; the playing album only fills a tiny library. The box refreshes when the queue changes.
