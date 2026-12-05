@@ -1331,3 +1331,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 73 (versionCode 446)
 - Swipe-up hint: small chevron-up at the LEFT of the Now Playing handler row; loops (1.5s): floats up ~8dp while fading in then out. Based on checkpoint 72.
+
+## Hifi 3.0 simplified 74 (versionCode 447)
+- Swipe-up hint arrow: cycle 1.5s -> 3s (2x slower) and moved to the CENTRE of the handler row; More album moved to the right (chevron on the content edge).

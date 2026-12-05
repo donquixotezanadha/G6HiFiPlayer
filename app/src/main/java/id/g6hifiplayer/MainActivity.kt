@@ -394,7 +394,7 @@ class MainActivity : Activity() {
                     super.onAttachedToWindow()
                     anim?.cancel()
                     anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                        duration = 1500L; repeatCount = android.animation.ValueAnimator.INFINITE
+                        duration = 3000L; repeatCount = android.animation.ValueAnimator.INFINITE
                         interpolator = android.view.animation.LinearInterpolator()
                         addUpdateListener { a ->
                             val t = a.animatedValue as Float
@@ -412,7 +412,7 @@ class MainActivity : Activity() {
                 alpha = 0f
             }
             queueArrowIcons.add(hint)
-            frame.addView(hint, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.START or Gravity.TOP).apply { topMargin = dp(HANDLE_UP_DP) + dp(1) })
+            frame.addView(hint, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(HANDLE_UP_DP) + dp(1) })   // simplified 74: arrow in the middle, twice as slow (3s)
             val label = text("More album", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER }
             val arrow = ImageView(this).apply {
                 setImageResource(R.drawable.ic_chevron_right_24)
@@ -430,7 +430,7 @@ class MainActivity : Activity() {
                 addView(arrow, LinearLayout.LayoutParams(dp(14), dp(14)).apply { leftMargin = dp(1) })
             }
             queueAlbumIcons.add(label)
-            frame.addView(more, FrameLayout.LayoutParams(-2, dp(25), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = if (upZone) dp(HANDLE_UP_DP) - (2.5f * resources.displayMetrics.density).toInt() else 0 })   // simplified 71: ripple/touch 25dp (was 20): 2.5dp more above and below, text unchanged   // simplified 65: More album centred
+            frame.addView(more, FrameLayout.LayoutParams(-2, dp(25), (if (upZone) Gravity.END else Gravity.CENTER_HORIZONTAL) or Gravity.TOP).apply { topMargin = if (upZone) dp(HANDLE_UP_DP) - (2.5f * resources.displayMetrics.density).toInt() else 0; if (upZone) rightMargin = -dp(10) })   // simplified 74: More album moved to the right (its chevron on the content edge)   // simplified 71: ripple/touch 25dp (was 20): 2.5dp more above and below, text unchanged   // simplified 65: More album centred
         }
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
