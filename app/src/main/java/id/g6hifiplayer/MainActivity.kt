@@ -4924,6 +4924,7 @@ class MainActivity : Activity() {
         private var cutOn = false
         private var cutPx = 0
         private val cutPath = android.graphics.Path()
+        private val cutHole = android.graphics.Path()
 
         fun configureFade(enabled: Boolean, full: Int, gone: Int) {
             val g = gone.coerceAtMost(full - dp(8))
@@ -4944,11 +4945,15 @@ class MainActivity : Activity() {
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
             if (cutOn) {
-                // simplified 80: the cut has ROUNDED bottom corners (16dp, same width and radius as the outline of the mini player) so it matches it
-                val r = dp(16).toFloat(); val side = dp(16).toFloat()
-                val bottom = (h - cutPx).coerceAtLeast(0f)
+                // simplified 81: the cut goes INWARD: the list is cut by the shape of the mini player outline grown by its 6dp gap (rounded rectangle, 10dp from the sides, radius 16+6dp),
+                // so the cut edge follows the outline's top corners (concentric) instead of bulging outward (80)
+                val gap = dp(6).toFloat(); val side = dp(16).toFloat() - gap; val r = dp(16).toFloat() + gap
+                val top = (h - cutPx).coerceAtLeast(0f)
                 cutPath.reset()
-                cutPath.addRoundRect(android.graphics.RectF(side, -h, w - side, bottom), floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r), android.graphics.Path.Direction.CW)
+                cutPath.addRect(0f, -h, w, h, android.graphics.Path.Direction.CW)
+                cutHole.reset()
+                cutHole.addRoundRect(android.graphics.RectF(side, top, w - side, h + r), r, r, android.graphics.Path.Direction.CW)
+                cutPath.op(cutHole, android.graphics.Path.Op.DIFFERENCE)
                 canvas.save(); canvas.clipPath(cutPath); super.dispatchDraw(canvas); canvas.restore()
                 return
             }
