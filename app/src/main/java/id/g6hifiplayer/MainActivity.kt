@@ -3809,7 +3809,13 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(14), 0, dp(10), 0)
-                addView(text((if (icon == R.drawable.ic_play_outline) "▶  " else "＋  ") + label, 14f, WHITE, true))   // Hifi 2.73 classic round 5: Blur's text glyphs
+                // ported from simplified 42/44: the rounded icon family of the player (filled rounded triangle like the play button; "+" = the "x" turned 45 degrees, same stroke), 16dp
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(if (icon == R.drawable.ic_play_outline) R.drawable.ic_play_s else R.drawable.ic_plus_24)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setColorFilter(WHITE); themed { setColorFilter(WHITE) }
+                }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(10) })
+                addView(text(label, 14f, WHITE, true))
                 background = RippleDrawable(rippleTint(0x30), shape(LINE, 14), null)   // 2.3: same colour as the unselected buttons in Setting
                 isClickable = true; isFocusable = true
                 setOnClickListener { dialog.dismiss(); onClick() }
@@ -3824,7 +3830,7 @@ class MainActivity : Activity() {
         if (allIndices != null && allIndices.isNotEmpty()) {
             option(R.drawable.ic_play_outline, "Play entire album") { playTrackAt(allIndices.first(), true, allIndices, true); showPlayerAnimated() }
         }
-        option(R.drawable.ic_plus, "Add to queue") { if (onAddToQueue != null) onAddToQueue() else addAlbumToQueue(indices, album) }
+        option(R.drawable.ic_plus_24, "Add to queue") { if (onAddToQueue != null) onAddToQueue() else addAlbumToQueue(indices, album) }
         // Hifi 2.42: the artist's other albums as mini covers, 3 per row with the same left/right edges as the buttons; more
         // than 3 simply add rows (the window grows, it never scrolls). Tapping one opens that album directly, so Back goes
         // straight to the grid.
@@ -3921,7 +3927,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(10), 0, dp(10), 0)
             themed { background = RippleDrawable(rippleTint(0x30), shape(floatingColor(), 14), null) }   // Hifi 2.73 classic 86: solid floating-window colour, same 9dp corners as the 3-dot options
-            addView(text((if (primary) "▶  " else "＋  ") + label, 14f, WHITE, true))   // Hifi 2.73 classic round 5: Blur's text glyphs
+            // ported from simplified 44: same rounded icons as the options window (play triangle / plus = turned x), 16dp
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(if (primary) R.drawable.ic_play_s else R.drawable.ic_plus_24)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setColorFilter(WHITE); themed { setColorFilter(WHITE) }
+            }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(10) })
+            addView(text(label, 14f, WHITE, true))
             isClickable = true; isFocusable = true
             contentDescription = label
             setOnClickListener { click() }
