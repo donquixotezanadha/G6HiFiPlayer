@@ -399,7 +399,7 @@ class MainActivity : Activity() {
                         interpolator = android.view.animation.LinearInterpolator()
                         addUpdateListener { a ->
                             val t = a.animatedValue as Float
-                            translationY = dp(2) - dp(8) * t   // from +2dp (low) up to -6dp (high)
+                            translationY = dp(1) - dp(6) * t   // from +1dp (low) up to -5dp (high)
                             alpha = if (t < 0.3f) t / 0.3f else if (t < 0.6f) 1f else (1f - t) / 0.4f
                         }
                         start()
@@ -413,7 +413,11 @@ class MainActivity : Activity() {
                 alpha = 0f
             }
             queueArrowIcons.add(hint)
-            frame.addView(hint, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(HANDLE_UP_DP) + dp(1) })   // simplified 74: arrow in the middle, twice as slow (3s)
+            // simplified 77: the arrow moved UP (smaller, 14dp) and "List queue" sits centred under it, where the arrow was
+            frame.addView(hint, FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(HANDLE_UP_DP) + dp(3) - dp(14) })
+            val centreLabel = text("List queue", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER }
+            queueAlbumIcons.add(centreLabel)
+            frame.addView(centreLabel, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(HANDLE_UP_DP) + dp(10) - dp(7) })   // simplified 74: arrow in the middle, twice as slow (3s)
         }
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
@@ -2116,7 +2120,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP) - dp(4), dp(8))   // simplified 55: aligned with the queue rows
             // Hifi 1.36: same background as the floating windows (Setting, album options), 12dp corners; the Album list fades softly behind it (as in 1.20).
-            themed { background = RippleDrawable(rippleTint(0x0E), null, android.graphics.drawable.ColorDrawable(0xFFFFFFFF.toInt())) }   // simplified 55: NO card background any more (only a faint touch ripple)
+            themed {
+                // simplified 77: the card is back as an OUTLINE only (no fill): rounded square, 1.2dp line in the soft icon colour (35%), inset 8dp from the screen edges; faint touch ripple inside
+                val line = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(16).toFloat(); setStroke((1.2f * resources.displayMetrics.density).toInt().coerceAtLeast(1), (ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
+                val inset = android.graphics.drawable.InsetDrawable(line, dp(8), dp(3), dp(8), dp(3))
+                background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
+            }
             isClickable = true
             isFocusable = true
             setOnClickListener { slideToPage("player", slideX = -1) }   // simplified 65: only one motion: album <-> Now Playing slides sideways (no slide up)
