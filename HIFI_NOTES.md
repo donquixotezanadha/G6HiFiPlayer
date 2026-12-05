@@ -1393,3 +1393,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 90 (versionCode 470), from 89
 - The cut of the album list above the mini player lies ON the outline (middle of its 1.5dp line), no longer 6dp outside it.
 - An album opened by a tap on a cover in the Now Playing box: Back goes straight to Now Playing (slides right); the album grid is restored behind it (albumFromPlayer). Albums opened from the grid keep going back to the grid.
+
+## Hifi 3.0 simplified 91 (versionCode 471), from 90
+- Bug: with a single track in the queue (or when the playing track is the last one) the small queue was scrolled by one row and the row was cut at the top. Now the small queue starts at the NEXT song only when there is one; otherwise the playing row stays at the top, whole (queueScrollTarget).

@@ -3332,13 +3332,20 @@ class MainActivity : Activity() {
         }
     }
     /** Hifi 3.0 simplified 18: the playing track of the queue always moves to the top of the list (once per track change, not on pause/play). */
+    /** simplified 91: the small queue starts at the NEXT song (the row under the playing one); when there is no next song (a single track, or the last one) the playing row itself stays at the top, whole, not cut. */
+    private fun queueScrollTarget(row: View): Int {
+        val parent = row.parent as? ViewGroup
+        val hasNext = parent != null && parent.indexOfChild(row) < parent.childCount - 1
+        return if (hasNext) row.top + row.height else row.top
+    }
+
     private fun scrollQueueToPlaying() {
         val sv = queueScrollView ?: return
         val m = queuePlayingMarks.firstOrNull { it.index == currentIndex && it.bars.visibility == View.VISIBLE } ?: return
         val key = queuePlayingMarks.size * 31 + queuePlayingMarks.indexOf(m) * 1009 + currentIndex
         if (key == queueScrollKey) return
         queueScrollKey = key
-        sv.post { try { smoothQueueScroll(sv, m.row.top + m.row.height) } catch (_: Throwable) {} }   // simplified 56: the small queue starts at the NEXT song (the list itself is complete; the end / a single track just show what is there)
+        sv.post { try { smoothQueueScroll(sv, queueScrollTarget(m.row)) } catch (_: Throwable) {} }   // simplified 56: the small queue starts at the NEXT song (the list itself is complete; the end / a single track just show what is there)
     }
 
     /** simplified 48: when the Album tab shows, its queue is laid out first, then the playing track is put at the top at once (before the first frame). */
@@ -3348,7 +3355,7 @@ class MainActivity : Activity() {
             override fun onPreDraw(): Boolean {
                 host.viewTreeObserver.removeOnPreDrawListener(this)
                 val mk = queuePlayingMarks.firstOrNull { it.row.parent === rows && it.index == currentIndex && it.bars.visibility == View.VISIBLE }
-                sv.scrollTo(0, if (mk != null) mk.row.top + mk.row.height else 0)
+                sv.scrollTo(0, if (mk != null) queueScrollTarget(mk.row) else 0)
                 return true
             }
         })
