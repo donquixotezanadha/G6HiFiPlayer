@@ -309,7 +309,7 @@ class MainActivity : Activity() {
     private var queueMiniAlbumIcon: ImageView? = null
     private var queueMiniCard: View? = null         // simplified 55: the mini player on the Albums tab (above the queue; no background; handler for the slide up; a tap goes back to Now Playing)
     private val ALBUM_STRIP_GAP_DP = 9   // simplified 82
-    private val MINI_H_DP = 66                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
+    private val MINI_H_DP = 70                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
     private var lastQueueCurrent = -1
     private val FULL_LIST_DROP_DP = 15   // simplified 57: on the full page the list sits 10dp lower (air under the Clear button); at p = 0 it coincides with the small queue
     private var openingPhase = false
@@ -2183,8 +2183,8 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(54)        // cover 42dp + gap 12dp (simplified 88: covers 52 -> 42dp)
-        private val coverW = dp(42)
+        private val pitch = dp(57)        // cover 42dp + gap 12dp (simplified 88: covers 52 -> 42dp)
+        private val coverW = dp(45)
         private val tileW = dp(26)
         private val tileGap = dp(12)
         private var items: List<View> = emptyList()
@@ -2322,12 +2322,12 @@ class MainActivity : Activity() {
         }
         val strip = AlbumStripScroller(this)
         albumStripCovers = strip
-        card.addView(strip, LinearLayout.LayoutParams(-1, dp(42)))
+        card.addView(strip, LinearLayout.LayoutParams(-1, dp(45)))
         // simplified 86: the "more" tile is only half as wide (26dp) and lies ABOVE the covers: it is solid (the window colour), so the covers pass under it
         val more = ImageView(this).apply {
             setImageResource(R.drawable.ic_chevron_right_24)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(3), dp(11), dp(3), dp(11))
+            setPadding(dp(3), dp(12), dp(3), dp(12))
             themed {
                 imageTintList = ColorStateList.valueOf(ICON_SOFT)   // simplified 87: no tile background: only the arrow; the covers fade out flat before it (see AlbumStripScroller.dispatchDraw)
             }
@@ -2355,7 +2355,7 @@ class MainActivity : Activity() {
         if (sig == albumStripSig) return
         albumStripSig = sig
         strip.removeAllViews()
-        val moreLp = FrameLayout.LayoutParams(dp(26), dp(42), Gravity.END or Gravity.CENTER_VERTICAL)
+        val moreLp = FrameLayout.LayoutParams(dp(26), dp(45), Gravity.END or Gravity.CENTER_VERTICAL)
         if (cur == null) {
             strip.setItems(emptyList())
             albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) }
@@ -2410,7 +2410,7 @@ class MainActivity : Activity() {
                 }
             }
             loadArtworkInto(cell, first)
-            strip.addView(cell, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START or Gravity.CENTER_VERTICAL))
+            strip.addView(cell, FrameLayout.LayoutParams(dp(45), dp(45), Gravity.START or Gravity.CENTER_VERTICAL))
             cells.add(cell)
         }
         albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) }   // last child = on top of the covers
@@ -2441,7 +2441,7 @@ class MainActivity : Activity() {
             roundCorners(6)
             contentDescription = "Currently playing artwork"
         }
-        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(42), dp(42)))   // simplified 88: 52 -> 42dp
+        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(45), dp(45)))   // simplified 88: 52 -> 42dp
         val miniInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(8), 0)
@@ -2461,7 +2461,7 @@ class MainActivity : Activity() {
         }
         miniInfo.addView(queueMiniTitle)
         miniInfo.addView(queueMiniArtist, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
-        miniInfo.addView(queueMiniProgress, LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(5) })
+        miniInfo.addView(queueMiniProgress, LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(6) })
         mini.addView(miniInfo, LinearLayout.LayoutParams(0, -2, 1f))
         queueMiniPlayView = ImageView(this).apply {
             setPadding(dp(6), dp(6), dp(6), dp(6))
@@ -2474,7 +2474,7 @@ class MainActivity : Activity() {
             themed { background = RippleDrawable(rippleTint(0x1A), shape(Color.TRANSPARENT, 15), null) }   // Hifi 2.73 classic 12: faint (was 0x55)
             setOnClickListener { togglePlayback() }
         }
-        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(36), dp(40)))   // simplified 88: 44x48 -> 36x40 (the progress gets longer)
+        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(38), dp(42)))   // simplified 88: 44x48 -> 36x40 (the progress gets longer)
         queueRowsSig = Int.MIN_VALUE
         // The rows of the queue window: they are moved into the floating window while it is open (see openQueueWindow).
         // The mini player lives on the Album page, at the bottom (see show()).
