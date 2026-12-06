@@ -1433,3 +1433,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 100
 - Albums box: the covers vanished ~1s after an album change (retint) until the finger moved the row. The row now places and repaints its covers after every layout pass, attach, visibility change, retint and (400/1100/1800 ms) after each rebuild.
+
+## Hifi 3.0 simplified 101
+- Albums box: the palette retint (~0.9s after an album change) no longer replaces the background and the padding of the box (only the outline colour changes) - the suspected cause of the covers vanishing until the row is moved.

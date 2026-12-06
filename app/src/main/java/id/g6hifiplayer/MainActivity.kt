@@ -2278,6 +2278,7 @@ class MainActivity : Activity() {
      */
     private inner class FadedOutlineDrawable(private val fadeRight: Boolean, lineColor: Int) : android.graphics.drawable.Drawable() {
         private val strokePx = (1.5f * resources.displayMetrics.density).coerceAtLeast(1f)
+        fun setLine(c: Int) { if (paint.color != c) { paint.color = c; invalidateSelf() } }   // simplified 101: a palette change only changes the colour of the line
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = strokePx; color = lineColor }
         private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
         private val rect = android.graphics.RectF()
@@ -2461,11 +2462,12 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            themed {
-                val inset = FadedOutlineDrawable(true, (ICON_SOFT and 0x00FFFFFF) or 0x59000000)   // simplified 87: the line of the Now Playing box fades out at its RIGHT end (25%)
-                background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
-                setPadding(dp(26), dp(12), dp(26), dp(12))   // after the background, as the mini player (the inset would replace it)
-            }
+            // simplified 101: the background and the padding are set ONCE; the palette retint (~0.9s after an album change) only recolours the outline (before, it replaced the background and the padding of the
+            // box, and the covers vanished visually until a finger moved the row)
+            val inset = FadedOutlineDrawable(true, (ICON_SOFT and 0x00FFFFFF) or 0x59000000)
+            background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
+            setPadding(dp(26), dp(12), dp(26), dp(12))   // after the background (the drawable would replace the padding)
+            themed { inset.setLine((ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
