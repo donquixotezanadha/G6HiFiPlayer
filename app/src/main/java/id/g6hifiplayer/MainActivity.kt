@@ -323,6 +323,10 @@ class MainActivity : Activity() {
     /** simplified 48: height of the Album tab's queue host = the Now Playing queue section from its top to the screen bottom (the section itself reaches 4dp below, like on Now Playing). */
     /** simplified 58: from the old section top to the top of the LIST (pad 10 + handle row 11 + gap 10): the universal queue is only the list now; handlers belong to the pages. */
     private val LIST_TOP_DP = 26   // simplified 85: 31 -> 26: the list rises 5dp towards the handler (the full page keeps its look: see FULL_LIST_DROP_DP and its list margin)
+    /** simplified 95: the mini bar (box / mini player) sits at the bottom, above the navigation bar, in front of everything. Its outline top (from the screen bottom), and the real queue host: ONE next-song row above the bar, the rest runs behind it and fades. */
+    private val QUEUE_ABOVE_BAR_DP = 46
+    private fun barOutlineTopPx() = bottomInsetPx + dp(MINI_H_DP) - dp(6)
+    private fun queueHostHeight() = barOutlineTopPx() + dp(QUEUE_ABOVE_BAR_DP)
     private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx - dp(LIST_TOP_DP)
     /** simplified 50: the content of the queue (header + list) sits QUEUE_DROP_DP lower inside the section, the cut above it stays; the controls came down by the same amount, so the placeholder in the dock is that much shorter. */
     private val QUEUE_DROP_DP = 10
@@ -352,19 +356,21 @@ class MainActivity : Activity() {
         val sec = queueSectionView; val host = queueMiniHost; val pc = pageContentView
         if (sec != null && host != null && sec.height > 0 && host.height > 0 && currentPage == "player" && queueProgress <= 0.001f && (pc == null || (pc.translationX == 0f && pc.alpha >= 0.99f))) {
             val a = IntArray(2); val b = IntArray(2)
-            sec.getLocationOnScreen(a); host.getLocationOnScreen(b)
+            sec.getLocationOnScreen(a)
+            val stg = queueContentStageRef; if (stg == null) return
+            stg.getLocationOnScreen(b); b[1] = b[1] + stg.height - albumQueueHostHeight()   // simplified 95: measured against the OLD list top (the host itself moved up)
             // where the text of the old front handler sat: section top + 10dp drop - half of the touch extra + 10dp (centre of the 20dp zone)
             val centre = a[1] + dp(QUEUE_DROP_DP) - (dp(HANDLE_TOUCH_DP) - dp(HANDLE_ROW_DP)) / 2 + dp(10)
             val d = b[1] - centre
             if (d in -dp(80)..dp(80)) handlerLiftDTop = d
         }
-        val hostH = albumQueueHostHeight()
+        val hostH = queueHostHeight()
         (h.layoutParams as? FrameLayout.LayoutParams)?.let { lp -> val want = hostH + handlerLiftDTop - dp(13); if (lp.bottomMargin != want) { lp.bottomMargin = want; h.layoutParams = lp } }
-        (queueMiniCard?.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> val want = hostH + handlerLiftPx(); if (bl.bottomMargin != want) { bl.bottomMargin = want; queueMiniCard?.layoutParams = bl } }
+        for (bar in listOfNotNull<View>(queueMiniCard, albumStrip)) (bar.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> if (bl.bottomMargin != bottomInsetPx) { bl.bottomMargin = bottomInsetPx; bar.layoutParams = bl } }   // simplified 95
         val sig = hostH * 1000 + handlerLiftDTop
         if (sig != liftSig) {
             liftSig = sig
-            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(16), dp(5), dp(16), realQueueBase() - dp(LIST_TOP_DP) + handlerLiftPx() + dp(MINI_H_DP) + dp(12))
+            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(16), dp(5), dp(16), dp(MINI_H_DP) + dp(12))
             updateBottomFade()
         }
     }
@@ -389,11 +395,11 @@ class MainActivity : Activity() {
         val s2 = queueSectionView2; val h2 = queueMiniHost
         if (s2 != null && h2 != null) {
             val lp2 = s2.layoutParams as? FrameLayout.LayoutParams
-            if (lp2 != null && lp2.height != realQueueBase() + extra - dp(LIST_TOP_DP)) { lp2.height = realQueueBase() + extra - dp(LIST_TOP_DP); s2.layoutParams = lp2 }
+            if (lp2 != null && lp2.height != queueHostHeight() + dp(4)) { lp2.height = queueHostHeight() + dp(4); s2.layoutParams = lp2 }
             val hl = h2.layoutParams as? FrameLayout.LayoutParams
-            if (hl != null && hl.height != albumQueueHostHeight()) { hl.height = albumQueueHostHeight(); h2.layoutParams = hl }
-            queueScrollHost?.configureFade(true, extra + dp(24), dp(4))   // simplified 51: gone exactly at the bottom edge of the screen (the section reaches 4dp below it), not at the middle of the navigation bar
-            if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, dp(12) + extra)
+            if (hl != null && hl.height != queueHostHeight()) { hl.height = queueHostHeight(); h2.layoutParams = hl }
+            queueScrollHost?.configureFade(true, barOutlineTopPx() + dp(4) + dp(2), barOutlineTopPx() + dp(4) - dp(22))   // simplified 95: the rows fade behind the bar   // simplified 51: gone exactly at the bottom edge of the screen (the section reaches 4dp below it), not at the middle of the navigation bar
+            if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, barOutlineTopPx() + dp(12))
             updateHandlerLift()   // simplified 78: mini player + album list end above the handler row (the lift is measured)
         }
     }
@@ -677,8 +683,8 @@ class MainActivity : Activity() {
     /** simplified 38: the mini player of the Album tab: a swipe up on it pulls the queue page up (the mini player rides up with it and fades away); taps still reach its buttons. */
     private inner class MiniDragHost(context: Context) : FrameLayout(context) {
         private val gesture = QueueGesture(this, 1)
-        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = gesture.intercept(ev)
-        override fun onTouchEvent(ev: MotionEvent): Boolean = gesture.touch(ev)
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = false   // simplified 95: no queue on the album page
+        override fun onTouchEvent(ev: MotionEvent): Boolean = false
     }
 
     /** One drag logic for both starting points: origin 0 = the Clear / album row of Now Playing, 1 = the mini player of the Album tab. */
@@ -1052,9 +1058,10 @@ class MainActivity : Activity() {
         contentStage.addView(fadeHost, FrameLayout.LayoutParams(-1, -1))
         queueContentStageRef = contentStage
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeQueueOverlay() }
-        queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, albumQueueHostHeight(), Gravity.BOTTOM)) }
-        queueMiniCard?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = albumQueueHostHeight() + handlerLiftPx() }) }
-        universalHandler?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3), Gravity.BOTTOM).apply { bottomMargin = albumQueueHostHeight() - dp(13) }) }
+        queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, queueHostHeight(), Gravity.BOTTOM)) }
+        queueMiniCard?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }
+        universalHandler?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3), Gravity.BOTTOM).apply { bottomMargin = queueHostHeight() - dp(13) }) }
+        albumStrip?.let { (it.parent as? ViewGroup)?.removeView(it); contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
         val stage = FrameLayout(this).apply { setBackgroundColor(if (lightTheme) LIGHT_SURFACE else DARK_SURFACE) }
@@ -1493,7 +1500,8 @@ class MainActivity : Activity() {
         }
         bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) + dp(CONTROL_DROP_DP) - dp(CONTROL_UP_DP) })   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
         // simplified 82: the albums box of Now Playing: the same round outline box as the mini player of the Albums tab, in the same place (right above the queue handler)
-        bottomDock.addView(makeAlbumStrip(), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)))
+        makeAlbumStrip()   // simplified 95: the box lives at the bottom of the stage (see the stage); here an empty slot keeps title and controls where they are
+        bottomDock.addView(View(this), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)))
         // Hifi 3.0 simplified 14: the queue lives under the controls, in the room the info lines and the icon row had (same height, so nothing above moves):
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         // simplified 49: there is ONE queue section for the whole app (see makeAlbumQueueHost): it lives above both pages, so no page effect (fade, slide) touches it. Here only an empty
@@ -2157,14 +2165,7 @@ class MainActivity : Activity() {
             val b = bounds
             val h = strokePx / 2f
             rect.set(b.left + dp(16) + h, b.top + dp(6) + h, b.right - dp(16) - h, b.bottom - dp(6) - h)
-            val layer = canvas.saveLayer(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), null)
-            canvas.drawRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), paint)
-            val w = rect.width()
-            val x0 = if (fadeRight) rect.left + w * 0.75f else rect.left
-            val x1 = if (fadeRight) rect.right else rect.left + w * 0.25f
-            maskPaint.shader = android.graphics.LinearGradient(x0, 0f, x1, 0f, if (fadeRight) intArrayOf(-1, 0) else intArrayOf(0, -1), null, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), maskPaint)
-            canvas.restoreToCount(layer)
+            canvas.drawRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), paint)   // simplified 95: the full outline (no fade out at an end any more)
         }
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
@@ -2336,6 +2337,7 @@ class MainActivity : Activity() {
                 background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
                 setPadding(dp(26), dp(12), dp(26), dp(12))   // after the background, as the mini player (the inset would replace it)
             }
+            setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
         val strip = AlbumStripScroller(this)
@@ -4561,9 +4563,11 @@ class MainActivity : Activity() {
         headerGear?.visibility = View.GONE   // Hifi 2.73 classic 60: the gear (MD5 log) is hidden for now
         updateHeaderHeight()
         updateHeaderBack()
-        val queueShown = which == "library" || which == "player"
-        val wasQueueShown = previousPage == "library" || previousPage == "player"
+        val queueShown = which == "player"   // simplified 95: the queue (handler + list) and the box exist only on Now Playing
+        val wasQueueShown = previousPage == "player"
         queueMiniCard?.visibility = if (which == "library") View.VISIBLE else View.GONE
+        albumStrip?.visibility = if (queueShown) View.VISIBLE else View.GONE
+        universalHandler?.visibility = if (queueShown) View.VISIBLE else View.GONE
         queueMiniHost?.visibility = if (queueShown) View.VISIBLE else View.GONE   // simplified 49: the one queue section lives on Now Playing and Albums only
         if (queueShown && !wasQueueShown && queueProgress <= 0.001f) alignQueue(queueMiniHost, queueScrollView, if (::queueRows.isInitialized) queueRows else null)   // back from another tab: the playing track at the top
         if (which == "library" && previousPage != "library") restoreListScroll()
@@ -4586,7 +4590,7 @@ class MainActivity : Activity() {
     private fun updateBottomFade() {
         // simplified 48: the album list ends above the queue section: a short soft fade (18dp) that is gone exactly at the top edge of the section
         val hostH = albumQueueHostHeight() + handlerLiftPx() + dp(MINI_H_DP)   // simplified 55: the album list ends above the mini player (simplified 78: and above the handler row)
-        scrollFadeHost?.configureCut(currentPage == "library", hostH)   // simplified 49: a plain cut (no fade) right above the queue   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
+        if (currentPage == "library") scrollFadeHost?.configureFade(true, barOutlineTopPx() + dp(10), barOutlineTopPx() - dp(22)) else scrollFadeHost?.configureFade(false, 0, 0)   // simplified 95: the album list runs behind the mini player and fades   // simplified 49: a plain cut (no fade) right above the queue   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
     }
 
     private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)
@@ -5116,8 +5120,11 @@ class MainActivity : Activity() {
         playerCoverView?.alpha = 1f
         queueMiniCard?.animate()?.cancel()
         queueMiniCard?.let { it.translationY = 0f; it.translationX = 0f; it.alpha = 1f }
+        val npViews = listOfNotNull<View>(albumStrip, queueMiniHost, universalHandler)   // simplified 95: box + queue fade with the page change
+        npViews.forEach { it.animate().cancel(); it.alpha = 1f }
         if (v == null || currentPage == target) { show(target); return }
-        if (currentPage == "library") queueMiniCard?.animate()?.alpha(0f)?.setDuration(70L)?.start()   // simplified 55: only the mini player moves with the page change, the queue below it never does
+        if (currentPage == "library") queueMiniCard?.animate()?.alpha(0f)?.setDuration(70L)?.start()
+        if (currentPage == "player") npViews.forEach { it.animate().alpha(0f).setDuration(70L).start() }   // simplified 55: only the mini player moves with the page change, the queue below it never does
         // Hifi 2.73 classic 107 (UAPP style): a short simple fade out and a soft fade in, everything the cover touches (page, cover backdrop, mini player) on the same clock and as one layer
         playerCoverView?.animate()?.alpha(0f)?.setDuration(70L)?.setInterpolator(android.view.animation.LinearInterpolator())?.start()   // Hifi 2.73 classic 109: no withLayer (the layer build ate the first frames, so the fade looked like a jump); 110 ms linear, clearly visible
         v.animate().alpha(0f).setDuration(70L).setInterpolator(android.view.animation.LinearInterpolator()).withEndAction {
@@ -5130,6 +5137,7 @@ class MainActivity : Activity() {
             playerCoverView?.let { it.alpha = 0f; it.animate().alpha(1f).setDuration(160L).setInterpolator(easeIn).start() }
             v.animate().alpha(1f).setDuration(160L).setInterpolator(easeIn).start()
             if (toLibrary) riseMini()
+            if (target == "player") npViews.forEach { it.alpha = 0f; it.animate().alpha(1f).setDuration(160L).setInterpolator(easeIn).start() }
         }.start()
     }
 

@@ -1408,3 +1408,9 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 94 (versionCode 474), from 93
 - First start (no music yet): the long text "No music yet. Tap here to choose the folder that holds your music." sits INSIDE the Now Playing mini bar (a tap opens the folder choice; "Loading your music..." while a scan runs); the arrow is hidden then.
 - Mini bar about 5% bigger: card 70 -> 74dp (outline 62dp), covers / art 45 -> 47dp, pitch 59dp, arrow 26x47, play button 40x44.
+
+## Hifi 3.0 simplified 95
+- The mini bar (Now Playing albums box / album page mini player) sits at the bottom above the navigation bar, in front of everything.
+- Now Playing: the queue handler + list moved up into the freed slot; one next-song row shows above the bar, the rest fades behind it.
+- Album page: no queue; the album list runs behind the mini player and fades.
+- The outlines are shown in full (no fade at either end).
