@@ -309,7 +309,7 @@ class MainActivity : Activity() {
     private var queueMiniAlbumIcon: ImageView? = null
     private var queueMiniCard: View? = null         // simplified 55: the mini player on the Albums tab (above the queue; no background; handler for the slide up; a tap goes back to Now Playing)
     private val ALBUM_STRIP_GAP_DP = 9   // simplified 82
-    private val MINI_H_DP = 74                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
+    private val MINI_H_DP = 81                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
     private var lastQueueCurrent = -1
     private val FULL_LIST_DROP_DP = 15   // simplified 57: on the full page the list sits 10dp lower (air under the Clear button); at p = 0 it coincides with the small queue
     private var openingPhase = false
@@ -419,8 +419,8 @@ class MainActivity : Activity() {
             if (lp2 != null && lp2.height != queueHostHeight() + dp(4)) { lp2.height = queueHostHeight() + dp(4); s2.layoutParams = lp2 }
             val hl = h2.layoutParams as? FrameLayout.LayoutParams
             if (hl != null && hl.height != queueHostHeight()) { hl.height = queueHostHeight(); h2.layoutParams = hl }
-            queueScrollHost?.configureFade(true, extra + dp(24), dp(4))   // simplified 96: back to the old cut down to the bottom edge; the bar's solid panel covers the rest   // simplified 51: gone exactly at the bottom edge of the screen (the section reaches 4dp below it), not at the middle of the navigation bar
-            if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, barOutlineTopPx() + dp(12))
+            queueScrollHost?.configureFade(true, barOutlineTopPx() + dp(4) + dp(28), barOutlineTopPx() + dp(4))   // simplified 103: the fade (28dp) ends 4dp above the outline of the mini bar; nothing of the list shows around or under the bar   // simplified 96: back to the old cut down to the bottom edge; the bar's solid panel covers the rest   // simplified 51: gone exactly at the bottom edge of the screen (the section reaches 4dp below it), not at the middle of the navigation bar
+            if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, barOutlineTopPx() + dp(36))
             updateHandlerLift()   // simplified 78: mini player + album list end above the handler row (the lift is measured)
         }
     }
@@ -2306,10 +2306,9 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(59)        // cover 42dp + gap 12dp (simplified 88: covers 52 -> 42dp)
-        private val coverW = dp(47)
-        private val tileW = dp(26)
-        private val tileGap = dp(12)
+        private val pitch = dp(64)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
+        private val coverW = dp(52)
+        private val fadeLen = dp(20)   // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
         private var count = 0
         private var factory: ((Int) -> View)? = null
         private val live = java.util.TreeMap<Int, View>()   // simplified 93: only the covers near the screen exist (the row holds ALL albums)
@@ -2340,8 +2339,9 @@ class MainActivity : Activity() {
             skipTile = true
             super.dispatchDraw(canvas)
             skipTile = false
-            val end = w - tileW
-            maskPaint.shader = android.graphics.LinearGradient(end - tileGap, 0f, end, 0f, intArrayOf(-1, 0), null, android.graphics.Shader.TileMode.CLAMP)
+            val end = w
+            // a smooth (ease in / ease out) fade instead of a straight ramp
+            maskPaint.shader = android.graphics.LinearGradient(end - fadeLen, 0f, end, 0f, intArrayOf(-1, 0xD7FFFFFF.toInt(), 0x80FFFFFF.toInt(), 0x28FFFFFF, 0), floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f), android.graphics.Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, w, h, maskPaint)
             canvas.restoreToCount(layer)
             albumStripMore?.let { m -> if (m.parent === this) super.drawChild(canvas, m, getDrawingTime()) }
@@ -2408,7 +2408,7 @@ class MainActivity : Activity() {
         }
 
         private fun recompute() {
-            maxScroll = if (count == 0 || width <= 0) 0 else ((count - 1) * pitch + coverW - (width - tileW - tileGap)).coerceAtLeast(0)
+            maxScroll = if (count == 0 || width <= 0) 0 else ((count - 1) * pitch + coverW - (width - fadeLen)).coerceAtLeast(0)
         }
 
         /** The covers are placed by translation: a cover at the left end stays at x = 0 and sinks into the pile. */
@@ -2424,7 +2424,7 @@ class MainActivity : Activity() {
                     if (live.containsKey(i)) continue
                     val v = make(i)
                     val pos = live.headMap(i).size   // covers stay sorted by number (later = on top); the arrow is the last child
-                    addView(v, pos, FrameLayout.LayoutParams(dp(47), dp(47), Gravity.START or Gravity.CENTER_VERTICAL))
+                    addView(v, pos, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.START or Gravity.CENTER_VERTICAL))
                     live[i] = v
                 }
             }
@@ -2507,29 +2507,19 @@ class MainActivity : Activity() {
             // box, and the covers vanished visually until a finger moved the row)
             val inset = FadedOutlineDrawable(true, (ICON_SOFT and 0x00FFFFFF) or 0x59000000)
             background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
-            setPadding(dp(26), dp(12), dp(26), dp(12))   // after the background (the drawable would replace the padding)
+            setPadding(dp(26), dp(14), dp(16), dp(14))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
             themed { inset.setLine((ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
         val strip = AlbumStripScroller(this)
         albumStripCovers = strip
-        card.addView(strip, LinearLayout.LayoutParams(-1, dp(47)))
-        // simplified 86: the "more" tile is only half as wide (26dp) and lies ABOVE the covers: it is solid (the window colour), so the covers pass under it
-        val more = ImageView(this).apply {
-            setImageResource(R.drawable.ic_chevron_right_24)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(3), dp(12), dp(3), dp(12))
-            themed {
-                imageTintList = ColorStateList.valueOf(ICON_SOFT)   // simplified 87: no tile background: only the arrow; the covers fade out flat before it (see AlbumStripScroller.dispatchDraw)
-            }
-            contentDescription = "More albums"   // simplified 93: no function for now (kept on purpose)
-        }
-        albumStripMore = more
+        card.addView(strip, LinearLayout.LayoutParams(-1, dp(52)))
+        albumStripMore = null   // simplified 103: the arrow tile is gone (it had no function)
         albumStripHint = text("", 12f, MUTED, false).apply { gravity = Gravity.CENTER_VERTICAL; maxLines = 2 }   // simplified 94: the long first-start text lives inside the mini bar
         albumStrip = card
         albumStripSig = null
-        card.post { updateAlbumStrip() }   // the "more" tile is part of the row, so the row is filled once it exists
+        card.post { updateAlbumStrip() }
         return card
     }
 
@@ -2545,8 +2535,7 @@ class MainActivity : Activity() {
         val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + playbackOrder.hashCode() + "|" + autoNextAlbum + "|" + libraryNeedsFolder   // simplified 93: not the track number, so the row does not jump back to the start at every new song of the same album
         if (sig == albumStripSig) return
         albumStripSig = sig
-        val moreLp = FrameLayout.LayoutParams(dp(26), dp(47), Gravity.END or Gravity.CENTER_VERTICAL)
-        fun ensureMore() { albumStripMore?.let { m -> if (m.parent !== strip) { (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) } } }   // last child = on top of the covers
+        fun ensureMore() { }   // simplified 103: no arrow tile
         val hint = albumStripHint
         if (tracks.isEmpty()) {
             // simplified 94: no music yet: the long text sits in the mini bar (a tap opens the folder choice); no arrow then
@@ -2557,7 +2546,7 @@ class MainActivity : Activity() {
                 hint.text = if (libraryNeedsFolder) "No music yet. Tap here to choose the folder that holds your music." else "Loading your music..."
                 hint.isClickable = libraryNeedsFolder
                 hint.setOnClickListener(if (libraryNeedsFolder) View.OnClickListener { pickFolder() } else null)
-                if (hint.parent !== strip) { (hint.parent as? ViewGroup)?.removeView(hint); strip.addView(hint, 0, FrameLayout.LayoutParams(-1, -1).apply { rightMargin = dp(32) }) }
+                if (hint.parent !== strip) { (hint.parent as? ViewGroup)?.removeView(hint); strip.addView(hint, 0, FrameLayout.LayoutParams(-1, -1).apply { rightMargin = dp(10) }) }
             }
             return
         }
@@ -2645,7 +2634,7 @@ class MainActivity : Activity() {
             roundCorners(6)
             contentDescription = "Currently playing artwork"
         }
-        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(47), dp(47)))   // simplified 88: 52 -> 42dp
+        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52), dp(52)))   // simplified 88: 52 -> 42dp
         val miniInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(8), 0)
@@ -2678,7 +2667,7 @@ class MainActivity : Activity() {
             themed { background = RippleDrawable(rippleTint(0x1A), shape(Color.TRANSPARENT, 15), null) }   // Hifi 2.73 classic 12: faint (was 0x55)
             setOnClickListener { togglePlayback() }
         }
-        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(40), dp(44)))   // simplified 88: 44x48 -> 36x40 (the progress gets longer)
+        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(44), dp(48)))   // simplified 88: 44x48 -> 36x40 (the progress gets longer)
         queueRowsSig = Int.MIN_VALUE
         // The rows of the queue window: they are moved into the floating window while it is open (see openQueueWindow).
         // The mini player lives on the Album page, at the bottom (see show()).

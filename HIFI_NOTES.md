@@ -1441,3 +1441,8 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - Albums box, covers vanishing after a Light/Dark change (open since the box became scrollable): a slide of the finger always revived them, a plain repaint never did. refresh() now rebuilds the covers (fresh views, bitmaps from the cache) unless the row moves / is touched, and really changes the translation of every cover and of the row (0.5 px and back in the same frame). Timers 400/1100/1800/3000/5000 ms after each rebuild + at every retint (and 250 ms later).
 - Covers draw their own rounded corners (ClassicCoverView) instead of clipToOutline.
 - LOG AUDIO PATH gets a red "STRIP ODD" line when the row is in a wrong state before a refresh (tap the line for the details: sizes, alpha, visibility, missing picture, children count).
+
+## Hifi 3.0 simplified 103
+- Albums box (Now Playing mini bar): the arrow tile on the right is gone. The row now reaches the right edge of the rounded outline and the covers fade out over 20dp (was 12) with a smooth ease curve, gone exactly at that edge; the last cover rests clear of the fade zone.
+- Queue: the bottom fade (28dp) now ends 4dp above the outline of the mini bar (before it lay under the bar, so rows showed beside it); list bottom padding raised so the last row scrolls clear of the fade.
+- Mini bar +10% in height: card 74 -> 81dp (outline 69), covers / mini player art 47 -> 52dp, pitch 64, mini player play button 40x44 -> 44x48.
