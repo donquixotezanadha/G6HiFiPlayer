@@ -1426,3 +1426,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - The opened album is a floating rounded window (pop-up animation) above the mini bar: blur backdrop fill, 1.5dp outline, clipped to the rounded shape; Now Playing and the albums box stay behind/below it. A tap outside or Back closes it.
 - The big cover of the album page is 20% smaller; the rest of the page is unchanged. No mini player any more (the box stays).
 - The header keeps the same height on both pages.
+
+## Hifi 3.0 simplified 99
+- The album window reaches up to the status bar (it lives in the stage above the page); a tap outside the rounded window (also on the strips around it) = Back.
+- The albums box: covers are decoded ahead on their own thread (first 40 of the row); the box is no longer rebuilt when only the palette changes (the second rebuild ~1s after each album change).

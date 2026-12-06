@@ -386,8 +386,8 @@ class MainActivity : Activity() {
         if (lp.height != st.height || lp.topMargin != top) { lp.height = st.height; lp.topMargin = top; bb.layoutParams = lp }
         albumPopupBg?.let { pb ->
             val q = pb.layoutParams as FrameLayout.LayoutParams
-            val ml = a[0] - c[0]
-            if (q.width != st.width || q.height != st.height || q.leftMargin != ml || q.topMargin != top) { q.width = st.width; q.height = st.height; q.leftMargin = ml; q.topMargin = top; pb.layoutParams = q }
+            val mt = -((albumPopup?.layoutParams as? FrameLayout.LayoutParams)?.topMargin ?: 0)
+            if (q.width != st.width || q.height != st.height || q.leftMargin != 0 || q.topMargin != mt) { q.width = st.width; q.height = st.height; q.leftMargin = 0; q.topMargin = mt; pb.layoutParams = q }
         }
         (albumPopup?.layoutParams as? FrameLayout.LayoutParams)?.let { q -> val want = bottomInsetPx + dp(MINI_H_DP); if (q.bottomMargin != want) { q.bottomMargin = want; albumPopup?.layoutParams = q } }
         // bar slot: bottom = contentStage bottom - inset; the shape is inset 6dp at the top and bottom (as the outline)
@@ -675,6 +675,13 @@ class MainActivity : Activity() {
     private inner class AlbumPopupView(context: Context) : FrameLayout(context) {
         private val shape = android.graphics.Path()
         private val r = android.graphics.RectF()
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            if (ev.x < dp(16) || ev.x > width - dp(16) || ev.y < dp(6) || ev.y > height - dp(6)) {   // simplified 99: outside the rounded window = Back
+                if (ev.actionMasked == MotionEvent.ACTION_UP) slideToPage("player", slideX = -1)
+                return true
+            }
+            return super.dispatchTouchEvent(ev)
+        }
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
             r.set(dp(16).toFloat(), dp(6).toFloat(), width - dp(16).toFloat(), height - dp(6).toFloat())
             shape.reset(); shape.addRoundRect(r, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
@@ -1157,7 +1164,6 @@ class MainActivity : Activity() {
         run {
             val scrim = View(this).apply { visibility = View.GONE; isClickable = true; setOnClickListener { slideToPage("player", slideX = -1) } }
             albumScrim = scrim
-            contentStage.addView(scrim, FrameLayout.LayoutParams(-1, -1))
             val popup = AlbumPopupView(this).apply { visibility = View.GONE; isClickable = true }
             val bg = View(this).apply { background = newDarkDrawable() }
             albumPopupBg = bg
@@ -1170,7 +1176,6 @@ class MainActivity : Activity() {
             val outline = View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }
             popup.addView(outline, FrameLayout.LayoutParams(-1, -1))
             albumPopup = popup
-            contentStage.addView(popup, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = bottomInsetPx + dp(MINI_H_DP) })
         }
         albumStrip?.let { (it.parent as? ViewGroup)?.removeView(it); contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
@@ -1184,6 +1189,9 @@ class MainActivity : Activity() {
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         queueStageRef = stage
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
+        // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
+        albumScrim?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        albumPopup?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1).apply { topMargin = (statusBarInset - dp(2)).coerceAtLeast(0); bottomMargin = bottomInsetPx + dp(MINI_H_DP) }) }
         queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }   // simplified 33: over the page AND the (empty) header bar so its top can sit 20dp higher
         // Build 1.55: in Classic the page draws behind the (transparent) Android navigation bar; the app's own bottom bar
         // is lifted by the real bar height so its buttons stay tappable.
@@ -2481,7 +2489,7 @@ class MainActivity : Activity() {
             groupCacheGrouped = g; groupCacheAlbums = a; groupCacheNames = n; groupCacheTracks = tracks
         }
         val cur = tracks.getOrNull(currentIndex)
-        val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + paletteVersion + "|" + playbackOrder.hashCode() + "|" + autoNextAlbum + "|" + libraryNeedsFolder   // simplified 93: not the track number, so the row does not jump back to the start at every new song of the same album
+        val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + playbackOrder.hashCode() + "|" + autoNextAlbum + "|" + libraryNeedsFolder   // simplified 93: not the track number, so the row does not jump back to the start at every new song of the same album
         if (sig == albumStripSig) return
         albumStripSig = sig
         val moreLp = FrameLayout.LayoutParams(dp(26), dp(47), Gravity.END or Gravity.CENTER_VERTICAL)
@@ -2553,6 +2561,7 @@ class MainActivity : Activity() {
             loadArtworkInto(cell, first)
             return cell
         }
+        prefetchThumbs(picks.take(40).mapNotNull { k -> grouped[k]?.firstOrNull()?.value })   // simplified 99: the covers of the box are decoded ahead on their own thread
         strip.setItems(picks.size) { i -> makeCell(picks[i]) }
         ensureMore()
     }
@@ -4079,6 +4088,25 @@ class MainActivity : Activity() {
             }
         }
         return bytes
+    }
+
+    private val stripExecutor = Executors.newSingleThreadExecutor()
+    private var stripPrefetchToken = 0
+    /** simplified 99: the albums box is the only way to the albums, so its covers must be ready: they are decoded (disk thumbnail or the file) ahead, on a thread of their own, so a changed album order shows its covers at once. */
+    private fun prefetchThumbs(list: List<Track>) {
+        val token = ++stripPrefetchToken
+        stripExecutor.execute {
+            for (t in list) {
+                if (token != stripPrefetchToken) return@execute
+                try {
+                    val key = "thumb:" + t.uri.toString()
+                    if (bitmapArtworkCache.get(key) != null || thumbNoneMarker(t).exists()) continue
+                    loadThumbFromDisk(t) ?: (readArtworkBytes(t)?.let { decodeArtworkExact(it, THUMB_PX, android.graphics.Bitmap.Config.ARGB_8888) }
+                        ?.also { bitmapArtworkCache.put(key, it); saveThumbToDisk(t, it) }
+                        ?: run { try { thumbNoneMarker(t).createNewFile() } catch (_: Exception) { }; null })
+                } catch (_: Throwable) { }
+            }
+        }
     }
 
     private fun loadArtworkInto(target: ImageView, track: Track) {
