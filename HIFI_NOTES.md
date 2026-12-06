@@ -1436,3 +1436,8 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 101
 - Albums box: the palette retint (~0.9s after an album change) no longer replaces the background and the padding of the box (only the outline colour changes) - the suspected cause of the covers vanishing until the row is moved.
+
+## Hifi 3.0 simplified 102
+- Albums box, covers vanishing after a Light/Dark change (open since the box became scrollable): a slide of the finger always revived them, a plain repaint never did. refresh() now rebuilds the covers (fresh views, bitmaps from the cache) unless the row moves / is touched, and really changes the translation of every cover and of the row (0.5 px and back in the same frame). Timers 400/1100/1800/3000/5000 ms after each rebuild + at every retint (and 250 ms later).
+- Covers draw their own rounded corners (ClassicCoverView) instead of clipToOutline.
+- LOG AUDIO PATH gets a red "STRIP ODD" line when the row is in a wrong state before a refresh (tap the line for the details: sizes, alpha, visibility, missing picture, children count).

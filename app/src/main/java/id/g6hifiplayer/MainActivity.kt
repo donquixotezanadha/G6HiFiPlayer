@@ -1823,7 +1823,7 @@ class MainActivity : Activity() {
         }
         if (part != 2 && gridCacheView?.isAttachedToWindow == true) gridCachePalette = paletteVersion
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })   // simplified 10: "+" / number colours in the lists follow the new palette
-        albumStripCovers?.refresh()   // simplified 100
+        albumStripCovers?.let { st -> st.checkAndRefresh("retint", true); st.postDelayed({ st.refresh() }, 250L) }   // simplified 102: look first, refresh at once and again after the retint has settled
     }
     /** Heavy re-tint work must not run at the moment a page has just faded out (it froze the last frame): do it a little after the palette changed, while Now Playing sits still. */
     private fun scheduleIdleRetint() {
@@ -2360,10 +2360,51 @@ class MainActivity : Activity() {
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); if (scroller.isFinished) place() }
         override fun onAttachedToWindow() { super.onAttachedToWindow(); refresh() }
         override fun onVisibilityAggregated(isVisible: Boolean) { super.onVisibilityAggregated(isVisible); if (isVisible) refresh() }
-        fun refresh() {
-            recompute(); place()
-            for (v in live.values) v.invalidate()
+        /**
+         * simplified 102: a slide of the finger always brought the covers back, a plain invalidate (build 100/101) never did: the slide changes the PROPERTIES of the covers (translation).
+         * So a refresh now (1) makes the covers new (fresh views, fresh draw state; the bitmaps come from the cache at once) unless the row is moving or touched, and (2) really changes
+         * the translation of every cover and of the row itself (0.5 px and back inside the same frame, nothing visible).
+         */
+        fun refresh(hard: Boolean = true) {
+            recompute()
+            if (hard && scroller.isFinished && !dragging) {
+                for (v in live.values) removeView(v)
+                live.clear()
+            }
+            place()
+            for (v in live.values) { val t = v.translationX; v.translationX = t + 0.5f; v.translationX = t; v.invalidate() }
+            val st = translationX; translationX = st + 0.5f; translationX = st
             invalidate()
+        }
+
+        /** simplified 102: what is wrong with the row right now (null = nothing); written to LOG AUDIO PATH as "STRIP ODD" so a vanished row can be explained from the phone. */
+        fun oddness(late: Boolean): String? {
+            val bad = ArrayList<String>()
+            if (width <= 0 || height <= 0) bad.add("row size " + width + "x" + height)
+            if (!isShown) bad.add("row not shown")
+            if (alpha < 0.99f) bad.add("row alpha " + alpha)
+            (parent as? View)?.let { c -> if (c.alpha < 0.99f) bad.add("box alpha " + c.alpha); if (c.visibility != View.VISIBLE) bad.add("box visibility " + c.visibility) }
+            if (count > 0 && live.isEmpty() && width > 0) bad.add("no covers (albums " + count + ")")
+            var kids = 0
+            for (i in 0 until childCount) { val c = getChildAt(i); if (c !== albumStripMore && c !== albumStripHint) kids++ }
+            if (kids != live.size) bad.add("children " + kids + " live " + live.size)
+            for ((i, v) in live) {
+                val p = i * pitch - scrollPx
+                if (p < 0f || p > width) continue
+                val d = (v as? ImageView)?.drawable
+                if (v.width <= 0 || v.height <= 0) bad.add("#" + i + " size " + v.width + "x" + v.height)
+                if (v.alpha < 0.99f) bad.add("#" + i + " alpha " + v.alpha)
+                if (v.visibility != View.VISIBLE) bad.add("#" + i + " visibility " + v.visibility)
+                if (d == null) { if (late) bad.add("#" + i + " no picture") }
+                else if ((d as? android.graphics.drawable.BitmapDrawable)?.bitmap?.isRecycled == true) bad.add("#" + i + " picture recycled")
+            }
+            return if (bad.isEmpty()) null else bad.joinToString("; ")
+        }
+
+        /** simplified 102: look first (the state a vanished row is in), then refresh. */
+        fun checkAndRefresh(tag: String, late: Boolean) {
+            try { oddness(late)?.let { AudioPathLog.addOnce(AudioPathLog.KIND_ERROR, "STRIP ODD", "Mini bar covers " + tag, it) } } catch (_: Throwable) { }
+            refresh()
         }
 
         private fun recompute() {
@@ -2549,10 +2590,10 @@ class MainActivity : Activity() {
             val first = entries.firstOrNull()?.value ?: return View(this)
             val (namedArtist, namedAlbum) = names[key] ?: ("" to key)
             val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
-            val cell = ImageView(this).apply {
+            val cell = ClassicCoverView(this).apply {
+                radiusPx = dp(6).toFloat()   // simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, 6)
-                roundCorners(6)
                 foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 6))
                 isClickable = true; isFocusable = true
                 contentDescription = "Open album " + albumLabel(namedArtist, namedAlbum)
@@ -2577,7 +2618,7 @@ class MainActivity : Activity() {
         strip.setItems(picks.size) { i -> makeCell(picks[i]) }
         ensureMore()
         // simplified 100: the retint that follows an album change (~0.9s later) made the covers vanish until a finger moved the row: repaint after it
-        for (d in longArrayOf(400L, 1100L, 1800L)) strip.postDelayed({ strip.refresh() }, d)
+        for (d in longArrayOf(400L, 1100L, 1800L, 3000L, 5000L)) strip.postDelayed({ strip.checkAndRefresh("+" + d + " ms", d >= 1800L) }, d)   // simplified 102: look, then refresh
     }
 
     private fun makeMiniPlayer() {
