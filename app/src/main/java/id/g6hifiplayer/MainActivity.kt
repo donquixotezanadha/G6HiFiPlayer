@@ -309,7 +309,7 @@ class MainActivity : Activity() {
     private var queueMiniAlbumIcon: ImageView? = null
     private var queueMiniCard: View? = null         // simplified 55: the mini player on the Albums tab (above the queue; no background; handler for the slide up; a tap goes back to Now Playing)
     private val ALBUM_STRIP_GAP_DP = 9   // simplified 82
-    private val MINI_H_DP = 70                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
+    private val MINI_H_DP = 74                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
     private var lastQueueCurrent = -1
     private val FULL_LIST_DROP_DP = 15   // simplified 57: on the full page the list sits 10dp lower (air under the Clear button); at p = 0 it coincides with the small queue
     private var openingPhase = false
@@ -2176,6 +2176,7 @@ class MainActivity : Activity() {
     private var albumStripCovers: AlbumStripScroller? = null
     private var albumStripSig: String? = null
     private var albumStripMore: View? = null
+    private var albumStripHint: TextView? = null
 
     /**
      * simplified 86: the covers of the Now Playing box scroll sideways by the finger (free, no snapping). A cover that reaches the left end does not leave: it STAYS at the first cover's
@@ -2183,8 +2184,8 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(57)        // cover 42dp + gap 12dp (simplified 88: covers 52 -> 42dp)
-        private val coverW = dp(45)
+        private val pitch = dp(59)        // cover 42dp + gap 12dp (simplified 88: covers 52 -> 42dp)
+        private val coverW = dp(47)
         private val tileW = dp(26)
         private val tileGap = dp(12)
         private var count = 0
@@ -2251,7 +2252,7 @@ class MainActivity : Activity() {
                     if (live.containsKey(i)) continue
                     val v = make(i)
                     val pos = live.headMap(i).size   // covers stay sorted by number (later = on top); the arrow is the last child
-                    addView(v, pos, FrameLayout.LayoutParams(dp(45), dp(45), Gravity.START or Gravity.CENTER_VERTICAL))
+                    addView(v, pos, FrameLayout.LayoutParams(dp(47), dp(47), Gravity.START or Gravity.CENTER_VERTICAL))
                     live[i] = v
                 }
             }
@@ -2339,7 +2340,7 @@ class MainActivity : Activity() {
         }
         val strip = AlbumStripScroller(this)
         albumStripCovers = strip
-        card.addView(strip, LinearLayout.LayoutParams(-1, dp(45)))
+        card.addView(strip, LinearLayout.LayoutParams(-1, dp(47)))
         // simplified 86: the "more" tile is only half as wide (26dp) and lies ABOVE the covers: it is solid (the window colour), so the covers pass under it
         val more = ImageView(this).apply {
             setImageResource(R.drawable.ic_chevron_right_24)
@@ -2351,6 +2352,7 @@ class MainActivity : Activity() {
             contentDescription = "More albums"   // simplified 93: no function for now (kept on purpose)
         }
         albumStripMore = more
+        albumStripHint = text("", 12f, MUTED, false).apply { gravity = Gravity.CENTER_VERTICAL; maxLines = 2 }   // simplified 94: the long first-start text lives inside the mini bar
         albumStrip = card
         albumStripSig = null
         card.post { updateAlbumStrip() }   // the "more" tile is part of the row, so the row is filled once it exists
@@ -2366,16 +2368,27 @@ class MainActivity : Activity() {
             groupCacheGrouped = g; groupCacheAlbums = a; groupCacheNames = n; groupCacheTracks = tracks
         }
         val cur = tracks.getOrNull(currentIndex)
-        val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + paletteVersion + "|" + playbackOrder.hashCode() + "|" + autoNextAlbum   // simplified 93: not the track number, so the row does not jump back to the start at every new song of the same album
+        val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + paletteVersion + "|" + playbackOrder.hashCode() + "|" + autoNextAlbum + "|" + libraryNeedsFolder   // simplified 93: not the track number, so the row does not jump back to the start at every new song of the same album
         if (sig == albumStripSig) return
         albumStripSig = sig
-        val moreLp = FrameLayout.LayoutParams(dp(26), dp(45), Gravity.END or Gravity.CENTER_VERTICAL)
+        val moreLp = FrameLayout.LayoutParams(dp(26), dp(47), Gravity.END or Gravity.CENTER_VERTICAL)
         fun ensureMore() { albumStripMore?.let { m -> if (m.parent !== strip) { (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) } } }   // last child = on top of the covers
+        val hint = albumStripHint
         if (tracks.isEmpty()) {
+            // simplified 94: no music yet: the long text sits in the mini bar (a tap opens the folder choice); no arrow then
             strip.setItems(0) { View(this) }
             ensureMore()
+            albumStripMore?.visibility = View.INVISIBLE
+            if (hint != null) {
+                hint.text = if (libraryNeedsFolder) "No music yet. Tap here to choose the folder that holds your music." else "Loading your music..."
+                hint.isClickable = libraryNeedsFolder
+                hint.setOnClickListener(if (libraryNeedsFolder) View.OnClickListener { pickFolder() } else null)
+                if (hint.parent !== strip) { (hint.parent as? ViewGroup)?.removeView(hint); strip.addView(hint, 0, FrameLayout.LayoutParams(-1, -1).apply { rightMargin = dp(32) }) }
+            }
             return
         }
+        if (hint != null && hint.parent === strip) strip.removeView(hint)
+        albumStripMore?.visibility = View.VISIBLE
         val names = groupCacheNames
         val grouped = groupCacheGrouped
         val curFolder = cur?.folder.orEmpty()   // simplified 93: with no track chosen yet the row still holds every album (it is the only way to the albums)
@@ -2455,7 +2468,7 @@ class MainActivity : Activity() {
             roundCorners(6)
             contentDescription = "Currently playing artwork"
         }
-        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(45), dp(45)))   // simplified 88: 52 -> 42dp
+        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(47), dp(47)))   // simplified 88: 52 -> 42dp
         val miniInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(8), 0)
@@ -2488,7 +2501,7 @@ class MainActivity : Activity() {
             themed { background = RippleDrawable(rippleTint(0x1A), shape(Color.TRANSPARENT, 15), null) }   // Hifi 2.73 classic 12: faint (was 0x55)
             setOnClickListener { togglePlayback() }
         }
-        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(38), dp(42)))   // simplified 88: 44x48 -> 36x40 (the progress gets longer)
+        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(40), dp(44)))   // simplified 88: 44x48 -> 36x40 (the progress gets longer)
         queueRowsSig = Int.MIN_VALUE
         // The rows of the queue window: they are moved into the floating window while it is open (see openQueueWindow).
         // The mini player lives on the Album page, at the bottom (see show()).

@@ -1404,3 +1404,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - The Album tab is gone as a destination: the only way to an album is a cover in the Now Playing box. The box (mini bar) holds EVERY album, scrolls without end (only the covers near the screen exist: AlbumStripScroller keeps a TreeMap of live covers). Order: next album, one album of the artist, 2 suggestions, other albums of the artist, the rest, the playing album last. With no track chosen yet it still lists all albums.
 - The box itself and the arrow have no touch function any more (the arrow is kept for later). A tap on a cover opens the album page (mini player visible only there); Back from an album goes straight to Now Playing (to the previous album first when albums were opened from inside an album).
 - A rescan or a folder pick no longer jumps to the (hidden) album grid unless the library is empty; the row does not jump back to its start at every new song of the same album.
+
+## Hifi 3.0 simplified 94 (versionCode 474), from 93
+- First start (no music yet): the long text "No music yet. Tap here to choose the folder that holds your music." sits INSIDE the Now Playing mini bar (a tap opens the folder choice; "Loading your music..." while a scan runs); the arrow is hidden then.
+- Mini bar about 5% bigger: card 70 -> 74dp (outline 62dp), covers / art 45 -> 47dp, pitch 59dp, arrow 26x47, play button 40x44.
