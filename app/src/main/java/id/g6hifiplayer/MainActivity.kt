@@ -2569,7 +2569,6 @@ class MainActivity : Activity() {
         queueRowsSig = Int.MIN_VALUE
         queueMiniHost = makeAlbumQueueHost()
     }
-    }
 
     /**
      * simplified 48: the Album tab's bottom area = the queue section of Now Playing again (header Clear + album button, the same rows, the same height and bottom fade).
