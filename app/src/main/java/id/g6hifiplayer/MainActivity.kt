@@ -1823,6 +1823,7 @@ class MainActivity : Activity() {
         }
         if (part != 2 && gridCacheView?.isAttachedToWindow == true) gridCachePalette = paletteVersion
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })   // simplified 10: "+" / number colours in the lists follow the new palette
+        albumStripCovers?.refresh()   // simplified 100
     }
     /** Heavy re-tint work must not run at the moment a page has just faded out (it froze the last frame): do it a little after the palette changed, while Now Playing sits still. */
     private fun scheduleIdleRetint() {
@@ -2354,6 +2355,15 @@ class MainActivity : Activity() {
         }
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); recompute(); place() }
+        // simplified 100: after every layout pass (a retint re-sets the padding/background of the box ~1s after an album change) and every (re)attach the covers are placed and repainted again
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); if (scroller.isFinished) place() }
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); refresh() }
+        override fun onVisibilityAggregated(isVisible: Boolean) { super.onVisibilityAggregated(isVisible); if (isVisible) refresh() }
+        fun refresh() {
+            recompute(); place()
+            for (v in live.values) v.invalidate()
+            invalidate()
+        }
 
         private fun recompute() {
             maxScroll = if (count == 0 || width <= 0) 0 else ((count - 1) * pitch + coverW - (width - tileW - tileGap)).coerceAtLeast(0)
@@ -2564,6 +2574,8 @@ class MainActivity : Activity() {
         prefetchThumbs(picks.take(40).mapNotNull { k -> grouped[k]?.firstOrNull()?.value })   // simplified 99: the covers of the box are decoded ahead on their own thread
         strip.setItems(picks.size) { i -> makeCell(picks[i]) }
         ensureMore()
+        // simplified 100: the retint that follows an album change (~0.9s later) made the covers vanish until a finger moved the row: repaint after it
+        for (d in longArrayOf(400L, 1100L, 1800L)) strip.postDelayed({ strip.refresh() }, d)
     }
 
     private fun makeMiniPlayer() {

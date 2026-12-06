@@ -1430,3 +1430,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 99
 - The album window reaches up to the status bar (it lives in the stage above the page); a tap outside the rounded window (also on the strips around it) = Back.
 - The albums box: covers are decoded ahead on their own thread (first 40 of the row); the box is no longer rebuilt when only the palette changes (the second rebuild ~1s after each album change).
+
+## Hifi 3.0 simplified 100
+- Albums box: the covers vanished ~1s after an album change (retint) until the finger moved the row. The row now places and repaints its covers after every layout pass, attach, visibility change, retint and (400/1100/1800 ms) after each rebuild.
