@@ -371,7 +371,7 @@ class MainActivity : Activity() {
         val sig = hostH * 1000 + handlerLiftDTop
         if (sig != liftSig) {
             liftSig = sig
-            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(16), dp(5), dp(16), dp(MINI_H_DP) + dp(12))
+            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(12), dp(5), dp(12), dp(16))
             updateBottomFade()
         }
     }
@@ -384,6 +384,12 @@ class MainActivity : Activity() {
         val lp = bb.layoutParams as FrameLayout.LayoutParams
         val top = a[1] - c[1]
         if (lp.height != st.height || lp.topMargin != top) { lp.height = st.height; lp.topMargin = top; bb.layoutParams = lp }
+        albumPopupBg?.let { pb ->
+            val q = pb.layoutParams as FrameLayout.LayoutParams
+            val ml = a[0] - c[0]
+            if (q.width != st.width || q.height != st.height || q.leftMargin != ml || q.topMargin != top) { q.width = st.width; q.height = st.height; q.leftMargin = ml; q.topMargin = top; pb.layoutParams = q }
+        }
+        (albumPopup?.layoutParams as? FrameLayout.LayoutParams)?.let { q -> val want = bottomInsetPx + dp(MINI_H_DP); if (q.bottomMargin != want) { q.bottomMargin = want; albumPopup?.layoutParams = q } }
         // bar slot: bottom = contentStage bottom - inset; the shape is inset 6dp at the top and bottom (as the outline)
         val slotBottom = (cs.bottom - cs.top) - bottomInsetPx + (c[1] - a[1])
         val bt = (slotBottom - dp(MINI_H_DP) + dp(6)).toFloat(); val bbm = (slotBottom - dp(6)).toFloat()
@@ -661,6 +667,52 @@ class MainActivity : Activity() {
         override fun onTouchEvent(event: MotionEvent): Boolean = event.y >= barTop && event.y <= barBottom && event.x >= dp(16) && event.x <= width - dp(16)
     }
     private var barBackdrop: BarBackdropView? = null
+    private var albumPopup: FrameLayout? = null     // simplified 98: the opened album is a floating rounded window above the mini bar
+    private var albumPopupBg: View? = null
+    private var albumScrim: View? = null
+
+    /** simplified 98: the floating album window: its content is clipped to the rounded shape of the outline (16dp from the sides, 6dp from the top and bottom, radius 16). */
+    private inner class AlbumPopupView(context: Context) : FrameLayout(context) {
+        private val shape = android.graphics.Path()
+        private val r = android.graphics.RectF()
+        override fun dispatchDraw(canvas: android.graphics.Canvas) {
+            r.set(dp(16).toFloat(), dp(6).toFloat(), width - dp(16).toFloat(), height - dp(6).toFloat())
+            shape.reset(); shape.addRoundRect(r, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
+            val n = canvas.save()
+            canvas.clipPath(shape)
+            super.dispatchDraw(canvas)
+            canvas.restoreToCount(n)
+        }
+    }
+
+    private fun openAlbumPopup() {
+        val p = albumPopup
+        val token = ++pageAnimToken
+        pageContentView?.animate()?.cancel()
+        show("library")
+        updateBarBackdrop()
+        if (p == null) return
+        p.animate().cancel()
+        p.pivotX = resources.displayMetrics.widthPixels / 2f; p.pivotY = resources.displayMetrics.heightPixels * 0.9f
+        p.alpha = 0f; p.scaleX = 0.9f; p.scaleY = 0.9f; p.translationY = dp(40).toFloat()
+        p.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(260L).setInterpolator(android.view.animation.OvershootInterpolator(0.7f)).start()
+        // the queue under the window fades out with it (the queue lives only on Now Playing)
+        listOfNotNull<View>(queueMiniHost, universalHandler).forEach { v -> v.visibility = View.VISIBLE; v.animate().cancel(); v.alpha = 1f; v.animate().alpha(0f).setDuration(180L).withEndAction { if (token == pageAnimToken) { v.visibility = View.GONE; v.alpha = 1f } }.start() }
+    }
+
+    private fun closeAlbumPopup() {
+        val p = albumPopup
+        val token = ++pageAnimToken
+        if (p == null || currentPage != "library") { show("player"); return }
+        listOfNotNull<View>(queueMiniHost, universalHandler).forEach { v -> v.animate().cancel(); v.alpha = 0f; v.visibility = View.VISIBLE; v.animate().alpha(1f).setDuration(150L).start() }
+        p.animate().cancel()
+        p.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f).translationY(dp(28).toFloat()).setDuration(150L).setInterpolator(android.view.animation.AccelerateInterpolator())
+            .withEndAction {
+                if (token != pageAnimToken) return@withEndAction
+                show("player")
+                p.alpha = 1f; p.scaleX = 1f; p.scaleY = 1f; p.translationY = 0f
+            }.start()
+    }
 
     /** simplified 37: closing the full queue is as easy as a short pull: a fling down, or 56dp, or a quick 16dp flick (opening keeps its own rule). */
     private fun shouldCloseQueue(vDown: Float, draggedPx: Float, durationMs: Long): Boolean =
@@ -1081,7 +1133,7 @@ class MainActivity : Activity() {
         settingsPanel.addView(themeCard)
         // Build 1.44: Setting shows only the folder scan and the column option. The audio/file info panels
         // are still created (other code updates their text) but are no longer attached to the screen.
-        content.addView(playerPanel); content.addView(libraryPanel)
+        content.addView(playerPanel)   // simplified 98: the album page lives in the floating album window (see the stage)
         // Hifi 1.44b: the Hi-Res logo hangs above the title row, so no ancestor may cut it (this was the clipped top edge in 1.44).
         content.clipChildren = false; content.clipToPadding = false; playerPanel.clipChildren = false; playerPanel.clipToPadding = false
         scroll.clipChildren = false; scroll.clipToPadding = false
@@ -1101,6 +1153,25 @@ class MainActivity : Activity() {
         contentStage.addView(barBackdrop, FrameLayout.LayoutParams(-1, -1, Gravity.TOP))
         queueMiniCard?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }
         universalHandler?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3), Gravity.BOTTOM).apply { bottomMargin = queueHostHeight() - dp(13) }) }
+        // simplified 98: the album window (above the queue, under the bar): scrim (a tap outside closes), the window: backdrop fill + scroll with the album page + the 1.5dp outline
+        run {
+            val scrim = View(this).apply { visibility = View.GONE; isClickable = true; setOnClickListener { slideToPage("player", slideX = -1) } }
+            albumScrim = scrim
+            contentStage.addView(scrim, FrameLayout.LayoutParams(-1, -1))
+            val popup = AlbumPopupView(this).apply { visibility = View.GONE; isClickable = true }
+            val bg = View(this).apply { background = newDarkDrawable() }
+            albumPopupBg = bg
+            popup.addView(bg, FrameLayout.LayoutParams(dp(100), dp(100)))
+            val ps = ScrollView(this).apply { clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
+            ps.addView(libraryPanel, ViewGroup.LayoutParams(-1, -2))
+            ps.setOnScrollChangeListener { _, _, y, _, _ -> if (currentPage == "library" && !restoringScroll && selectedAlbum != null) albumPageScrollY = y }
+            popup.addView(ps, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(6); bottomMargin = dp(6) })
+            pageScroll = ps
+            val outline = View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }
+            popup.addView(outline, FrameLayout.LayoutParams(-1, -1))
+            albumPopup = popup
+            contentStage.addView(popup, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = bottomInsetPx + dp(MINI_H_DP) })
+        }
         albumStrip?.let { (it.parent as? ViewGroup)?.removeView(it); contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -3081,7 +3152,7 @@ class MainActivity : Activity() {
             val albumArtist = entries.groupingBy { it.value.artist }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
             val queueIndices = entries.map { it.index }
             val pageW = if (albumRows.width > 0) albumRows.width else resources.displayMetrics.widthPixels - dp(32)
-            val gridCover = ((pageW - dp(14)) / 2 - dp(6)) * 13 / 10   // Hifi 2.73 classic 82: the grid cover size + 30% (classic 80/81: exactly the grid size)
+            val gridCover = (((resources.displayMetrics.widthPixels - dp(32)) - dp(14)) / 2 - dp(6)) * 13 / 10 * 8 / 10   // simplified 98: 20% smaller (the window is narrower than the page was)   // Hifi 2.73 classic 82: the grid cover size + 30% (classic 80/81: exactly the grid size)
             val bigCover = ImageView(this).apply {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -3112,7 +3183,7 @@ class MainActivity : Activity() {
             albumActions.addView(flatAction("Play album", true) {
                 if (queueIndices.isNotEmpty()) {
                     playTrackAt(queueIndices.first(), true, queueIndices, true); showPlayerAnimated()
-                    handler.postDelayed({ goBackFromAlbum(false) }, 130L)   // the grid is back once Now Playing is up
+                    handler.postDelayed({ goBackFromAlbum(false) }, 330L)   // simplified 98: after the window has closed
                 }
             }, LinearLayout.LayoutParams(0, dp(50), 1f))
             albumActions.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
@@ -4595,7 +4666,8 @@ class MainActivity : Activity() {
 
 
 
-    private fun show(which: String) {
+    private fun show(which0: String) {
+        val which = if (which0 == "library" && selectedAlbum == null) "player" else which0   // simplified 98: the album window exists only with an opened album
         val previousPage = currentPage
         currentPage = which
         if (queueProgress > 0f && ((queueOrigin == 0 && which != "player") || (queueOrigin == 1 && which != "library"))) { queueAnimator?.cancel(); setQueueProgress(0f) }   // simplified 27
@@ -4605,8 +4677,10 @@ class MainActivity : Activity() {
         updateHeaderBack()
         val queueShown = which == "player"   // simplified 95: the queue (handler + list) and the box exist only on Now Playing
         val wasQueueShown = previousPage == "player"
-        queueMiniCard?.visibility = if (which == "library") View.VISIBLE else View.GONE
-        albumStrip?.visibility = if (queueShown) View.VISIBLE else View.GONE
+        queueMiniCard?.visibility = View.GONE   // simplified 98: the window sits above the box; no mini player
+        albumStrip?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
+        albumPopup?.visibility = if (which == "library") View.VISIBLE else View.GONE
+        albumScrim?.visibility = if (which == "library") View.VISIBLE else View.GONE
         barBackdrop?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
         handler.post { updateBarBackdrop() }
         universalHandler?.visibility = if (queueShown) View.VISIBLE else View.GONE
@@ -4616,8 +4690,8 @@ class MainActivity : Activity() {
         // All pages share the cover-coloured surface; the system bars follow it.
         applySystemBars()
         if (which != "player" && tabsPaletteDirty) retintPages() else if (which != "player" && playerRetintPending) retintPages(2)
-        playerPanel.visibility = if (which == "player") View.VISIBLE else View.GONE
-        playerCoverView?.visibility = if (which == "player") View.VISIBLE else View.GONE
+        playerPanel.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
+        playerCoverView?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         songsPanel.visibility = if (which == "songs") View.VISIBLE else View.GONE
         settingsPanel.visibility = if (which == "settings" || which == "audio" || which == "file") View.VISIBLE else View.GONE
@@ -4632,7 +4706,7 @@ class MainActivity : Activity() {
     private fun updateBottomFade() {
         // simplified 48: the album list ends above the queue section: a short soft fade (18dp) that is gone exactly at the top edge of the section
         val hostH = albumQueueHostHeight() + handlerLiftPx() + dp(MINI_H_DP)   // simplified 55: the album list ends above the mini player (simplified 78: and above the handler row)
-        if (currentPage == "library") scrollFadeHost?.configureFade(true, bottomInsetPx + dp(24), bottomInsetPx / 2) else scrollFadeHost?.configureFade(false, 0, 0)   // simplified 97: the album list runs behind the mini player down to the middle of the navigation bar (soft fade, as Hifi 1.81)   // simplified 49: a plain cut (no fade) right above the queue   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
+        scrollFadeHost?.configureFade(false, 0, 0)   // simplified 97: the album list runs behind the mini player down to the middle of the navigation bar (soft fade, as Hifi 1.81)   // simplified 49: a plain cut (no fade) right above the queue   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
     }
 
     private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)
@@ -5153,6 +5227,10 @@ class MainActivity : Activity() {
 
     /** Hifi 2.73 classic 90: every tab change (Albums / Setting included) fades the same way, not only Now Playing <-> Albums. */
     private fun slideToPage(target: String, slideUp: Boolean = false, slideX: Int = 0) {
+        if (target == "library" && selectedAlbum == null) { slideToPage("player", slideUp, slideX); return }
+        if (target == "library" && currentPage == "player") { openAlbumPopup(); return }
+        if (target == "player" && currentPage == "library") { closeAlbumPopup(); return }
+        if (target == "library" && currentPage == "library") { show("library"); scrollLibraryToTop(); return }   // another album in the open window: the content is swapped, back at the top
         val toLibrary = target == "library"
         val v = pageContentView
         val token = ++pageAnimToken
@@ -5197,7 +5275,7 @@ class MainActivity : Activity() {
     private fun updateHeaderHeight() {
         val bar = headerBar ?: return
         val scanning = ::scanProgress.isInitialized && scanProgress.visibility == View.VISIBLE
-        val h = headerInset + if (currentPage == "library" && !scanning) 0 else dp(HEADER_H_DP)
+        val h = headerInset + dp(HEADER_H_DP)   // simplified 98: the same header on Now Playing and behind the album window
         val lp = bar.layoutParams ?: return
         if (lp.height != h) { lp.height = h; bar.layoutParams = lp }
     }

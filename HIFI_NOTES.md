@@ -1421,3 +1421,8 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 97
 - The solid blurred fill is only the rounded shape of the mini bar; the lists stay visible around and below it (queue down to the screen bottom, album list with a soft fade at the navigation bar).
 - The backdrop of the bar is repositioned after every layout change (the stale position cut the album list in the wrong place in 96).
+
+## Hifi 3.0 simplified 98
+- The opened album is a floating rounded window (pop-up animation) above the mini bar: blur backdrop fill, 1.5dp outline, clipped to the rounded shape; Now Playing and the albums box stay behind/below it. A tap outside or Back closes it.
+- The big cover of the album page is 20% smaller; the rest of the page is unchanged. No mini player any more (the box stays).
+- The header keeps the same height on both pages.
