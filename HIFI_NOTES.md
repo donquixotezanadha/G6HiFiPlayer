@@ -1452,3 +1452,8 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - The mini bar (panel + bar) now lives in the stage, above the full queue page: it stays in front while the page rises / is open (the album window and its scrim are still above it, as before). The full queue page's bottom fade and last-row padding end above the bar, like the small queue.
 - The mini player (hidden since 98) is no longer added to the screen.
 - Covers of the mini bar get the Hi-Res logo (24-bit albums), drawn by the cover (ClassicCoverView.badge), 11dp minimum like the old mini player art.
+
+## Hifi 3.0 simplified 105
+- One window: the full queue (slide up) is now a floating rounded window inside Now Playing, same shape / backdrop / outline as the album window; it rises from behind the mini bar. Nothing of Now Playing (cover, title, controls, list, handler) or the mini bar fades or hides any more, for the queue and for the album window.
+- The queue header no longer jumps to an Album tab; a tap outside the window or Back closes it.
+- Cleanup: mini player card and its views (queueMini*), MiniDragHost, queue origin (Albums tab), SheetBackdropView, riseMini, miniProgressDrawable removed.
