@@ -364,6 +364,17 @@ class MainActivity : Activity() {
             val d = b[1] - centre
             if (d in -dp(80)..dp(80)) handlerLiftDTop = d
         }
+        barBackdrop?.let { bb ->
+            val st = queueStageRef; val cs = queueContentStageRef
+            if (st != null && cs != null && st.height > 0) {
+                val a = IntArray(2); val c = IntArray(2); st.getLocationOnScreen(a); cs.getLocationOnScreen(c)
+                val lp = bb.layoutParams as FrameLayout.LayoutParams
+                val top = a[1] - c[1]
+                if (lp.height != st.height || lp.topMargin != top) { lp.height = st.height; lp.topMargin = top; bb.layoutParams = lp }
+                val edge = (st.height - bottomInsetPx - dp(MINI_H_DP) - dp(8)).toFloat()
+                if (bb.edgeY != edge) { bb.edgeY = edge; bb.invalidate() }
+            }
+        }
         val hostH = queueHostHeight()
         (h.layoutParams as? FrameLayout.LayoutParams)?.let { lp -> val want = hostH + handlerLiftDTop - dp(13); if (lp.bottomMargin != want) { lp.bottomMargin = want; h.layoutParams = lp } }
         for (bar in listOfNotNull<View>(queueMiniCard, albumStrip)) (bar.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> if (bl.bottomMargin != bottomInsetPx) { bl.bottomMargin = bottomInsetPx; bar.layoutParams = bl } }   // simplified 95
@@ -398,7 +409,7 @@ class MainActivity : Activity() {
             if (lp2 != null && lp2.height != queueHostHeight() + dp(4)) { lp2.height = queueHostHeight() + dp(4); s2.layoutParams = lp2 }
             val hl = h2.layoutParams as? FrameLayout.LayoutParams
             if (hl != null && hl.height != queueHostHeight()) { hl.height = queueHostHeight(); h2.layoutParams = hl }
-            queueScrollHost?.configureFade(true, barOutlineTopPx() + dp(4) + dp(2), barOutlineTopPx() + dp(4) - dp(22))   // simplified 95: the rows fade behind the bar   // simplified 51: gone exactly at the bottom edge of the screen (the section reaches 4dp below it), not at the middle of the navigation bar
+            queueScrollHost?.configureFade(true, extra + dp(24), dp(4))   // simplified 96: back to the old cut down to the bottom edge; the bar's solid panel covers the rest   // simplified 51: gone exactly at the bottom edge of the screen (the section reaches 4dp below it), not at the middle of the navigation bar
             if (::queueRows.isInitialized) queueRows.setPadding(0, 0, 0, barOutlineTopPx() + dp(12))
             updateHandlerLift()   // simplified 78: mini player + album list end above the handler row (the lift is measured)
         }
@@ -623,6 +634,24 @@ class MainActivity : Activity() {
             canvas.restoreToCount(save)
         }
     }
+
+    /** simplified 96: the solid blurred panel behind the mini bar: the app backdrop (held still, full stage size) shown only from [edgeY] down, with a short soft top edge. Touches below the edge stop here. */
+    private inner class BarBackdropView(context: Context) : View(context) {
+        var edgeY = 0f
+        private val band = dp(14).toFloat()
+        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
+        override fun draw(canvas: android.graphics.Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            if (h <= 0f) return
+            val save = canvas.saveLayer(0f, 0f, w, h, null)
+            super.draw(canvas)
+            maskPaint.shader = android.graphics.LinearGradient(0f, edgeY, 0f, edgeY + band, intArrayOf(-0x1000000, 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, (edgeY + band).coerceAtMost(h), maskPaint)
+            canvas.restoreToCount(save)
+        }
+        override fun onTouchEvent(event: MotionEvent): Boolean = event.y >= edgeY + band
+    }
+    private var barBackdrop: BarBackdropView? = null
 
     /** simplified 37: closing the full queue is as easy as a short pull: a fling down, or 56dp, or a quick 16dp flick (opening keeps its own rule). */
     private fun shouldCloseQueue(vDown: Float, draggedPx: Float, durationMs: Long): Boolean =
@@ -1059,6 +1088,8 @@ class MainActivity : Activity() {
         queueContentStageRef = contentStage
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeQueueOverlay() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, queueHostHeight(), Gravity.BOTTOM)) }
+        barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable(); visibility = View.GONE }   // simplified 96
+        contentStage.addView(barBackdrop, FrameLayout.LayoutParams(-1, -1, Gravity.TOP))
         queueMiniCard?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }
         universalHandler?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3), Gravity.BOTTOM).apply { bottomMargin = queueHostHeight() - dp(13) }) }
         albumStrip?.let { (it.parent as? ViewGroup)?.removeView(it); contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
@@ -4567,6 +4598,7 @@ class MainActivity : Activity() {
         val wasQueueShown = previousPage == "player"
         queueMiniCard?.visibility = if (which == "library") View.VISIBLE else View.GONE
         albumStrip?.visibility = if (queueShown) View.VISIBLE else View.GONE
+        barBackdrop?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
         universalHandler?.visibility = if (queueShown) View.VISIBLE else View.GONE
         queueMiniHost?.visibility = if (queueShown) View.VISIBLE else View.GONE   // simplified 49: the one queue section lives on Now Playing and Albums only
         if (queueShown && !wasQueueShown && queueProgress <= 0.001f) alignQueue(queueMiniHost, queueScrollView, if (::queueRows.isInitialized) queueRows else null)   // back from another tab: the playing track at the top
@@ -4590,7 +4622,7 @@ class MainActivity : Activity() {
     private fun updateBottomFade() {
         // simplified 48: the album list ends above the queue section: a short soft fade (18dp) that is gone exactly at the top edge of the section
         val hostH = albumQueueHostHeight() + handlerLiftPx() + dp(MINI_H_DP)   // simplified 55: the album list ends above the mini player (simplified 78: and above the handler row)
-        if (currentPage == "library") scrollFadeHost?.configureFade(true, barOutlineTopPx() + dp(10), barOutlineTopPx() - dp(22)) else scrollFadeHost?.configureFade(false, 0, 0)   // simplified 95: the album list runs behind the mini player and fades   // simplified 49: a plain cut (no fade) right above the queue   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
+        scrollFadeHost?.configureFade(false, 0, 0)   // simplified 96: the album list runs down to the screen bottom; the solid panel of the mini player covers it   // simplified 49: a plain cut (no fade) right above the queue   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
     }
 
     private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)

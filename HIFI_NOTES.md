@@ -1414,3 +1414,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - Now Playing: the queue handler + list moved up into the freed slot; one next-song row shows above the bar, the rest fades behind it.
 - Album page: no queue; the album list runs behind the mini player and fades.
 - The outlines are shown in full (no fade at either end).
+
+## Hifi 3.0 simplified 96
+- The lists (queue, album) run down to the screen bottom again; the mini bar has a solid blurred (app backdrop) panel behind it that covers them.
