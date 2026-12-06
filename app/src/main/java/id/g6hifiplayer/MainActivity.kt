@@ -364,17 +364,7 @@ class MainActivity : Activity() {
             val d = b[1] - centre
             if (d in -dp(80)..dp(80)) handlerLiftDTop = d
         }
-        barBackdrop?.let { bb ->
-            val st = queueStageRef; val cs = queueContentStageRef
-            if (st != null && cs != null && st.height > 0) {
-                val a = IntArray(2); val c = IntArray(2); st.getLocationOnScreen(a); cs.getLocationOnScreen(c)
-                val lp = bb.layoutParams as FrameLayout.LayoutParams
-                val top = a[1] - c[1]
-                if (lp.height != st.height || lp.topMargin != top) { lp.height = st.height; lp.topMargin = top; bb.layoutParams = lp }
-                val edge = (st.height - bottomInsetPx - dp(MINI_H_DP) - dp(8)).toFloat()
-                if (bb.edgeY != edge) { bb.edgeY = edge; bb.invalidate() }
-            }
-        }
+        updateBarBackdrop()
         val hostH = queueHostHeight()
         (h.layoutParams as? FrameLayout.LayoutParams)?.let { lp -> val want = hostH + handlerLiftDTop - dp(13); if (lp.bottomMargin != want) { lp.bottomMargin = want; h.layoutParams = lp } }
         for (bar in listOfNotNull<View>(queueMiniCard, albumStrip)) (bar.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> if (bl.bottomMargin != bottomInsetPx) { bl.bottomMargin = bottomInsetPx; bar.layoutParams = bl } }   // simplified 95
@@ -384,6 +374,20 @@ class MainActivity : Activity() {
             if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(16), dp(5), dp(16), dp(MINI_H_DP) + dp(12))
             updateBottomFade()
         }
+    }
+    /** simplified 97: places the backdrop of the mini bar (full stage size, from the stage top) and the rounded shape of the bar; runs after every layout change (the header height differs between the pages). */
+    private fun updateBarBackdrop() {
+        val bb = barBackdrop ?: return
+        val st = queueStageRef; val cs = queueContentStageRef
+        if (st == null || cs == null || st.height <= 0 || cs.height <= 0) return
+        val a = IntArray(2); val c = IntArray(2); st.getLocationOnScreen(a); cs.getLocationOnScreen(c)
+        val lp = bb.layoutParams as FrameLayout.LayoutParams
+        val top = a[1] - c[1]
+        if (lp.height != st.height || lp.topMargin != top) { lp.height = st.height; lp.topMargin = top; bb.layoutParams = lp }
+        // bar slot: bottom = contentStage bottom - inset; the shape is inset 6dp at the top and bottom (as the outline)
+        val slotBottom = (cs.bottom - cs.top) - bottomInsetPx + (c[1] - a[1])
+        val bt = (slotBottom - dp(MINI_H_DP) + dp(6)).toFloat(); val bbm = (slotBottom - dp(6)).toFloat()
+        if (bb.barTop != bt || bb.barBottom != bbm) { bb.barTop = bt; bb.barBottom = bbm; bb.invalidate() }
     }
     private var liftSig = Int.MIN_VALUE
     private var topInfoView: View? = null
@@ -635,21 +639,26 @@ class MainActivity : Activity() {
         }
     }
 
-    /** simplified 96: the solid blurred panel behind the mini bar: the app backdrop (held still, full stage size) shown only from [edgeY] down, with a short soft top edge. Touches below the edge stop here. */
+    /** simplified 97: the solid blurred fill of the mini bar: the app backdrop (held still, full stage size) shown ONLY inside the rounded shape of the bar's outline; around and below it the lists stay visible. */
     private inner class BarBackdropView(context: Context) : View(context) {
-        var edgeY = 0f
-        private val band = dp(14).toFloat()
-        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
+        var barTop = 0f
+        var barBottom = 0f
+        private val erase = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT); color = -0x1000000 }
+        private val rect = android.graphics.RectF()
+        private val outside = android.graphics.Path()
         override fun draw(canvas: android.graphics.Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
-            if (h <= 0f) return
+            if (h <= 0f || barBottom <= barTop) return
             val save = canvas.saveLayer(0f, 0f, w, h, null)
             super.draw(canvas)
-            maskPaint.shader = android.graphics.LinearGradient(0f, edgeY, 0f, edgeY + band, intArrayOf(-0x1000000, 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, 0f, w, (edgeY + band).coerceAtMost(h), maskPaint)
+            rect.set(dp(16).toFloat(), barTop, w - dp(16), barBottom)
+            outside.reset(); outside.fillType = android.graphics.Path.FillType.EVEN_ODD
+            outside.addRect(0f, 0f, w, h, android.graphics.Path.Direction.CW)
+            outside.addRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
+            canvas.drawPath(outside, erase)   // everything outside the bar's rounded shape is erased
             canvas.restoreToCount(save)
         }
-        override fun onTouchEvent(event: MotionEvent): Boolean = event.y >= edgeY + band
+        override fun onTouchEvent(event: MotionEvent): Boolean = event.y >= barTop && event.y <= barBottom && event.x >= dp(16) && event.x <= width - dp(16)
     }
     private var barBackdrop: BarBackdropView? = null
 
@@ -1086,7 +1095,7 @@ class MainActivity : Activity() {
         scrollFadeHost = fadeHost
         contentStage.addView(fadeHost, FrameLayout.LayoutParams(-1, -1))
         queueContentStageRef = contentStage
-        contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeQueueOverlay() }
+        contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeQueueOverlay(); updateBarBackdrop() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, queueHostHeight(), Gravity.BOTTOM)) }
         barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable(); visibility = View.GONE }   // simplified 96
         contentStage.addView(barBackdrop, FrameLayout.LayoutParams(-1, -1, Gravity.TOP))
@@ -4599,6 +4608,7 @@ class MainActivity : Activity() {
         queueMiniCard?.visibility = if (which == "library") View.VISIBLE else View.GONE
         albumStrip?.visibility = if (queueShown) View.VISIBLE else View.GONE
         barBackdrop?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
+        handler.post { updateBarBackdrop() }
         universalHandler?.visibility = if (queueShown) View.VISIBLE else View.GONE
         queueMiniHost?.visibility = if (queueShown) View.VISIBLE else View.GONE   // simplified 49: the one queue section lives on Now Playing and Albums only
         if (queueShown && !wasQueueShown && queueProgress <= 0.001f) alignQueue(queueMiniHost, queueScrollView, if (::queueRows.isInitialized) queueRows else null)   // back from another tab: the playing track at the top
@@ -4622,7 +4632,7 @@ class MainActivity : Activity() {
     private fun updateBottomFade() {
         // simplified 48: the album list ends above the queue section: a short soft fade (18dp) that is gone exactly at the top edge of the section
         val hostH = albumQueueHostHeight() + handlerLiftPx() + dp(MINI_H_DP)   // simplified 55: the album list ends above the mini player (simplified 78: and above the handler row)
-        scrollFadeHost?.configureFade(false, 0, 0)   // simplified 96: the album list runs down to the screen bottom; the solid panel of the mini player covers it   // simplified 49: a plain cut (no fade) right above the queue   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
+        if (currentPage == "library") scrollFadeHost?.configureFade(true, bottomInsetPx + dp(24), bottomInsetPx / 2) else scrollFadeHost?.configureFade(false, 0, 0)   // simplified 97: the album list runs behind the mini player down to the middle of the navigation bar (soft fade, as Hifi 1.81)   // simplified 49: a plain cut (no fade) right above the queue   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
     }
 
     private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)

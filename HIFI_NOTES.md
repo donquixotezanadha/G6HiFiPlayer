@@ -1417,3 +1417,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 96
 - The lists (queue, album) run down to the screen bottom again; the mini bar has a solid blurred (app backdrop) panel behind it that covers them.
+
+## Hifi 3.0 simplified 97
+- The solid blurred fill is only the rounded shape of the mini bar; the lists stay visible around and below it (queue down to the screen bottom, album list with a soft fade at the navigation bar).
+- The backdrop of the bar is repositioned after every layout change (the stale position cut the album list in the wrong place in 96).
