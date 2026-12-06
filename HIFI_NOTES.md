@@ -1446,3 +1446,9 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - Albums box (Now Playing mini bar): the arrow tile on the right is gone. The row now reaches the right edge of the rounded outline and the covers fade out over 20dp (was 12) with a smooth ease curve, gone exactly at that edge; the last cover rests clear of the fade zone.
 - Queue: the bottom fade (28dp) now ends 4dp above the outline of the mini bar (before it lay under the bar, so rows showed beside it); list bottom padding raised so the last row scrolls clear of the fade.
 - Mini bar +10% in height: card 74 -> 81dp (outline 69), covers / mini player art 47 -> 52dp, pitch 64, mini player play button 40x44 -> 44x48.
+
+## Hifi 3.0 simplified 104
+- Now Playing: the controls are 14dp higher (28 -> 14dp under the counters / info line); the room under them grows by the same 14dp, so the title group stays. The queue group (list + handler + arrow) rises by 14dp too (QUEUE_ABOVE_BAR_DP 46 -> 60), so the gap controls -> arrow stays as it was. GROUP_RISE_DP in the companion object.
+- The mini bar (panel + bar) now lives in the stage, above the full queue page: it stays in front while the page rises / is open (the album window and its scrim are still above it, as before). The full queue page's bottom fade and last-row padding end above the bar, like the small queue.
+- The mini player (hidden since 98) is no longer added to the screen.
+- Covers of the mini bar get the Hi-Res logo (24-bit albums), drawn by the cover (ClassicCoverView.badge), 11dp minimum like the old mini player art.

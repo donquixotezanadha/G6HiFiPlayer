@@ -324,7 +324,7 @@ class MainActivity : Activity() {
     /** simplified 58: from the old section top to the top of the LIST (pad 10 + handle row 11 + gap 10): the universal queue is only the list now; handlers belong to the pages. */
     private val LIST_TOP_DP = 26   // simplified 85: 31 -> 26: the list rises 5dp towards the handler (the full page keeps its look: see FULL_LIST_DROP_DP and its list margin)
     /** simplified 95: the mini bar (box / mini player) sits at the bottom, above the navigation bar, in front of everything. Its outline top (from the screen bottom), and the real queue host: ONE next-song row above the bar, the rest runs behind it and fades. */
-    private val QUEUE_ABOVE_BAR_DP = 46
+    private val QUEUE_ABOVE_BAR_DP = 46 + GROUP_RISE_DP
     private fun barOutlineTopPx() = bottomInsetPx + dp(MINI_H_DP) - dp(6)
     private fun queueHostHeight() = barOutlineTopPx() + dp(QUEUE_ABOVE_BAR_DP)
     private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx - dp(LIST_TOP_DP)
@@ -339,7 +339,7 @@ class MainActivity : Activity() {
         return LinearLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP)).apply { topMargin = -(extra / 2); bottomMargin = -(extra - extra / 2) }
     }
     private val HANDLE_UP_DP = 12   // simplified 68: extra invisible touch area above the handler zone on Now Playing
-    private val CONTROL_UP_DP = 4   // simplified 72: controls 4dp higher: the title group, More album and the list stay exactly where they were (the 4dp go to the gap below the controls)
+    private val CONTROL_UP_DP = 4 + GROUP_RISE_DP   // simplified 72: controls 4dp higher: the title group, More album and the list stay exactly where they were (the 4dp go to the gap below the controls)
     private val QUEUE_SHRINK_DP = 30   // simplified 79: queue group (list + handler row + arrow) 10dp lower: the queue area is 10dp smaller, its bottom stays, everything above follows (Android 9 has no gesture area at the bottom)   // simplified 61: 8 -> 12 (another 4dp); 60: 8, 59: 4; was simplified 60: 4 -> 8 (another 4dp); 59: 4
     private val HANDLE_ROW_DP = 11          // simplified 53: the handle row of the queue = a third of the old 34dp
     private val SECTION_SHRINK_DP = 34 - 11   // the freed 23dp: the cut above the queue moves down by this much (the list itself stays where it is)
@@ -382,7 +382,7 @@ class MainActivity : Activity() {
         if (st == null || cs == null || st.height <= 0 || cs.height <= 0) return
         val a = IntArray(2); val c = IntArray(2); st.getLocationOnScreen(a); cs.getLocationOnScreen(c)
         val lp = bb.layoutParams as FrameLayout.LayoutParams
-        val top = a[1] - c[1]
+        val top = if (bb.parent === st) 0 else a[1] - c[1]   // simplified 104: the panel lives in the stage now
         if (lp.height != st.height || lp.topMargin != top) { lp.height = st.height; lp.topMargin = top; bb.layoutParams = lp }
         albumPopupBg?.let { pb ->
             val q = pb.layoutParams as FrameLayout.LayoutParams
@@ -519,7 +519,7 @@ class MainActivity : Activity() {
     private fun updateQueueFullFade() {
         // the same fade as the Album tab (full strength mini-player-height + 24dp above the bottom, gone at the middle of the navigation bar); the last row can scroll clear of it
         applyQueueFullFade()
-        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(12) + dp(10) + bottomInsetPx)   // simplified 33: exactly the end of the small queue (updateQueueExtent)
+        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, barOutlineTopPx() + dp(36))   // simplified 104: same end as the small queue (above the bar)   // simplified 33: exactly the end of the small queue (updateQueueExtent)
     }
 
     /** The fade of the queue page stays where the fade of the small queue is at p = 0 (same strength, held on the screen) and grows into the Album tab's fade at p = 1. */
@@ -538,7 +538,7 @@ class MainActivity : Activity() {
         val small = dp(34) + bottomInsetPx
         val album = small   // simplified 33: the page keeps the fade of the small queue (the last rows read clearly)
         host.fadeShift = (queueFullOverlay?.translationY ?: 0f).toInt()
-        host.configureFade(true, (small + (album - small) * queueProgress).toInt(), 0)   // simplified 51: gone at the bottom edge of the screen
+        host.configureFade(true, barOutlineTopPx() + dp(4) + dp(28), barOutlineTopPx() + dp(4))   // simplified 104: the bar stays in front of the page: the fade ends 4dp above its outline (same as the small queue)   // simplified 51: gone at the bottom edge of the screen
         host.invalidate()
     }
 
@@ -1157,8 +1157,7 @@ class MainActivity : Activity() {
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeQueueOverlay(); updateBarBackdrop() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, queueHostHeight(), Gravity.BOTTOM)) }
         barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable(); visibility = View.GONE }   // simplified 96
-        contentStage.addView(barBackdrop, FrameLayout.LayoutParams(-1, -1, Gravity.TOP))
-        queueMiniCard?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }
+        // simplified 104: the mini player is not on the screen any more (hidden since 98); the bar and its panel live in the stage, above the full queue page (see below)
         universalHandler?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3), Gravity.BOTTOM).apply { bottomMargin = queueHostHeight() - dp(13) }) }
         // simplified 98: the album window (above the queue, under the bar): scrim (a tap outside closes), the window: backdrop fill + scroll with the album page + the 1.5dp outline
         run {
@@ -1177,7 +1176,7 @@ class MainActivity : Activity() {
             popup.addView(outline, FrameLayout.LayoutParams(-1, -1))
             albumPopup = popup
         }
-        albumStrip?.let { (it.parent as? ViewGroup)?.removeView(it); contentStage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
+        albumStrip?.let { (it.parent as? ViewGroup)?.removeView(it) }   // simplified 104: added to the stage below
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
         val stage = FrameLayout(this).apply { setBackgroundColor(if (lightTheme) LIGHT_SURFACE else DARK_SURFACE) }
@@ -1190,9 +1189,12 @@ class MainActivity : Activity() {
         queueStageRef = stage
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
+        // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
+        queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }   // simplified 33: over the page AND the (empty) header bar so its top can sit 20dp higher
+        barBackdrop?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1, Gravity.TOP)) }
+        albumStrip?.let { stage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
         albumScrim?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         albumPopup?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1).apply { topMargin = (statusBarInset - dp(2)).coerceAtLeast(0); bottomMargin = bottomInsetPx + dp(MINI_H_DP) }) }
-        queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }   // simplified 33: over the page AND the (empty) header bar so its top can sit 20dp higher
         // Build 1.55: in Classic the page draws behind the (transparent) Android navigation bar; the app's own bottom bar
         // is lifted by the real bar height so its buttons stay tappable.
         stage.setOnApplyWindowInsetsListener { _, insets ->
@@ -1639,7 +1641,7 @@ class MainActivity : Activity() {
         queueSectionView!!.addOnLayoutChangeListener(liftListener)
         handler.post { queueMiniHost?.addOnLayoutChangeListener(liftListener) }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
-        queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
+        queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP) + dp(GROUP_RISE_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
         bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = (4.5f * resources.displayMetrics.density).toInt() })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
         updateQueueExtent()
 
@@ -2036,6 +2038,7 @@ class MainActivity : Activity() {
     /** Hifi 2.62: cover with its rounded corners drawn by the view itself (clip path), so it is never square, not even for a frame. */
     private class ClassicCoverView(context: Context) : ImageView(context) {
         var radiusPx = 0f
+        var badge: android.graphics.drawable.Drawable? = null   // simplified 104: the Hi-Res logo of the mini bar covers (drawn by the cover, so the ripple foreground stays)
         private val clip = android.graphics.Path()
         override fun onDraw(canvas: android.graphics.Canvas) {
             clip.reset()
@@ -2043,6 +2046,7 @@ class MainActivity : Activity() {
             val save = canvas.save()
             canvas.clipPath(clip)
             super.onDraw(canvas)
+            badge?.let { b -> b.setBounds(0, 0, width, height); b.draw(canvas) }
             canvas.restoreToCount(save)
         }
     }
@@ -2579,7 +2583,9 @@ class MainActivity : Activity() {
             val first = entries.firstOrNull()?.value ?: return View(this)
             val (namedArtist, namedAlbum) = names[key] ?: ("" to key)
             val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
+            val hiRes = entries.any { (it.value.bitDepth ?: 0) >= 24 }
             val cell = ClassicCoverView(this).apply {
+                if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(11).toFloat())   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
                 radiusPx = dp(6).toFloat()   // simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, 6)
@@ -5609,6 +5615,7 @@ class MainActivity : Activity() {
         private const val COVER_RAISE_DP_OLD = 18   // classic 8 lift
         private const val COVER_RAISE_STEP_DP = 12   // Hifi 2.73 classic 9: 12dp more lift on top of classic 8
         private const val META_RAISE_DP = 16   // Hifi 2.73 classic 5: title block 13dp lower (was 16)   // Hifi 1.50: how much higher title / artist / album / logo sit above the progress bar
+        private const val GROUP_RISE_DP = 14   // simplified 104: the controls (28 -> 14dp under the counters) and the queue group (list + handler + arrow) rise by this much; the title group stays
         private const val STACK_BOTTOM_PAD_DP = 0   // simplified 35: 4 -> 0 = the whole Now Playing column (title, Hi-Res, dots, progress, controls, queue) 4dp lower; the cover stays
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
         private const val DOCK_GAP_DP = 14
