@@ -1,4 +1,4 @@
-name: Hifi 3.0 simplified 105 - one Now Playing window: floating queue
+name: Hifi 3.0 simplified 105 - one Now Playing window, floating queue
 
 on:
   workflow_dispatch:
