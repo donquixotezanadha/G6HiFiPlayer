@@ -1399,3 +1399,8 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 92 (versionCode 472), from 91
 - Bug (found by the user): on the album page one row at a FIXED screen position (changes with the scroll) lost its title / info line (number and "+" stayed, still tappable). Suspect: the rounded cut of the list above the mini player used canvas.clipPath with a path difference (since build 80/81). Now the list is drawn into a layer and the rounded hole is erased with DST_OUT (no clip path).
+
+## Hifi 3.0 simplified 93 (versionCode 473), from 92 (92 = the last build WITH the Album tab)
+- The Album tab is gone as a destination: the only way to an album is a cover in the Now Playing box. The box (mini bar) holds EVERY album, scrolls without end (only the covers near the screen exist: AlbumStripScroller keeps a TreeMap of live covers). Order: next album, one album of the artist, 2 suggestions, other albums of the artist, the rest, the playing album last. With no track chosen yet it still lists all albums.
+- The box itself and the arrow have no touch function any more (the arrow is kept for later). A tap on a cover opens the album page (mini player visible only there); Back from an album goes straight to Now Playing (to the previous album first when albums were opened from inside an album).
+- A rescan or a folder pick no longer jumps to the (hidden) album grid unless the library is empty; the row does not jump back to its start at every new song of the same album.

@@ -2176,7 +2176,6 @@ class MainActivity : Activity() {
     private var albumStripCovers: AlbumStripScroller? = null
     private var albumStripSig: String? = null
     private var albumStripMore: View? = null
-    private var albumFromPlayer = false   // simplified 90: the open album was entered from the Now Playing box: Back goes straight to Now Playing
 
     /**
      * simplified 86: the covers of the Now Playing box scroll sideways by the finger (free, no snapping). A cover that reaches the left end does not leave: it STAYS at the first cover's
@@ -2188,7 +2187,9 @@ class MainActivity : Activity() {
         private val coverW = dp(45)
         private val tileW = dp(26)
         private val tileGap = dp(12)
-        private var items: List<View> = emptyList()
+        private var count = 0
+        private var factory: ((Int) -> View)? = null
+        private val live = java.util.TreeMap<Int, View>()   // simplified 93: only the covers near the screen exist (the row holds ALL albums)
         private var scrollPx = 0f
         private var maxScroll = 0
         private val scroller = android.widget.OverScroller(ctx)
@@ -2223,21 +2224,38 @@ class MainActivity : Activity() {
             albumStripMore?.let { m -> if (m.parent === this) super.drawChild(canvas, m, getDrawingTime()) }
         }
 
-        fun setItems(list: List<View>) {
+        fun setItems(n: Int, make: (Int) -> View) {
             scroller.abortAnimation()
-            items = list; scrollPx = 0f
+            for (v in live.values) removeView(v)
+            live.clear()
+            count = n; factory = make; scrollPx = 0f
             recompute(); place()
         }
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); recompute(); place() }
 
         private fun recompute() {
-            maxScroll = if (items.isEmpty() || width <= 0) 0 else ((items.size - 1) * pitch + coverW - (width - tileW - tileGap)).coerceAtLeast(0)
+            maxScroll = if (count == 0 || width <= 0) 0 else ((count - 1) * pitch + coverW - (width - tileW - tileGap)).coerceAtLeast(0)
         }
 
         /** The covers are placed by translation: a cover at the left end stays at x = 0 and sinks into the pile. */
         private fun place() {
-            for ((i, v) in items.withIndex()) {
+            val make = factory
+            if (make != null && count > 0 && width > 0) {
+                // the covers that can be seen: the pile at the left (it fades out after about 3 covers) up to the right edge; two more on each side stay ready
+                val lo = (Math.floor((scrollPx / pitch - 3.5f).toDouble()).toInt() - 1).coerceAtLeast(0)
+                val hi = (Math.ceil(((scrollPx + width) / pitch).toDouble()).toInt() + 1).coerceAtMost(count - 1)
+                val gone = live.keys.filter { it < lo || it > hi }
+                for (k in gone) { live.remove(k)?.let { removeView(it) } }
+                for (i in lo..hi) {
+                    if (live.containsKey(i)) continue
+                    val v = make(i)
+                    val pos = live.headMap(i).size   // covers stay sorted by number (later = on top); the arrow is the last child
+                    addView(v, pos, FrameLayout.LayoutParams(dp(45), dp(45), Gravity.START or Gravity.CENTER_VERTICAL))
+                    live[i] = v
+                }
+            }
+            for ((i, v) in live) {
                 val p = i * pitch - scrollPx
                 if (p >= 0f) { v.translationX = p; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f; v.visibility = View.VISIBLE }
                 else {
@@ -2317,9 +2335,7 @@ class MainActivity : Activity() {
                 background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
                 setPadding(dp(26), dp(12), dp(26), dp(12))   // after the background, as the mini player (the inset would replace it)
             }
-            isClickable = true; isFocusable = true
-            contentDescription = "Albums"
-            setOnClickListener { slideToPage("library", slideX = 1) }   // touching the box = the album list (the page slides left, as the album button / swipe)
+            contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
         val strip = AlbumStripScroller(this)
         albumStripCovers = strip
@@ -2332,9 +2348,7 @@ class MainActivity : Activity() {
             themed {
                 imageTintList = ColorStateList.valueOf(ICON_SOFT)   // simplified 87: no tile background: only the arrow; the covers fade out flat before it (see AlbumStripScroller.dispatchDraw)
             }
-            contentDescription = "More albums"
-            isClickable = true; isFocusable = true
-            setOnClickListener { slideToPage("library", slideX = 1) }
+            contentDescription = "More albums"   // simplified 93: no function for now (kept on purpose)
         }
         albumStripMore = more
         albumStrip = card
@@ -2352,27 +2366,28 @@ class MainActivity : Activity() {
             groupCacheGrouped = g; groupCacheAlbums = a; groupCacheNames = n; groupCacheTracks = tracks
         }
         val cur = tracks.getOrNull(currentIndex)
-        val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + paletteVersion + "|" + currentIndex + "|" + playbackOrder.hashCode() + "|" + autoNextAlbum
+        val sig = (cur?.folder ?: "none") + "|" + System.identityHashCode(tracks) + "|" + paletteVersion + "|" + playbackOrder.hashCode() + "|" + autoNextAlbum   // simplified 93: not the track number, so the row does not jump back to the start at every new song of the same album
         if (sig == albumStripSig) return
         albumStripSig = sig
-        strip.removeAllViews()
         val moreLp = FrameLayout.LayoutParams(dp(26), dp(45), Gravity.END or Gravity.CENTER_VERTICAL)
-        if (cur == null) {
-            strip.setItems(emptyList())
-            albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) }
+        fun ensureMore() { albumStripMore?.let { m -> if (m.parent !== strip) { (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) } } }   // last child = on top of the covers
+        if (tracks.isEmpty()) {
+            strip.setItems(0) { View(this) }
+            ensureMore()
             return
         }
         val names = groupCacheNames
         val grouped = groupCacheGrouped
-        val artist = names[cur.folder]?.first.orEmpty().ifBlank { cur.artist }.trim()
-        val rest = groupCacheAlbums.filter { it != cur.folder }
+        val curFolder = cur?.folder.orEmpty()   // simplified 93: with no track chosen yet the row still holds every album (it is the only way to the albums)
+        val artist = if (cur == null) "" else names[cur.folder]?.first.orEmpty().ifBlank { cur.artist }.trim()
+        val rest = groupCacheAlbums.filter { it != curFolder }
         val sameArtist = if (artist.isBlank()) emptyList() else rest.filter { names[it]?.first.orEmpty().trim().equals(artist, true) }
-        val suggestions = rest.sortedBy { (it + cur.folder).hashCode() }
+        val suggestions = rest.sortedBy { (it + curFolder).hashCode() }
         // the rule of the box: 1) the album that plays by itself when this one ends (queued by the user, or the next album of the grid when "Play album" was used),
         // 2) one more album of the same artist (if there is one), 3) suggestions for the next two places (all three when there is no artist album);
-        // then (simplified 86, up to 8 albums) the other albums of the artist, then more suggestions
+        // then (simplified 93, the Album tab is gone: the row holds EVERY album) the other albums of the artist, then all the other albums, the playing album last
         val picks = ArrayList<String>()
-        run {
+        if (cur != null) run {
             val at = playbackOrder.indexOf(currentIndex).coerceAtLeast(0)
             val queued = playbackOrder.drop(at + 1).firstNotNullOfOrNull { i -> tracks.getOrNull(i)?.folder?.takeIf { it != cur.folder } }
             val next = queued ?: if (autoNextAlbum) groupCacheAlbums.indexOf(cur.folder).let { pos -> if (pos >= 0) groupCacheAlbums.getOrNull(pos + 1) else null } else null
@@ -2380,13 +2395,12 @@ class MainActivity : Activity() {
         }
         sameArtist.firstOrNull { it !in picks }?.let { picks.add(it) }
         for (k in suggestions) { if (picks.size >= 4) break; if (k !in picks) picks.add(k) }
-        for (k in sameArtist) { if (picks.size >= 10) break; if (k !in picks) picks.add(k) }
-        for (k in suggestions) { if (picks.size >= 10) break; if (k !in picks) picks.add(k) }
-        if (picks.isEmpty()) picks.add(cur.folder)
-        val cells = ArrayList<View>()
-        for (key in picks) {
+        for (k in sameArtist) { if (k !in picks) picks.add(k) }
+        for (k in suggestions) { if (k !in picks) picks.add(k) }
+        if (cur != null) picks.add(cur.folder)
+        fun makeCell(key: String): View {
             val entries = grouped[key].orEmpty()
-            val first = entries.firstOrNull()?.value ?: continue
+            val first = entries.firstOrNull()?.value ?: return View(this)
             val (namedArtist, namedAlbum) = names[key] ?: ("" to key)
             val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
             val cell = ImageView(this).apply {
@@ -2399,7 +2413,6 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     albumBackStack.clear()
                     selectedAlbum = key
-                    albumFromPlayer = true
                     albumPageScrollY = 0
                     renderLibrary()
                     slideToPage("library", slideX = 1)   // straight into that album's songs
@@ -2412,11 +2425,10 @@ class MainActivity : Activity() {
                 }
             }
             loadArtworkInto(cell, first)
-            strip.addView(cell, FrameLayout.LayoutParams(dp(45), dp(45), Gravity.START or Gravity.CENTER_VERTICAL))
-            cells.add(cell)
+            return cell
         }
-        albumStripMore?.let { m -> (m.parent as? ViewGroup)?.removeView(m); strip.addView(m, moreLp) }   // last child = on top of the covers
-        strip.setItems(cells)
+        strip.setItems(picks.size) { i -> makeCell(picks[i]) }
+        ensureMore()
     }
 
     private fun makeMiniPlayer() {
@@ -2564,7 +2576,7 @@ class MainActivity : Activity() {
             getPreferences(MODE_PRIVATE).edit().putString("music_tree_uri", uri.toString()).apply()
             try { File(cacheDir, "library-cache.json").delete() } catch (_: Exception) { }
             visibleTrackLimit = 80
-            scanMusicFolder(uri); show("library"); return
+            scanMusicFolder(uri); if (tracks.isEmpty()) show("library"); return
         }
     }
 
@@ -2809,7 +2821,7 @@ class MainActivity : Activity() {
 
     private fun scanMusicFolder(uri: Uri) {
         // Scanning is a library workflow: move to Albums first so progress and newly found art are visible.
-        show("library")
+        if (tracks.isEmpty()) show("library")   // simplified 93: with the Album tab gone, a rescan of an existing library stays where the user is
         scanGeneration++
         libraryNeedsFolder = false
         recordDiagnostic("SCAN_START uri=$uri")
@@ -2976,6 +2988,7 @@ class MainActivity : Activity() {
     private fun renderLibrary() {
         if (!::albumRows.isInitialized) return
         updateHeaderBack()
+        updateAlbumStrip()   // simplified 93: the albums row of Now Playing follows the library (a scan, a cache load)
         albumPlayingMarks.clear()
         albumRows.removeAllViews()
         if (tracks.isEmpty()) {
@@ -3097,7 +3110,6 @@ class MainActivity : Activity() {
                 contentDescription = "Open songs in album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {
                     albumBackStack.clear()
-                    albumFromPlayer = false
                     swapAlbumView(true) {
                         selectedAlbum = album
                         albumPageScrollY = 0
@@ -5181,14 +5193,11 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (queueProgress > 0.001f) { animateQueue(0f); return }   // simplified 27: Back closes the full queue first
         if (currentPage == "library" && selectedAlbum != null) {
-            if (albumFromPlayer) {   // simplified 90: opened from the Now Playing box = Back returns straight to Now Playing; the grid is ready again behind it
-                albumFromPlayer = false
-                albumBackStack.clear()
+            if (albumBackStack.isEmpty()) {   // simplified 93: albums are only opened from the Now Playing box (no Album tab): Back returns straight to Now Playing
                 slideToPage("player", slideX = -1)
-                handler.postDelayed({ if (currentPage == "player") { selectedAlbum = null; renderLibrary() } }, 400L)
                 return
             }
-            goBackFromAlbum()
+            goBackFromAlbum()   // albums opened from inside an album (other albums of the artist): Back goes to the previous album first
             return
         }
         if (currentPage != "player") {
