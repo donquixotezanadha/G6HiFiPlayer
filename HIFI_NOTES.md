@@ -1520,3 +1520,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 123
 - Full queue list: soft fade (28dp) at the bottom edge instead of a sharp cut; rows padded 32dp so the last row scrolls clear.
+
+## Hifi 3.0 simplified 124
+- Full queue list invisible in 123 (layer in EdgeCutLayout): replaced by the scroll view own 28dp bottom fading edge.

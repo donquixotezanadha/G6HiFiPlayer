@@ -544,7 +544,7 @@ class MainActivity : Activity() {
         val host = queueFullHost ?: return
         host.fadeShift = 0
         host.configureFade(false, 0, 0)
-        host.configureSoft(dp(28))   // simplified 123: soft fade at the bottom edge of the list (same 28dp band/curve as the small queue)
+        host.configureSoft(0)   // simplified 124: the fade is the scroll view's own fading edge (the EdgeCutLayout layer made the list invisible in 123)
         host.invalidate()
     }
 
@@ -724,6 +724,9 @@ class MainActivity : Activity() {
 
     /** simplified 36: the list of the full queue page; at its very top a pull down takes the whole page down with the finger (the list is pulled down, the page closes), as the swipe on the header does. */
     private inner class QueueFullScrollView(context: Context) : ScrollView(context) {
+        init { isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(28)) }
+        override fun getTopFadingEdgeStrength(): Float = 0f
+        override fun getBottomFadingEdgeStrength(): Float = 1f
         private var downX = 0f
         private var downY = 0f
         private var takeY = 0f
