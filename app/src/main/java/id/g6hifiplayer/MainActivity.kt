@@ -551,9 +551,9 @@ class MainActivity : Activity() {
     private fun frontQueueAlpha(): Float = (1f - queueProgress * 3f).coerceIn(0f, 1f)
 
     private fun queueOffsetPx(): Float {
-        val ov = queueFullOverlay   // simplified 105: the window rises from behind the bar by about half of its height
+        val ov = queueFullOverlay   // simplified 120: the window unrolls out of the top of the mini bar over its whole height
         val h = ov?.height ?: 0
-        return if (h <= 0) dp(300).toFloat() else (h * 0.55f).coerceAtLeast(dp(200).toFloat())
+        return if (h <= 0) dp(400).toFloat() else h.toFloat()
     }
 
     /** p = 0: Now Playing, p = 1: the full queue. Everything follows p (the finger while dragging): Now Playing and its cover fade out, the queue page fades in and rises a little. */
@@ -566,7 +566,7 @@ class MainActivity : Activity() {
             placeQueueOverlay()
             it.visibility = if (v > 0.001f) View.VISIBLE else View.INVISIBLE   // INVISIBLE (not GONE): it stays laid out, so its scroll position can be set before it shows
             // simplified 105: a floating window: it rises 1:1 with the finger from behind the mini bar and fades in; Now Playing and the bar stay exactly as they are
-            it.alpha = (v * 3f).coerceIn(0f, 1f)
+            it.alpha = 1f   // simplified 120: no fade; the window is cut at the top of the mini bar (QueueWindowView) and rises out of it
             it.translationY = (1f - v) * queueOffsetPx()
             if (wasHidden && v > 0.001f) updateBarBackdrop()
             // simplified 119: while the full queue shows, the queue of Now Playing (list, handler, Clear) is hidden, so no piece of it can peek out above the bar
@@ -626,6 +626,8 @@ class MainActivity : Activity() {
             r.set(dp(16).toFloat(), dp(6).toFloat(), width - dp(16).toFloat(), height - dp(6).toFloat())
             shape.reset(); shape.addRoundRect(r, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
             val n = canvas.save()
+            // simplified 120: the part of the window that is still below the top of the mini bar is cut off (the window rises out of the bar, it does not slide in from the screen bottom)
+            if (translationY > 0f) canvas.clipRect(0f, 0f, width.toFloat(), (height - translationY).coerceAtLeast(0f))
             canvas.clipPath(shape)
             super.dispatchDraw(canvas)
             canvas.restoreToCount(n)

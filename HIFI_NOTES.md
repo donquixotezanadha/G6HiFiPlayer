@@ -1508,3 +1508,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 119 (versionCode 502)
 - While the full queue window shows, the queue of Now Playing (small list, handler arrow + "List queue", front Clear) is hidden: alpha 1 - 3 x progress (gone by a third of the way up), back when the window closes. A piece of the small list was peeking out in the gap above the mini bar.
+
+## Hifi 3.0 simplified 120 (versionCode 503)
+- Full queue slide (animation only): the window is cut at the top edge of the mini bar and rises out of it (no fade, no slide in from the screen bottom). Travel = the whole window height (1:1 with the finger). QueueWindowView clips to (height - translationY).
