@@ -568,6 +568,8 @@ class MainActivity : Activity() {
             // simplified 105: a floating window: it rises 1:1 with the finger from behind the mini bar and fades in; Now Playing and the bar stay exactly as they are
             it.alpha = 1f   // simplified 120: no fade; the window is cut at the top of the mini bar (QueueWindowView) and rises out of it
             it.translationY = (1f - v) * queueOffsetPx()
+            // simplified 121: the cut at the top of the mini bar is a clip BOUNDS property (updated with the translation on every frame); the clip inside dispatchDraw (build 120) was recorded once with a stale value and the window stayed invisible
+            it.clipBounds = if (it.translationY > 0.5f) android.graphics.Rect(0, 0, it.width, (it.height - it.translationY).toInt().coerceAtLeast(0)) else null
             if (wasHidden && v > 0.001f) updateBarBackdrop()
             // simplified 119: while the full queue shows, the queue of Now Playing (list, handler, Clear) is hidden, so no piece of it can peek out above the bar
             val fa = frontQueueAlpha()
@@ -627,7 +629,6 @@ class MainActivity : Activity() {
             shape.reset(); shape.addRoundRect(r, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
             val n = canvas.save()
             // simplified 120: the part of the window that is still below the top of the mini bar is cut off (the window rises out of the bar, it does not slide in from the screen bottom)
-            if (translationY > 0f) canvas.clipRect(0f, 0f, width.toFloat(), (height - translationY).coerceAtLeast(0f))
             canvas.clipPath(shape)
             super.dispatchDraw(canvas)
             canvas.restoreToCount(n)

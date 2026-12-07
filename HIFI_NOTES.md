@@ -1511,3 +1511,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 120 (versionCode 503)
 - Full queue slide (animation only): the window is cut at the top edge of the mini bar and rises out of it (no fade, no slide in from the screen bottom). Travel = the whole window height (1:1 with the finger). QueueWindowView clips to (height - translationY).
+
+## Hifi 3.0 simplified 121 (versionCode 504)
+- Fix of 120 (the full queue window did not show): the cut at the top of the mini bar was drawn with a clipRect inside dispatchDraw, recorded once with a stale translation (HWUI does not re-record when only translationY changes), so the window stayed empty. Now it is View.clipBounds, set together with translationY on every progress step.
