@@ -1084,3 +1084,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 blur 21 (versionCode 455), from 3.0 blur 20
 - Ported from Simplified 42/44: Play album / Add to queue use the rounded icons (filled rounded play triangle + "+" = the x turned 45deg, ic_plus_24), 16dp, in the album options window and on the two album page buttons (replacing the text glyphs). Not for Classic.
+
+## Hifi 3.0 blur 22 (versionCode 498), from blur 21: strict auto close timer
+- The 3-minute auto close is now ALSO an exact system alarm (AlarmManager.setExactAndAllowWhileIdle, ELAPSED_REALTIME_WAKEUP, PendingIntent to the service, action IDLE_CLOSE). The Handler alone stops while the CPU sleeps, so the close came late. Deadline on the elapsed-realtime clock (counts sleep); Handler or alarm, whichever fires first closes (fireIdleClose checks the deadline and the idle conditions). Cancelled together with the Handler timer. Android may still delay an exact alarm in deep Doze by a few minutes at most.
