@@ -1168,7 +1168,14 @@ class MainActivity : Activity() {
         // Hifi 1.43: Now Playing only: the cover itself, sharp, fills the top half of the screen behind the header and fades into the blurred backdrop.
         val coverView = NowPlayingCoverView(this).apply { light = lightTheme; bitmap = playerCoverBitmap; visibility = View.GONE }
         playerCoverView = coverView
-        coverView.topInset = 0   // Hifi 1.49: cover and fade go up to the very top edge (behind the status bar)
+        coverView.topInset = 0
+        coverView.limitTop = statusBarInset + dp(HEADER_H_DP)   // simplified 126: the rounded cover starts under the header
+        coverView.titleTopProvider = {
+            val t = playerTitleRow
+            if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] }
+        }
+        coverView.hiRes = isHiResNow()
+        coverView.post { playerTitleRow?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         queueStageRef = stage
         installAlbumDrop(stage)
@@ -2181,36 +2188,39 @@ class MainActivity : Activity() {
         }
         private val dstRect = android.graphics.RectF()
 
+        /** simplified 126: Now Playing cover = a rounded picture (no fade) that fills the space between [limitTop] and the title ([titleTopProvider], in this view's own coordinates). */
+        var limitTop = 0
+        var titleTopProvider: (() -> Int)? = null
+        var hiRes = false
+            set(value) { field = value; invalidate() }
+        private val badge by lazy { HiResBadgeDrawable(context) }
+        private val clipPath = android.graphics.Path()
+
         override fun onDraw(canvas: android.graphics.Canvas) {
             if (classicUi) return   // Hifi 2.61: in Classic the page backdrop draws this (grey) cover, the same on every page
             val bmp = bitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
             val w = width.toFloat(); val viewH = height.toFloat()
             if (w <= 0f || viewH <= 0f) return
-            val coverH = w * bmp.height / bmp.width          // whole picture, fitted to the width
-            val top = topInset.toFloat()                     // Hifi 1.46: starts under the status bar (hard cut, the status bar shows the plain backdrop)
-            val bottom = top + coverH
-            val save = canvas.saveLayer(0f, top, w, bottom, null)
-            dstRect.set(0f, top, w, bottom)
-            // Hifi 2.60: Classic = the cover without colour, in a light grey band (Light) or a dark grey band (Dark); the fade stays the same
-            bitmapPaint.colorFilter = if (classicUi) BackdropBlur.classicTone(light, 0.75f, 1.0f, 0.0f, 0.24f) else null
+            val d = resources.displayMetrics.density
+            val titleTop = (titleTopProvider?.invoke() ?: return).toFloat()
+            val areaTop = limitTop + 6f * d
+            val areaBottom = titleTop - 10f * d
+            val availH = areaBottom - areaTop
+            val availW = w - 2f * 28f * d
+            if (availH < 40f * d || availW <= 0f) return
+            val scale = minOf(availW / bmp.width, availH / bmp.height)
+            val cw = bmp.width * scale; val ch = bmp.height * scale
+            val left = (w - cw) / 2f; val top = areaTop + (availH - ch) / 2f
+            dstRect.set(left, top, left + cw, top + ch)
+            val r = 16f * d
+            val save = canvas.save()
+            clipPath.reset(); clipPath.addRoundRect(dstRect, r, r, android.graphics.Path.Direction.CW)
+            canvas.clipPath(clipPath)
             canvas.drawBitmap(bmp, null, dstRect, bitmapPaint)
-            // Hifi 1.46: much softer fade: it starts earlier (the lower 50% of the cover) and follows a smootherstep curve with many stops,
-            // so there is no visible start or end of the gradient.
-            val start = 1f - BOTTOM_FADE
-            val n = 16
-            val colors = IntArray(n + 2); val pos = FloatArray(n + 2)
-            colors[0] = -0x1000000; pos[0] = 0f
-            for (i in 0..n) {
-                val t = i / n.toFloat()
-                val sm = t * t * t * (t * (t * 6f - 15f) + 10f)
-                colors[i + 1] = (Math.round(255f * (1f - sm)) shl 24)
-                pos[i + 1] = start + (1f - start) * t
+            if (hiRes) {
+                badge.setBounds(dstRect.left.toInt(), dstRect.top.toInt(), dstRect.right.toInt(), dstRect.bottom.toInt())
+                badge.draw(canvas)
             }
-            pos[0] = 0f
-            maskPaint.shader = android.graphics.LinearGradient(
-                0f, top, 0f, bottom, colors, pos, android.graphics.Shader.TileMode.CLAMP
-            )
-            canvas.drawRect(0f, top, w, bottom, maskPaint)
             canvas.restoreToCount(save)
         }
 
@@ -4454,7 +4464,8 @@ class MainActivity : Activity() {
         val hires = isHiResNow()
         if (hires == hiResBadgeShown) return
         hiResBadgeShown = hires
-        hiResLogoView?.visibility = if (hires && !classicUi) View.VISIBLE else View.GONE
+        hiResLogoView?.visibility = View.GONE   // simplified 126: the Hi-Res logo is drawn on the cover now (not above the three dots)
+        playerCoverView?.hiRes = hires
         if (classicUi) classicCoverBox?.foreground = if (hires) HiResBadgeDrawable(this) else null
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }

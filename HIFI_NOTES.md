@@ -1526,3 +1526,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 125
 - Full queue window: single layer/fade: no rounded bottom, window runs behind the mini bar, one 28dp DST_OUT fade at the cut (rising and resting); list own fade removed.
+
+## Hifi 3.0 simplified 126
+- Now Playing: full-width faded cover replaced by a rounded cover (16dp) sized to the space between the header and the title; Hi-Res logo drawn on the cover (scales with it), removed above the three dots. Blur backdrop unchanged. Checkpoint of 125: branch checkpoint-simplified-125-full-cover-fix.
