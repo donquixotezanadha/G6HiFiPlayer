@@ -2290,6 +2290,7 @@ class MainActivity : Activity() {
 
     private class DragAlbum(val indices: List<Int>, val key: String, val name: String, val artist: String)
     private var dragAlbum: DragAlbum? = null
+    private var dropAccepted = false
 
     /** simplified 109: the drop zone of a lifted album cover: the full queue window when it is open, else the queue box of Now Playing (from its outline top down to the mini bar). */
     private fun queueDropZone(y: Float): Boolean {
@@ -2313,9 +2314,14 @@ class MainActivity : Activity() {
                 android.view.DragEvent.ACTION_DROP -> {
                     queueMiniHost?.alpha = 1f
                     val d = dragAlbum
-                    if (d != null && queueDropZone(ev.y)) { addAlbumToQueue(d.indices, d.key, "", d.name, d.artist); true } else false
+                    if (d != null && queueDropZone(ev.y)) {
+                        dropAccepted = true
+                        // simplified 110: nothing waits in the queue: the album plays at once; otherwise it is added at the end
+                        if (playbackQueue.isEmpty()) playTrackAt(d.indices.first(), true, d.indices, true) else addAlbumToQueue(d.indices, d.key, "", d.name, d.artist)
+                        true
+                    } else false
                 }
-                android.view.DragEvent.ACTION_DRAG_ENDED -> { queueMiniHost?.alpha = 1f; dragAlbum = null; true }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> { queueMiniHost?.alpha = 1f; dragAlbum = null; albumStripCovers?.putBack(); true }
                 else -> true
             }
         }
@@ -2353,6 +2359,41 @@ class MainActivity : Activity() {
             }
         }
 
+        // simplified 110: a lifted cover leaves its place: the covers after it close the gap (and open it again when the cover is put back), like an icon of the home screen
+        private var hiddenIdx = -1
+        private var hideP = 0f
+        private var hideAnim: android.animation.ValueAnimator? = null
+        private fun slot(i: Int): Float = if (hiddenIdx in 0 until i) i - hideP else i.toFloat()
+        fun indexOfCover(v: View): Int = live.entries.firstOrNull { it.value === v }?.key ?: -1
+        fun liftCover(i: Int) {
+            hideAnim?.cancel()
+            hiddenIdx = i; hideP = 0f
+            hideAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 200L; interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+                addUpdateListener { hideP = it.animatedValue as Float; recompute(); place() }
+                start()
+            }
+            place()
+        }
+        /** the lifted cover was not dropped on the queue: the covers open the gap again and the cover comes back to its place. */
+        fun putBack() {
+            if (hiddenIdx < 0) return
+            hideAnim?.cancel()
+            val from = hideP
+            hideAnim = android.animation.ValueAnimator.ofFloat(from, 0f).apply {
+                duration = 220L; interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+                addUpdateListener { hideP = it.animatedValue as Float; recompute(); place() }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(a: android.animation.Animator) {
+                        val h = hiddenIdx; hiddenIdx = -1; hideP = 0f; recompute(); place()
+                        live[h]?.let { v -> v.alpha = 0f; v.animate().alpha(1f).setDuration(140L).start() }
+                    }
+                })
+                start()
+            }
+        }
+        private fun resetHidden() { hideAnim?.cancel(); hiddenIdx = -1; hideP = 0f }
+
         private var skipTile = false
         private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
         override fun drawChild(canvas: android.graphics.Canvas, child: View, drawingTime: Long): Boolean {
@@ -2378,6 +2419,7 @@ class MainActivity : Activity() {
             scroller.abortAnimation()
             for (v in live.values) removeView(v)
             live.clear()
+            resetHidden()
             count = n; factory = make; scrollPx = 0f
             recompute(); place()
         }
@@ -2435,7 +2477,9 @@ class MainActivity : Activity() {
         }
 
         private fun recompute() {
-            maxScroll = if (count == 0 || width <= 0) 0 else ((count - 1) * pitch + coverW - (width - fadeLen)).coerceAtLeast(0)
+            val eff = if (hiddenIdx >= 0) count - hideP else count.toFloat()
+            maxScroll = if (count == 0 || width <= 0) 0 else (((eff - 1f) * pitch).toInt() + coverW - (width - fadeLen)).coerceAtLeast(0)
+            if (scrollPx > maxScroll && scroller.isFinished && !dragging) scrollPx = maxScroll.toFloat()
         }
 
         /** The covers are placed by translation: a cover at the left end stays at x = 0 and sinks into the pile. */
@@ -2456,7 +2500,8 @@ class MainActivity : Activity() {
                 }
             }
             for ((i, v) in live) {
-                val p = i * pitch - scrollPx
+                if (i == hiddenIdx) { v.visibility = View.INVISIBLE; continue }   // the lifted cover: its picture is the drag shadow now
+                val p = slot(i) * pitch - scrollPx
                 if (p >= 0f) { v.translationX = p; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f; v.visibility = View.VISIBLE }
                 else {
                     val d = (-p / pitch)
@@ -2622,10 +2667,12 @@ class MainActivity : Activity() {
                 }
                 setOnLongClickListener { v ->   // simplified 109: touch and hold lifts the cover (like an icon on the home screen); drop it on the queue = add the album to the queue
                     dragAlbum = DragAlbum(rowIndices, key, namedAlbum.ifBlank { key }, namedArtist)
+                    dropAccepted = false
                     v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                     val data = android.content.ClipData.newPlainText("album", key)
                     val started = if (android.os.Build.VERSION.SDK_INT >= 24) v.startDragAndDrop(data, View.DragShadowBuilder(v), null, 0) else false
                     if (!started) dragAlbum = null
+                    else albumStripCovers?.let { st -> val ix = st.indexOfCover(v); if (ix >= 0) st.liftCover(ix) }
                     true
                 }
             }

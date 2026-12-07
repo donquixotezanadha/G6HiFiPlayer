@@ -1472,3 +1472,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 109
 - The mini bar has no outline any more (0dp); its fill stays.
 - Touch and hold on a cover of the mini bar lifts it (drag shadow + haptic) instead of opening the options; dropping it on the queue (the box on Now Playing, or the full queue window when open) adds the album to the queue. The queue dims while a cover is over it. The long-press options of the strip are gone.
+
+## Hifi 3.0 simplified 110
+- Drag from the mini bar: the lifted cover leaves its place and the covers after it slide left to close the gap; if it is not dropped on the queue the gap opens again and the cover comes back (home screen behaviour).
+- Dropped on the queue while the queue is empty (cleared / nothing queued): the album plays at once (Play album); otherwise it is added to the queue.
