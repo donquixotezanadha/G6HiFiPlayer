@@ -1499,3 +1499,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - LOG AUDIO PATH: the mini bar diagnostics ("STRIP ODD", build 102) are no longer written and the old ones are dropped when the log loads.
 - Outlines of the queue (Now Playing box and full window) removed (0dp). The drop zone of a lifted cover is now computed from the handler position (frontZoneTopPx).
 - GROUP_RISE_DP 14 -> 22: controls and the queue group (list + handler + Clear) rise 8dp more, the title group stays.
+
+## Hifi 3.0 simplified 117
+- Album window: bottom padding of the page 16 -> 7dp (the gap under the last row was about 27dp against 18dp at the top).

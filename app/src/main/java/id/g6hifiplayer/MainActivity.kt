@@ -372,7 +372,7 @@ class MainActivity : Activity() {
         val sig = hostH * 1000 + handlerLiftDTop
         if (sig != liftSig) {
             liftSig = sig
-            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(12), dp(12), dp(12), dp(16))
+            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(12), dp(12), dp(12), dp(7))   // simplified 117: bottom gap = the top gap (6 + 7 + the last row's own 5 = 18dp)
             updateBottomFade()
         }
     }
@@ -1892,7 +1892,7 @@ class MainActivity : Activity() {
     private fun makeLibraryPanel() {
         val inset = resources.getIdentifier("status_bar_height", "dimen", "android").let { id -> if (id > 0) resources.getDimensionPixelSize(id) else dp(24) }
         // Match the inner horizontal content edge used by the Queue card (16dp).
-        libraryPanel.setPadding(dp(12), dp(12), dp(12), dp(88))   // Hifi 1.36: 112 -> 88dp, the last row rests just above the mini player card (inside the soft fade)
+        libraryPanel.setPadding(dp(12), dp(12), dp(12), dp(7))   // Hifi 1.36: 112 -> 88dp, the last row rests just above the mini player card (inside the soft fade)
         // Hifi 2.4: the "No folder has been scanned yet" / "N tracks" line is gone from the page (kept hidden for the code that sets its text);
         // the scan progress now lives in the header, to the right of the "Album" title (see makeHeaderBar).
         albumScanSummary = text("", 12f, MUTED, false).apply { visibility = View.GONE }
