@@ -494,7 +494,7 @@ class MainActivity : Activity() {
         val sheetBg = View(this).apply { background = newDarkDrawable() }
         queueWindowBg = sheetBg
         overlay.addView(sheetBg, FrameLayout.LayoutParams(dp(100), dp(100)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(18), dp(12), 0) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)   // simplified 106: 12dp gap on every side
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(21), dp(12), 0) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)   // simplified 106: 12dp gap on every side
         val header = makeQueueHeader(true) { animateQueue(0f) }   // simplified 62: same icon as the small queue (nothing jumps while sliding); touching it closes the page and goes to the Albums tab; simplified 52: pill in the middle (same place as the small queue), Clear at the left only when the page is full
         col.addView(header, handleRowParams())
         val host = EdgeCutLayout(this)
@@ -505,13 +505,13 @@ class MainActivity : Activity() {
             addView(queueFullRows, ViewGroup.LayoutParams(-1, -2))
         }
         host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
-        col.addView(host, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(5) })   // simplified 85: 10 -> 5dp (with LIST_TOP_DP 26); the drop below makes up the difference at p = 1
+        col.addView(host, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(14) })   // simplified 108: the list starts below the Clear button   // simplified 85: 10 -> 5dp (with LIST_TOP_DP 26); the drop below makes up the difference at p = 1
         overlay.addView(col, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(6); bottomMargin = dp(6) })
         // simplified 53: Clear is a child of the page itself (the 11dp handle row is too low for it): at the left, level with the handle, only visible when the page is full
         val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
         clear.alpha = 0f
         fullClearBtn = clear
-        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(16 + 12 - 8); topMargin = dp(15) })
+        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(16 + 12); topMargin = dp(6 + 12) })   // simplified 108: 12dp from the outline at the top and at the right (the rows sit 12dp from the left / right outline)
         overlay.addView(View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }, FrameLayout.LayoutParams(-1, -1))   // simplified 62: Clear at the RIGHT
         queueFullOverlay = overlay; queueFullHost = host; queueFullScroll = scroll
         queueProgress = 0f
@@ -521,7 +521,7 @@ class MainActivity : Activity() {
     private fun updateQueueFullFade() {
         // the same fade as the Album tab (full strength mini-player-height + 24dp above the bottom, gone at the middle of the navigation bar); the last row can scroll clear of it
         applyQueueFullFade()
-        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(40))   // simplified 105: the window ends above the bar   // simplified 33: exactly the end of the small queue (updateQueueExtent)
+        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(16))   // simplified 105: the window ends above the bar   // simplified 33: exactly the end of the small queue (updateQueueExtent)
     }
 
     /** The fade of the queue page stays where the fade of the small queue is at p = 0 (same strength, held on the screen) and grows into the Album tab's fade at p = 1. */
@@ -536,10 +536,8 @@ class MainActivity : Activity() {
 
     private fun applyQueueFullFade() {
         val host = queueFullHost ?: return
-        val small = dp(34) + bottomInsetPx
-        val album = small   // simplified 33: the page keeps the fade of the small queue (the last rows read clearly)
         host.fadeShift = 0
-        host.configureFade(true, dp(36), dp(8))   // simplified 105: the window has its own soft fade at its bottom edge
+        host.configureFade(false, 0, 0)   // simplified 108: no fade: the rounded shape of the window cuts the list, like the album window
         host.invalidate()
     }
 

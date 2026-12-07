@@ -1465,3 +1465,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 107
 - Queue window: the backdrop fill is laid out by the window itself at every layout pass (full stage size), no longer by updateBarBackdrop, so a rebuilt window after a theme change cannot keep a small/transparent fill. Top gap 11 -> 18dp (Clear moved with it).
 - Queue outline on Now Playing: open at the bottom (top + sides only), the sides fade out just above the mini bar (OpenOutlineDrawable).
+
+## Hifi 3.0 simplified 108
+- Queue window: Clear sits 12dp from the top and right outline (same as the rows from the sides); the title stays level with it; the list starts below the button. No bottom fade: the rounded shape of the window cuts the list like the album window (the old fade ended in a flat cut above the box).
