@@ -1517,3 +1517,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 122 (versionCode 505)
 - Full queue window rising out of the mini bar: the cut is no longer sharp; the window fades out over a 28dp band towards the cut, same curve (0 / 50% at 40% / 100%) and band as the small queue's fade above the bar. Only while it is still rising; the open window is untouched. The window is invalidated on every progress step (the fade depends on the translation).
+
+## Hifi 3.0 simplified 123
+- Full queue list: soft fade (28dp) at the bottom edge instead of a sharp cut; rows padded 32dp so the last row scrolls clear.

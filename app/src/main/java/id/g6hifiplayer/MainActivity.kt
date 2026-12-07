@@ -527,7 +527,7 @@ class MainActivity : Activity() {
     private fun updateQueueFullFade() {
         // the same fade as the Album tab (full strength mini-player-height + 24dp above the bottom, gone at the middle of the navigation bar); the last row can scroll clear of it
         applyQueueFullFade()
-        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(16))   // simplified 105: the window ends above the bar   // simplified 33: exactly the end of the small queue (updateQueueExtent)
+        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(32))   // simplified 105: the window ends above the bar   // simplified 33: exactly the end of the small queue (updateQueueExtent)
     }
 
     /** The fade of the queue page stays where the fade of the small queue is at p = 0 (same strength, held on the screen) and grows into the Album tab's fade at p = 1. */
@@ -543,7 +543,8 @@ class MainActivity : Activity() {
     private fun applyQueueFullFade() {
         val host = queueFullHost ?: return
         host.fadeShift = 0
-        host.configureFade(false, 0, 0)   // simplified 108: no fade: the rounded shape of the window cuts the list, like the album window
+        host.configureFade(false, 0, 0)
+        host.configureSoft(dp(28))   // simplified 123: soft fade at the bottom edge of the list (same 28dp band/curve as the small queue)
         host.invalidate()
     }
 
@@ -5375,6 +5376,10 @@ class MainActivity : Activity() {
             xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
         }
 
+        /** simplified 123: soft bottom edge drawn with ONE layer over the whole view (no seam): the last [softBand] px fade out towards the bottom edge. */
+        private var softBand = 0
+        fun configureSoft(band: Int) { if (softBand != band) { softBand = band; invalidate() } }
+
         private var cutOn = false
         private var cutPx = 0
         private val holePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -5414,6 +5419,16 @@ class MainActivity : Activity() {
                 val layer = canvas.saveLayer(0f, 0f, w, h, null)
                 super.dispatchDraw(canvas)
                 canvas.drawPath(cutHole, holePaint)
+                canvas.restoreToCount(layer)
+                return
+            }
+            if (softBand > 0 && !fadeOn) {
+                val layer = canvas.saveLayer(0f, 0f, w, h, null)
+                super.dispatchDraw(canvas)
+                val top = (h - softBand).coerceAtLeast(0f)
+                maskPaint.shader = android.graphics.LinearGradient(0f, top, 0f, h,
+                    intArrayOf(0x00000000, 0x80000000.toInt(), -0x1000000), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, top, w, h, maskPaint)
                 canvas.restoreToCount(layer)
                 return
             }
