@@ -34,6 +34,7 @@ internal object AudioPathLog {
             val arr = JSONArray(p.getString(KEY, "[]"))
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
+                if (o.optString("h") == "STRIP ODD") continue   // simplified 116: the old mini bar diagnostics are removed from the log
                 entries.add(Entry(o.optLong("t"), o.optInt("k"), o.optString("h"), o.optString("n"), o.optString("d")))
             }
         } catch (_: Exception) { entries.clear() }

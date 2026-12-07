@@ -258,7 +258,7 @@ class MainActivity : Activity() {
     private var queueFullHost: EdgeCutLayout? = null
     private var queueFullScroll: QueueFullScrollView? = null
     private var queueProgress = 0f
-    private var queueFrontOutline: View? = null   // simplified 106: the 1.5dp outline of the queue on Now Playing (the full window grows out of it)
+    private var frontZoneTopPx = 0   // simplified 116: top of the queue box on Now Playing, counted from the bottom of the screen (the drop zone of a lifted cover)
     private var queueWindowBg: View? = null   // simplified 105: the backdrop fill of the floating queue window (sized like the album window's)
     private var queueStageRef: View? = null
     private var queueContentStageRef: View? = null
@@ -360,14 +360,7 @@ class MainActivity : Activity() {
         updateBarBackdrop()
         val hostH = queueHostHeight()
         (h.layoutParams as? FrameLayout.LayoutParams)?.let { lp -> val want = hostH + handlerLiftDTop - dp(13); if (lp.bottomMargin != want) { lp.bottomMargin = want; h.layoutParams = lp } }
-        queueFrontOutline?.let { o ->
-            val handlerH = dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3)
-            val cardTop = hostH + handlerLiftDTop - dp(13) + handlerH - dp(3)   // just above the swipe arrow
-            val cardBottom = barOutlineTopPx() + dp(2)   // the sides run down and fade out just above the mini bar (no bottom edge)
-            val lp = o.layoutParams as FrameLayout.LayoutParams
-            val wantH = (cardTop - cardBottom + dp(6)).coerceAtLeast(dp(40)); val wantB = cardBottom
-            if (lp.height != wantH || lp.bottomMargin != wantB) { lp.height = wantH; lp.bottomMargin = wantB; o.layoutParams = lp }
-        }
+        frontZoneTopPx = hostH + handlerLiftDTop - dp(13) + dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP)
         frontClearBtn?.let { b ->
             val handlerTop = hostH + handlerLiftDTop - dp(13) + (dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3))
             val want = handlerTop - dp(HANDLE_UP_DP + 3) - dp(7) - dp(13)   // level with the "List queue" label
@@ -526,7 +519,6 @@ class MainActivity : Activity() {
         clear.alpha = 0f
         fullClearBtn = clear
         overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(16 + 12); topMargin = dp(6 + 12) })   // simplified 108: 12dp from the outline at the top and at the right (the rows sit 12dp from the left / right outline)
-        overlay.addView(View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }, FrameLayout.LayoutParams(-1, -1))   // simplified 62: Clear at the RIGHT
         queueFullOverlay = overlay; queueFullHost = host; queueFullScroll = scroll
         queueProgress = 0f
         updateQueueFullFade()
@@ -1165,8 +1157,6 @@ class MainActivity : Activity() {
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
-        queueFrontOutline = View(this).apply { themed { background = OpenOutlineDrawable((ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }
-        stage.addView(queueFrontOutline, FrameLayout.LayoutParams(-1, dp(100), Gravity.BOTTOM))
         frontClearBtn = action("Clear", false) { if (playbackOrder.size > 1) clearQueueNow() }.also { clearButtons.add(it) }
         stage.addView(frontClearBtn, FrameLayout.LayoutParams(dp(62), dp(26), Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(16 + 12) })
         queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1).apply { topMargin = (statusBarInset - dp(2)).coerceAtLeast(0); bottomMargin = bottomInsetPx + dp(MINI_H_DP) }) }   // simplified 105: a floating window like the album window
@@ -2274,36 +2264,6 @@ class MainActivity : Activity() {
         override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
     }
 
-    /** simplified 106: the outline of the queue on Now Playing: top and sides only (same 16dp inset, radius 16, 1.5dp as the other outlines); the sides fade out at the bottom as if the mini bar covered them. */
-    private inner class OpenOutlineDrawable(lineColor: Int) : android.graphics.drawable.Drawable() {
-        private val strokePx = (1.5f * resources.displayMetrics.density).coerceAtLeast(1f)
-        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = strokePx; color = lineColor }
-        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
-        private val path = android.graphics.Path()
-        private val arc = android.graphics.RectF()
-        override fun draw(canvas: android.graphics.Canvas) {
-            val b = bounds
-            val h = strokePx / 2f; val rad = dp(16).toFloat()
-            val l = b.left + dp(16) + h; val r = b.right - dp(16) - h; val t = b.top + dp(6) + h; val bt = b.bottom.toFloat()
-            path.reset()
-            path.moveTo(l, bt); path.lineTo(l, t + rad)
-            arc.set(l, t, l + 2 * rad, t + 2 * rad); path.arcTo(arc, 180f, 90f)
-            path.lineTo(r - rad, t)
-            arc.set(r - 2 * rad, t, r, t + 2 * rad); path.arcTo(arc, 270f, 90f)
-            path.lineTo(r, bt)
-            val save = canvas.saveLayer(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), bt, null)
-            canvas.drawPath(path, paint)
-            val fade = dp(34).toFloat()
-            maskPaint.shader = android.graphics.LinearGradient(0f, bt - fade, 0f, bt, intArrayOf(-0x1000000, 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRect(b.left.toFloat(), bt - fade, b.right.toFloat(), bt, maskPaint)
-            canvas.restoreToCount(save)
-        }
-        override fun setAlpha(alpha: Int) {}
-        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
-        @Suppress("OVERRIDE_DEPRECATION")
-        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
-    }
-
     /** simplified 111: the lifted cover is drawn 18% bigger under the finger (an icon picked up on the home screen). */
     private inner class LiftedCoverShadow(v: View) : View.DragShadowBuilder(v) {
         private val scale = 1.18f
@@ -2325,8 +2285,7 @@ class MainActivity : Activity() {
     private fun queueDropZone(y: Float): Boolean {
         val st = queueStageRef ?: return false
         if (queueProgress > 0.5f) { val o = queueFullOverlay ?: return false; return y >= o.top + o.translationY && y <= o.bottom + o.translationY }
-        val o = queueFrontOutline ?: return false
-        return y >= o.top + dp(6) && y <= st.height - barOutlineTopPx()
+        return y >= st.height - frontZoneTopPx && y <= st.height - barOutlineTopPx()
     }
 
     private fun installAlbumDrop(stage: View) {
@@ -2477,33 +2436,8 @@ class MainActivity : Activity() {
             invalidate()
         }
 
-        /** simplified 102: what is wrong with the row right now (null = nothing); written to LOG AUDIO PATH as "STRIP ODD" so a vanished row can be explained from the phone. */
-        fun oddness(late: Boolean): String? {
-            val bad = ArrayList<String>()
-            if (width <= 0 || height <= 0) bad.add("row size " + width + "x" + height)
-            if (!isShown) bad.add("row not shown")
-            if (alpha < 0.99f) bad.add("row alpha " + alpha)
-            (parent as? View)?.let { c -> if (c.alpha < 0.99f) bad.add("box alpha " + c.alpha); if (c.visibility != View.VISIBLE) bad.add("box visibility " + c.visibility) }
-            if (count > 0 && live.isEmpty() && width > 0) bad.add("no covers (albums " + count + ")")
-            var kids = 0
-            for (i in 0 until childCount) { val c = getChildAt(i); if (c !== albumStripMore && c !== albumStripHint) kids++ }
-            if (kids != live.size) bad.add("children " + kids + " live " + live.size)
-            for ((i, v) in live) {
-                val p = i * pitch - scrollPx
-                if (p < 0f || p > width) continue
-                val d = (v as? ImageView)?.drawable
-                if (v.width <= 0 || v.height <= 0) bad.add("#" + i + " size " + v.width + "x" + v.height)
-                if (v.alpha < 0.99f) bad.add("#" + i + " alpha " + v.alpha)
-                if (v.visibility != View.VISIBLE) bad.add("#" + i + " visibility " + v.visibility)
-                if (d == null) { if (late) bad.add("#" + i + " no picture") }
-                else if ((d as? android.graphics.drawable.BitmapDrawable)?.bitmap?.isRecycled == true) bad.add("#" + i + " picture recycled")
-            }
-            return if (bad.isEmpty()) null else bad.joinToString("; ")
-        }
-
         /** simplified 102: look first (the state a vanished row is in), then refresh. */
         fun checkAndRefresh(tag: String, late: Boolean) {
-            try { oddness(late)?.let { AudioPathLog.addOnce(AudioPathLog.KIND_ERROR, "STRIP ODD", "Mini bar covers " + tag, it) } } catch (_: Throwable) { }
             refresh()
         }
 
@@ -4773,7 +4707,6 @@ class MainActivity : Activity() {
         barBackdrop?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
         handler.post { updateBarBackdrop() }
         universalHandler?.visibility = if (queueShown) View.VISIBLE else View.GONE
-        queueFrontOutline?.visibility = if (queueShown) View.VISIBLE else View.GONE
         syncFrontClear()
         queueMiniHost?.visibility = if (queueShown) View.VISIBLE else View.GONE   // simplified 49: the one queue section lives on Now Playing and Albums only
         if (queueShown && !wasQueueShown && queueProgress <= 0.001f) alignQueue(queueMiniHost, queueScrollView, if (::queueRows.isInitialized) queueRows else null)   // back from another tab: the playing track at the top
@@ -5596,7 +5529,7 @@ class MainActivity : Activity() {
         private const val COVER_RAISE_DP_OLD = 18   // classic 8 lift
         private const val COVER_RAISE_STEP_DP = 12   // Hifi 2.73 classic 9: 12dp more lift on top of classic 8
         private const val META_RAISE_DP = 16   // Hifi 2.73 classic 5: title block 13dp lower (was 16)   // Hifi 1.50: how much higher title / artist / album / logo sit above the progress bar
-        private const val GROUP_RISE_DP = 14   // simplified 104: the controls (28 -> 14dp under the counters) and the queue group (list + handler + arrow) rise by this much; the title group stays
+        private const val GROUP_RISE_DP = 22   // simplified 104: the controls (28 -> 14dp under the counters) and the queue group (list + handler + arrow) rise by this much; the title group stays
         private const val STACK_BOTTOM_PAD_DP = 0   // simplified 35: 4 -> 0 = the whole Now Playing column (title, Hi-Res, dots, progress, controls, queue) 4dp lower; the cover stays
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
         private const val DOCK_GAP_DP = 14

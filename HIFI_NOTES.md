@@ -1494,3 +1494,8 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 115
 - Mini bar: the right end is back to 16dp (as before 114); the LEFT gap (first cover) moved from 28dp to 16dp, so both gaps are equal.
+
+## Hifi 3.0 simplified 116
+- LOG AUDIO PATH: the mini bar diagnostics ("STRIP ODD", build 102) are no longer written and the old ones are dropped when the log loads.
+- Outlines of the queue (Now Playing box and full window) removed (0dp). The drop zone of a lifted cover is now computed from the handler position (frontZoneTopPx).
+- GROUP_RISE_DP 14 -> 22: controls and the queue group (list + handler + Clear) rise 8dp more, the title group stays.
