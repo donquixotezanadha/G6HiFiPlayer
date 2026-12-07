@@ -2,6 +2,7 @@ package id.g6hifiplayer
 
 import android.app.Notification
 import android.app.NotificationChannel
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -71,14 +72,31 @@ class PlaybackKeepAliveService : Service() {
     // A track is loaded but not playing (paused / ended) AND no wired headset is plugged in -> after 3 minutes the player closes
     // exactly like "Close player". Playing again or plugging in the headset cancels it. Never runs while music plays or with the jack in.
     @Volatile private var idleCloseArmed = false
-    private val idleCloseRunnable = Runnable {
-        idleCloseArmed = false
-        if (closing) return@Runnable
+    // strict timer: the 3 minutes are also set as an exact system alarm (AlarmManager, wakes the phone even in deep sleep); the Handler alone stops while the CPU sleeps,
+    // so the close came late. The deadline is on the elapsed-realtime clock (it counts sleep). Whichever fires first closes; the other finds nothing to do.
+    private var idleDeadline = 0L
+    private fun idleAlarmIntent(): PendingIntent =
+        PendingIntent.getService(applicationContext, 7731, Intent(applicationContext, PlaybackKeepAliveService::class.java).setAction(ACTION_IDLE_CLOSE), PendingIntent.FLAG_UPDATE_CURRENT)
+    private fun setIdleAlarm(deadline: Long) {
+        try {
+            val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, idleAlarmIntent())
+            else am.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, idleAlarmIntent())
+        } catch (_: Throwable) { }
+    }
+    private fun clearIdleAlarm() { try { (getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(idleAlarmIntent()) } catch (_: Throwable) { } }
+    /** Called by the Handler and by the alarm: closes only when the deadline has really been reached and the idle conditions still hold. */
+    private fun fireIdleClose() {
+        if (closing || idleDeadline == 0L) return
+        if (SystemClock.elapsedRealtime() < idleDeadline - 1500L) return
+        idleCloseArmed = false; idleDeadline = 0L
+        mainHandler.removeCallbacks(idleCloseRunnable); clearIdleAlarm()
         if (idleNow() && !wiredNow()) {
             try { AudioPathLog.add(AudioPathLog.KIND_UNMATCH, "AUTO CLOSE", "Paused on speaker for 3 min", "player closed by itself") } catch (_: Throwable) { }
             stopSessionAndPlayer(stopForGood = true)
         }
     }
+    private val idleCloseRunnable = Runnable { fireIdleClose() }
 
     private fun idleNow(): Boolean {
         val p = attachedPlayer ?: sharedPlayer
@@ -92,13 +110,19 @@ class PlaybackKeepAliveService : Service() {
     fun evaluateIdleClose() {
         if (closing) return
         if (idleNow() && !wiredNow()) {
-            if (!idleCloseArmed) { idleCloseArmed = true; mainHandler.postDelayed(idleCloseRunnable, IDLE_CLOSE_MS) }
+            if (!idleCloseArmed) {
+                idleCloseArmed = true
+                idleDeadline = SystemClock.elapsedRealtime() + IDLE_CLOSE_MS
+                mainHandler.postDelayed(idleCloseRunnable, IDLE_CLOSE_MS)
+                setIdleAlarm(idleDeadline)
+            }
         } else cancelIdleClose()
     }
 
     fun cancelIdleClose() {
-        idleCloseArmed = false
+        idleCloseArmed = false; idleDeadline = 0L
         mainHandler.removeCallbacks(idleCloseRunnable)
+        clearIdleAlarm()
     }
 
     // ---- Build 1.66: exclusive mode (jack plug-in confirmation) --------------------------------------------------
@@ -204,6 +228,11 @@ class PlaybackKeepAliveService : Service() {
             ACTION_EXIT -> {
                 stopSessionAndPlayer(stopForGood = true)
                 return START_NOT_STICKY
+            }
+            ACTION_IDLE_CLOSE -> {   // the strict timer's alarm
+                if (!foregroundStarted) ensureForeground()
+                fireIdleClose()
+                return START_STICKY
             }
             ACTION_TOGGLE, ACTION_PLAY, ACTION_PAUSE, ACTION_NEXT, ACTION_PREVIOUS,
             ACTION_EXCLUSIVE_ON, ACTION_EXCLUSIVE_OFF, ACTION_EXCLUSIVE_NO, ACTION_EXCLUSIVE_ARM -> handleTransport(action.orEmpty())
@@ -486,6 +515,7 @@ class PlaybackKeepAliveService : Service() {
         }
         private const val IDLE_CLOSE_MS = 3 * 60 * 1000L   // Blur 12/13: auto close after 3 min idle on the speaker
         const val ACTION_START = "id.g6hifiplayer.action.START_PLAYBACK_GUARD"
+        const val ACTION_IDLE_CLOSE = "id.g6hifiplayer.action.IDLE_CLOSE"
         const val ACTION_STOP = "id.g6hifiplayer.action.STOP_PLAYBACK_GUARD"
         /** Build 2.3: Close player from a notification button: stops everything for good (no standby notification left behind). */
         const val ACTION_EXIT = "id.g6hifiplayer.action.EXIT"

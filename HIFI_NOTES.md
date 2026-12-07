@@ -1185,3 +1185,6 @@ Theme / queue / album icons under the Now Playing info (and the gear) use Blur's
 
 ## Hifi 2.73 classic round 33 (versionCode 456), from round 32
 - Ported from Simplified 42/44: Play album / Add to queue use the rounded icons (filled rounded play triangle + "+" = the x turned 45deg, ic_plus_24), 16dp, in the album options window and on the two album page buttons (replacing the text glyphs). Not for Classic.
+
+## Hifi 2.73 classic round 34 (versionCode 499), from round 33: strict auto close timer
+- The 3-minute auto close is now ALSO an exact system alarm (AlarmManager, same as Blur 22): deadline on the elapsed-realtime clock, Handler or alarm closes, whichever fires first.
