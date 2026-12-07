@@ -1097,3 +1097,6 @@ Notification "Close player" x (ic_close_24_sharp) 2 dp smaller: the glyph was 14
 
 ## Hifi 2.73 classic 132 (versionCode 454), from classic 131
 - Ported from Simplified (no colour change, Classic stays pure black/white): no grey press circle on the progress bar (25), crash.txt writer (13), sample rate in album page + queue rows "FLAC 44.1 kHz" (19/22, library cache +1 = one rescan).
+
+## Hifi 2.73 classic 133 (versionCode 500), from classic 132: strict auto close timer
+- The 3-minute auto close is now ALSO an exact system alarm (AlarmManager, same as Blur 22): deadline on the elapsed-realtime clock, Handler or alarm closes, whichever fires first.
