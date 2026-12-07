@@ -1483,3 +1483,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 112
 - Mini bar: every album that is lined up as a FULL album in the play order (Play album, or added to the queue; the playing album too) leaves the bar. Single tracks and shuffled play hide nothing (an album counts only when all its tracks sit together in the play order).
+
+## Hifi 3.0 simplified 113
+- Mini bar +10%: bar 81 -> 89dp, covers 52 -> 57dp (pitch 70), Hi-Res logo 12dp.
+- Clear on the front queue: right of the swipe handler, level with "List queue"; visible when something waits after the playing track.

@@ -302,12 +302,13 @@ class MainActivity : Activity() {
     private var queueMiniHost: FrameLayout? = null   // simplified 48: the host of the Album tab's queue section (it replaced the mini player card)
     private var queueSectionView2: View? = null
     private val ALBUM_STRIP_GAP_DP = 9   // simplified 82
-    private val MINI_H_DP = 81                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
+    private val MINI_H_DP = 89                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
     private var lastQueueCurrent = -1
     private var openingPhase = false
     private var openBase = 0
     private var openDelta = 0
     private var albumBackBtn: View? = null          // simplified 52: the album tab's button back to Now Playing (floats above the queue, NOT part of it)
+    private var frontClearBtn: View? = null          // simplified 113: Clear on the front queue (Now Playing), right of the swipe handler
     private var fullClearBtn: View? = null          // simplified 52: Clear exists only on the full queue page
     private val queueArrowIcons = ArrayList<ImageView>()
     private val queueAlbumIcons = ArrayList<TextView>()   // simplified 62: the album icons of the queue handler rows (retinted with the palette)
@@ -367,6 +368,13 @@ class MainActivity : Activity() {
             val wantH = (cardTop - cardBottom + dp(6)).coerceAtLeast(dp(40)); val wantB = cardBottom
             if (lp.height != wantH || lp.bottomMargin != wantB) { lp.height = wantH; lp.bottomMargin = wantB; o.layoutParams = lp }
         }
+        frontClearBtn?.let { b ->
+            val handlerTop = hostH + handlerLiftDTop - dp(13) + (dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3))
+            val want = handlerTop - dp(HANDLE_UP_DP + 3) - dp(7) - dp(13)   // level with the "List queue" label
+            val lp = b.layoutParams as FrameLayout.LayoutParams
+            if (lp.bottomMargin != want) { lp.bottomMargin = want; b.layoutParams = lp }
+        }
+        syncFrontClear()
         for (bar in listOfNotNull<View>(albumStrip)) (bar.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> if (bl.bottomMargin != bottomInsetPx) { bl.bottomMargin = bottomInsetPx; bar.layoutParams = bl } }   // simplified 95
         val sig = hostH * 1000 + handlerLiftDTop
         if (sig != liftSig) {
@@ -472,6 +480,12 @@ class MainActivity : Activity() {
         header.clipChildren = false; frame.clipChildren = false
         header.addView(frame, LinearLayout.LayoutParams(-1, -1))
         return header
+    }
+
+    /** simplified 113: the front Clear shows on Now Playing when something waits after the playing track. */
+    private fun syncFrontClear() {
+        val b = frontClearBtn ?: return
+        b.visibility = if ((currentPage == "player" || currentPage == "library") && playbackOrder.size > 1) View.VISIBLE else View.GONE
     }
 
     private fun restyleClearButtons() {
@@ -1153,6 +1167,8 @@ class MainActivity : Activity() {
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
         queueFrontOutline = View(this).apply { themed { background = OpenOutlineDrawable((ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }
         stage.addView(queueFrontOutline, FrameLayout.LayoutParams(-1, dp(100), Gravity.BOTTOM))
+        frontClearBtn = action("Clear", false) { if (playbackOrder.size > 1) clearQueueNow() }.also { clearButtons.add(it) }
+        stage.addView(frontClearBtn, FrameLayout.LayoutParams(dp(62), dp(26), Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(16 + 12) })
         queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1).apply { topMargin = (statusBarInset - dp(2)).coerceAtLeast(0); bottomMargin = bottomInsetPx + dp(MINI_H_DP) }) }   // simplified 105: a floating window like the album window
         barBackdrop?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1, Gravity.TOP)) }
         albumStrip?.let { stage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
@@ -2353,8 +2369,8 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(64)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
-        private val coverW = dp(52)
+        private val pitch = dp(70)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
+        private val coverW = dp(57)   // simplified 113: mini bar +10% again (covers 52 -> 57dp, bar 81 -> 89dp)
         private val fadeLen = dp(20)   // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
         private var count = 0
         private var factory: ((Int) -> View)? = null
@@ -2510,7 +2526,7 @@ class MainActivity : Activity() {
                     if (live.containsKey(i)) continue
                     val v = make(i)
                     val pos = live.headMap(i).size   // covers stay sorted by number (later = on top); the arrow is the last child
-                    addView(v, pos, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.START or Gravity.CENTER_VERTICAL))
+                    addView(v, pos, FrameLayout.LayoutParams(dp(57), dp(57), Gravity.START or Gravity.CENTER_VERTICAL))
                     live[i] = v
                 }
             }
@@ -2593,13 +2609,13 @@ class MainActivity : Activity() {
             // simplified 101: the background and the padding are set ONCE; the palette retint (~0.9s after an album change) only recolours the outline (before, it replaced the background and the padding of the
             // box, and the covers vanished visually until a finger moved the row)
             background = RippleDrawable(rippleTint(0x0E), null, shape(0xFFFFFFFF.toInt(), 16))   // simplified 109: the bar has no outline (0dp)
-            setPadding(dp(26), dp(14), dp(16), dp(14))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
+            setPadding(dp(28), dp(16), dp(16), dp(16))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
         val strip = AlbumStripScroller(this)
         albumStripCovers = strip
-        card.addView(strip, LinearLayout.LayoutParams(-1, dp(52)))
+        card.addView(strip, LinearLayout.LayoutParams(-1, dp(57)))
         albumStripMore = null   // simplified 103: the arrow tile is gone (it had no function)
         albumStripHint = text("", 12f, MUTED, false).apply { gravity = Gravity.CENTER_VERTICAL; maxLines = 2 }   // simplified 94: the long first-start text lives inside the mini bar
         albumStrip = card
@@ -2677,8 +2693,8 @@ class MainActivity : Activity() {
             val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
             val hiRes = entries.any { (it.value.bitDepth ?: 0) >= 24 }
             val cell = ClassicCoverView(this).apply {
-                if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(11).toFloat())   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
-                radiusPx = dp(6).toFloat()   // simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
+                if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(12).toFloat())   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
+                radiusPx = dp(7).toFloat()   // simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, 6)
                 foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 6))
@@ -4769,6 +4785,7 @@ class MainActivity : Activity() {
         handler.post { updateBarBackdrop() }
         universalHandler?.visibility = if (queueShown) View.VISIBLE else View.GONE
         queueFrontOutline?.visibility = if (queueShown) View.VISIBLE else View.GONE
+        syncFrontClear()
         queueMiniHost?.visibility = if (queueShown) View.VISIBLE else View.GONE   // simplified 49: the one queue section lives on Now Playing and Albums only
         if (queueShown && !wasQueueShown && queueProgress <= 0.001f) alignQueue(queueMiniHost, queueScrollView, if (::queueRows.isInitialized) queueRows else null)   // back from another tab: the playing track at the top
         if (which == "library" && previousPage != "library") restoreListScroll()
@@ -4832,6 +4849,7 @@ class MainActivity : Activity() {
     private fun renderQueueRows() {
         if (!::queueRows.isInitialized) return
         updateQueueMiniPlayer()
+        syncFrontClear()
         queueRowsSig = playbackQueue.hashCode() * 31 + tracks.size * 7 + currentIndex
         restyleClearButtons()
         queueRows.removeAllViews()
