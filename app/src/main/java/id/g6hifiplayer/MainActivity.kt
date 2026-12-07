@@ -548,6 +548,8 @@ class MainActivity : Activity() {
     }
 
     /** Distance (px) the queue page travels: from its header on the Clear row of Now Playing up to the top of the page. */
+    private fun frontQueueAlpha(): Float = (1f - queueProgress * 3f).coerceIn(0f, 1f)
+
     private fun queueOffsetPx(): Float {
         val ov = queueFullOverlay   // simplified 105: the window rises from behind the bar by about half of its height
         val h = ov?.height ?: 0
@@ -566,7 +568,10 @@ class MainActivity : Activity() {
             // simplified 105: a floating window: it rises 1:1 with the finger from behind the mini bar and fades in; Now Playing and the bar stay exactly as they are
             it.alpha = (v * 3f).coerceIn(0f, 1f)
             it.translationY = (1f - v) * queueOffsetPx()
-            if (wasHidden && v > 0.001f) updateBarBackdrop()   // simplified 106: the backdrop fill is sized again at every opening (it stayed 100dp after a theme change)
+            if (wasHidden && v > 0.001f) updateBarBackdrop()
+            // simplified 119: while the full queue shows, the queue of Now Playing (list, handler, Clear) is hidden, so no piece of it can peek out above the bar
+            val fa = frontQueueAlpha()
+            queueMiniHost?.alpha = fa; universalHandler?.alpha = fa; frontClearBtn?.alpha = fa   // simplified 106: the backdrop fill is sized again at every opening (it stayed 100dp after a theme change)
         }
         fullClearBtn?.alpha = ((v - 0.6f) / 0.4f).coerceIn(0f, 1f)   // simplified 52: Clear appears only with the full page
         applyQueueFullFade()
@@ -2298,9 +2303,9 @@ class MainActivity : Activity() {
                     queueMiniHost?.let { if (it.alpha != a) it.alpha = a }   // the queue dims a little while the cover is over it
                     true
                 }
-                android.view.DragEvent.ACTION_DRAG_EXITED -> { queueMiniHost?.alpha = 1f; true }
+                android.view.DragEvent.ACTION_DRAG_EXITED -> { queueMiniHost?.alpha = frontQueueAlpha(); true }
                 android.view.DragEvent.ACTION_DROP -> {
-                    queueMiniHost?.alpha = 1f
+                    queueMiniHost?.alpha = frontQueueAlpha()
                     val d = dragAlbum
                     if (d != null && queueDropZone(ev.y)) {
                         dropAccepted = true
@@ -2309,7 +2314,7 @@ class MainActivity : Activity() {
                         true
                     } else false
                 }
-                android.view.DragEvent.ACTION_DRAG_ENDED -> { queueMiniHost?.alpha = 1f; dragAlbum = null; albumStripCovers?.putBack(); true }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> { queueMiniHost?.alpha = frontQueueAlpha(); dragAlbum = null; albumStripCovers?.putBack(); true }
                 else -> true
             }
         }

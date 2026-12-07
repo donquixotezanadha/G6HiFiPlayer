@@ -1505,3 +1505,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 118 (versionCode 501)
 - One side gap for every list: the front queue rows started 20dp from the screen edge, the full queue window and the album window 28dp (16 window inset + 12). The front queue is now 28dp too, so all three lists look the same (rows, numbers, x buttons in the same columns).
+
+## Hifi 3.0 simplified 119 (versionCode 502)
+- While the full queue window shows, the queue of Now Playing (small list, handler arrow + "List queue", front Clear) is hidden: alpha 1 - 3 x progress (gone by a third of the way up), back when the window closes. A piece of the small list was peeking out in the gap above the mini bar.
