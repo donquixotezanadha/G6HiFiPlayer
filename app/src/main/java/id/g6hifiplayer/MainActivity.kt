@@ -499,7 +499,7 @@ class MainActivity : Activity() {
         val sheetBg = View(this).apply { background = newDarkDrawable() }
         queueWindowBg = sheetBg
         overlay.addView(sheetBg, FrameLayout.LayoutParams(dp(100), dp(100)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(11), dp(12), 0)   // simplified 106: the gap to the outline is 12dp on every side (as in the album window) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(11), dp(12), 0) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)   // simplified 106: 12dp gap on every side
         val header = makeQueueHeader(true) { animateQueue(0f) }   // simplified 62: same icon as the small queue (nothing jumps while sliding); touching it closes the page and goes to the Albums tab; simplified 52: pill in the middle (same place as the small queue), Clear at the left only when the page is full
         col.addView(header, handleRowParams())
         val host = EdgeCutLayout(this)
