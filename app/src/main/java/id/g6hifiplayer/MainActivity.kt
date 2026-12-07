@@ -2659,9 +2659,17 @@ class MainActivity : Activity() {
         for (k in sameArtist) { if (k !in picks) picks.add(k) }
         for (k in suggestions) { if (k !in picks) picks.add(k) }
         if (cur != null) picks.add(cur.folder)
-        // simplified 111: an album that is already in the queue leaves the bar (it comes back when the queue is cleared / has played it)
-        val queuedFolders = playbackQueue.mapNotNull { tracks.getOrNull(it)?.folder }.toHashSet()
-        if (queuedFolders.isNotEmpty()) picks.removeAll { it != curFolder && it in queuedFolders }
+        // simplified 112: an album that is lined up as a FULL album (its tracks sit together in the play order: "Play album" or an album added to the queue, the playing one too) leaves the bar;
+        // single tracks and shuffled play do not hide anything. It comes back when the queue is cleared / replaced.
+        if (playbackOrder.isNotEmpty()) {
+            val posOf = HashMap<Int, Int>(playbackOrder.size * 2)
+            for ((pos, ix) in playbackOrder.withIndex()) if (!posOf.containsKey(ix)) posOf[ix] = pos
+            picks.removeAll { k ->
+                val ents = grouped[k].orEmpty()
+                val ps = ents.map { posOf[it.index] ?: -1 }
+                ents.isNotEmpty() && ents.size >= 2 && ps.none { it < 0 } && (ps.maxOrNull() ?: 0) - (ps.minOrNull() ?: 0) == ents.size - 1
+            }
+        }
         fun makeCell(key: String): View {
             val entries = grouped[key].orEmpty()
             val first = entries.firstOrNull()?.value ?: return View(this)

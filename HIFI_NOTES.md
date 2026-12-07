@@ -1480,3 +1480,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 111
 - Lift: smoother glide (ease-out curve, 260/280 ms), the lifted cover is drawn 18% bigger under the finger, the bar keeps its scroll position when the queue changes.
 - Albums that are already in the queue no longer show in the mini bar (they come back when the queue is cleared / played); the playing album still shows last.
+
+## Hifi 3.0 simplified 112
+- Mini bar: every album that is lined up as a FULL album in the play order (Play album, or added to the queue; the playing album too) leaves the bar. Single tracks and shuffled play hide nothing (an album counts only when all its tracks sit together in the play order).
