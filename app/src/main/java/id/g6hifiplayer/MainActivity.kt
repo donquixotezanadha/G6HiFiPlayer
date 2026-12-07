@@ -513,7 +513,7 @@ class MainActivity : Activity() {
         }
         host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         col.addView(host, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(14) })   // simplified 108: the list starts below the Clear button   // simplified 85: 10 -> 5dp (with LIST_TOP_DP 26); the drop below makes up the difference at p = 1
-        overlay.addView(col, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(6); bottomMargin = dp(6) })
+        overlay.addView(col, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(6); bottomMargin = 0 })
         // simplified 53: Clear is a child of the page itself (the 11dp handle row is too low for it): at the left, level with the handle, only visible when the page is full
         val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
         clear.alpha = 0f
@@ -527,7 +527,7 @@ class MainActivity : Activity() {
     private fun updateQueueFullFade() {
         // the same fade as the Album tab (full strength mini-player-height + 24dp above the bottom, gone at the middle of the navigation bar); the last row can scroll clear of it
         applyQueueFullFade()
-        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(32))   // simplified 105: the window ends above the bar   // simplified 33: exactly the end of the small queue (updateQueueExtent)
+        if (::queueFullRows.isInitialized) queueFullRows.setPadding(0, 0, 0, dp(36))   // simplified 105: the window ends above the bar   // simplified 33: exactly the end of the small queue (updateQueueExtent)
     }
 
     /** The fade of the queue page stays where the fade of the small queue is at p = 0 (same strength, held on the screen) and grows into the Album tab's fade at p = 1. */
@@ -614,7 +614,7 @@ class MainActivity : Activity() {
         private val shape = android.graphics.Path()
         private val r = android.graphics.RectF()
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-            if (ev.x < dp(16) || ev.x > width - dp(16) || ev.y < dp(6) || ev.y > height - dp(6)) {
+            if (ev.x < dp(16) || ev.x > width - dp(16) || ev.y < dp(6)) {
                 if (ev.actionMasked == MotionEvent.ACTION_UP && queueProgress > 0.9f) animateQueue(0f)
                 return true
             }
@@ -627,11 +627,11 @@ class MainActivity : Activity() {
             if (st != null && st.width > 0 && st.height > 0) queueWindowBg?.layout(-l, -t, -l + st.width, -t + st.height)
         }
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
-            r.set(dp(16).toFloat(), dp(6).toFloat(), width - dp(16).toFloat(), height - dp(6).toFloat())
+            r.set(dp(16).toFloat(), dp(6).toFloat(), width - dp(16).toFloat(), height + dp(40).toFloat())   // simplified 125: no rounded bottom: the window runs on behind the mini bar
             shape.reset(); shape.addRoundRect(r, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
             val cut = height - translationY   // simplified 122: where the mini bar cuts the rising window (its top edge, in this view's own coordinates)
-            val fading = translationY > 0.5f
-            val n = if (fading) canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null) else canvas.save()
+            val fading = true   // simplified 125: ONE fade for everything: the rising cut and the resting bottom edge are the same 28dp band above [cut]
+            val n = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
             canvas.clipPath(shape)
             super.dispatchDraw(canvas)
             if (fading) {
@@ -724,10 +724,7 @@ class MainActivity : Activity() {
 
     /** simplified 36: the list of the full queue page; at its very top a pull down takes the whole page down with the finger (the list is pulled down, the page closes), as the swipe on the header does. */
     private inner class QueueFullScrollView(context: Context) : ScrollView(context) {
-        init { isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(28)) }
-        override fun getTopFadingEdgeStrength(): Float = 0f
-        override fun getBottomFadingEdgeStrength(): Float = 1f
-        private var downX = 0f
+                private var downX = 0f
         private var downY = 0f
         private var takeY = 0f
         private var takeover = false

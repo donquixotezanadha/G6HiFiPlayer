@@ -1523,3 +1523,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 124
 - Full queue list invisible in 123 (layer in EdgeCutLayout): replaced by the scroll view own 28dp bottom fading edge.
+
+## Hifi 3.0 simplified 125
+- Full queue window: single layer/fade: no rounded bottom, window runs behind the mini bar, one 28dp DST_OUT fade at the cut (rising and resting); list own fade removed.
