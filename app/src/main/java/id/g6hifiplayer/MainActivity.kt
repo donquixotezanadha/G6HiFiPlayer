@@ -258,6 +258,7 @@ class MainActivity : Activity() {
     private var queueFullHost: EdgeCutLayout? = null
     private var queueFullScroll: QueueFullScrollView? = null
     private var queueProgress = 0f
+    private var queueFrontOutline: View? = null   // simplified 106: the 1.5dp outline of the queue on Now Playing (the full window grows out of it)
     private var queueWindowBg: View? = null   // simplified 105: the backdrop fill of the floating queue window (sized like the album window's)
     private var queueStageRef: View? = null
     private var queueContentStageRef: View? = null
@@ -358,11 +359,19 @@ class MainActivity : Activity() {
         updateBarBackdrop()
         val hostH = queueHostHeight()
         (h.layoutParams as? FrameLayout.LayoutParams)?.let { lp -> val want = hostH + handlerLiftDTop - dp(13); if (lp.bottomMargin != want) { lp.bottomMargin = want; h.layoutParams = lp } }
+        queueFrontOutline?.let { o ->
+            val handlerH = dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3)
+            val cardTop = hostH + handlerLiftDTop - dp(13) + handlerH - dp(3)   // just above the swipe arrow
+            val cardBottom = barOutlineTopPx() + dp(8)
+            val lp = o.layoutParams as FrameLayout.LayoutParams
+            val wantH = (cardTop - cardBottom + dp(12)).coerceAtLeast(dp(40)); val wantB = cardBottom - dp(6)
+            if (lp.height != wantH || lp.bottomMargin != wantB) { lp.height = wantH; lp.bottomMargin = wantB; o.layoutParams = lp }
+        }
         for (bar in listOfNotNull<View>(albumStrip)) (bar.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> if (bl.bottomMargin != bottomInsetPx) { bl.bottomMargin = bottomInsetPx; bar.layoutParams = bl } }   // simplified 95
         val sig = hostH * 1000 + handlerLiftDTop
         if (sig != liftSig) {
             liftSig = sig
-            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(12), dp(5), dp(12), dp(16))
+            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(12), dp(12), dp(12), dp(16))
             updateBottomFade()
         }
     }
@@ -432,7 +441,7 @@ class MainActivity : Activity() {
         val left = text("List queue", 11f, ICON_SOFT, false).apply { gravity = Gravity.CENTER_VERTICAL }
         queueAlbumIcons.add(left)
         if (!withClear) left.visibility = View.GONE   // simplified 64: hidden on the front (Now Playing), kept on the full page
-        frame.addView(left, FrameLayout.LayoutParams(-2, -1, Gravity.START or Gravity.CENTER_VERTICAL))
+        frame.addView(left, FrameLayout.LayoutParams(-2, -1, (if (withClear) Gravity.CENTER_HORIZONTAL else Gravity.START) or Gravity.CENTER_VERTICAL))   // simplified 106: on the full window the title is centred
         if (!withClear) {
             // simplified 73: a small "swipe up" hint at the left of the handler row: the arrow floats up a few dp while it fades in and out, in a loop (like the home screen slide-up hint)
             val hint = object : ImageView(this) {
@@ -490,7 +499,7 @@ class MainActivity : Activity() {
         val sheetBg = View(this).apply { background = newDarkDrawable() }
         queueWindowBg = sheetBg
         overlay.addView(sheetBg, FrameLayout.LayoutParams(dp(100), dp(100)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(SEEK_SIDE_PAD_DP - 16 + 4), dp(10), dp(SEEK_SIDE_PAD_DP - 16 + 4), 0) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(11), dp(12), 0)   // simplified 106: the gap to the outline is 12dp on every side (as in the album window) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)
         val header = makeQueueHeader(true) { animateQueue(0f) }   // simplified 62: same icon as the small queue (nothing jumps while sliding); touching it closes the page and goes to the Albums tab; simplified 52: pill in the middle (same place as the small queue), Clear at the left only when the page is full
         col.addView(header, handleRowParams())
         val host = EdgeCutLayout(this)
@@ -507,7 +516,7 @@ class MainActivity : Activity() {
         val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
         clear.alpha = 0f
         fullClearBtn = clear
-        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(7) })
+        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(16 + 12 - 8); topMargin = dp(8) })
         overlay.addView(View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }, FrameLayout.LayoutParams(-1, -1))   // simplified 62: Clear at the RIGHT
         queueFullOverlay = overlay; queueFullHost = host; queueFullScroll = scroll
         queueProgress = 0f
@@ -558,6 +567,7 @@ class MainActivity : Activity() {
             // simplified 105: a floating window: it rises 1:1 with the finger from behind the mini bar and fades in; Now Playing and the bar stay exactly as they are
             it.alpha = (v * 3f).coerceIn(0f, 1f)
             it.translationY = (1f - v) * queueOffsetPx()
+            if (wasHidden && v > 0.001f) updateBarBackdrop()   // simplified 106: the backdrop fill is sized again at every opening (it stayed 100dp after a theme change)
         }
         fullClearBtn?.alpha = ((v - 0.6f) / 0.4f).coerceIn(0f, 1f)   // simplified 52: Clear appears only with the full page
         applyQueueFullFade()
@@ -1141,6 +1151,8 @@ class MainActivity : Activity() {
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
+        queueFrontOutline = View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }
+        stage.addView(queueFrontOutline, FrameLayout.LayoutParams(-1, dp(100), Gravity.BOTTOM))
         queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1).apply { topMargin = (statusBarInset - dp(2)).coerceAtLeast(0); bottomMargin = bottomInsetPx + dp(MINI_H_DP) }) }   // simplified 105: a floating window like the album window
         barBackdrop?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1, Gravity.TOP)) }
         albumStrip?.let { stage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
@@ -1874,7 +1886,7 @@ class MainActivity : Activity() {
     private fun makeLibraryPanel() {
         val inset = resources.getIdentifier("status_bar_height", "dimen", "android").let { id -> if (id > 0) resources.getDimensionPixelSize(id) else dp(24) }
         // Match the inner horizontal content edge used by the Queue card (16dp).
-        libraryPanel.setPadding(dp(16), dp(5), dp(16), dp(88))   // Hifi 1.36: 112 -> 88dp, the last row rests just above the mini player card (inside the soft fade)
+        libraryPanel.setPadding(dp(12), dp(12), dp(12), dp(88))   // Hifi 1.36: 112 -> 88dp, the last row rests just above the mini player card (inside the soft fade)
         // Hifi 2.4: the "No folder has been scanned yet" / "N tracks" line is gone from the page (kept hidden for the code that sets its text);
         // the scan progress now lives in the header, to the right of the "Album" title (see makeHeaderBar).
         albumScanSummary = text("", 12f, MUTED, false).apply { visibility = View.GONE }
@@ -4618,6 +4630,7 @@ class MainActivity : Activity() {
         barBackdrop?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
         handler.post { updateBarBackdrop() }
         universalHandler?.visibility = if (queueShown) View.VISIBLE else View.GONE
+        queueFrontOutline?.visibility = if (queueShown) View.VISIBLE else View.GONE
         queueMiniHost?.visibility = if (queueShown) View.VISIBLE else View.GONE   // simplified 49: the one queue section lives on Now Playing and Albums only
         if (queueShown && !wasQueueShown && queueProgress <= 0.001f) alignQueue(queueMiniHost, queueScrollView, if (::queueRows.isInitialized) queueRows else null)   // back from another tab: the playing track at the top
         if (which == "library" && previousPage != "library") restoreListScroll()

@@ -1457,3 +1457,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 - One window: the full queue (slide up) is now a floating rounded window inside Now Playing, same shape / backdrop / outline as the album window; it rises from behind the mini bar. Nothing of Now Playing (cover, title, controls, list, handler) or the mini bar fades or hides any more, for the queue and for the album window.
 - The queue header no longer jumps to an Album tab; a tap outside the window or Back closes it.
 - Cleanup: mini player card and its views (queueMini*), MiniDragHost, queue origin (Albums tab), SheetBackdropView, riseMini, miniProgressDrawable removed.
+
+## Hifi 3.0 simplified 106
+- Full queue window: the backdrop fill is re-sized at every opening (it stayed 100dp = no background after an auto theme change). "List queue" is centred. Gap to the outline is 12dp on top and both sides (queue window and album window; the album page top was 5dp).
+- The queue on Now Playing has a 1.5dp rounded outline (same style as the bar), from just above the swipe arrow down to 8dp above the bar's outline.
