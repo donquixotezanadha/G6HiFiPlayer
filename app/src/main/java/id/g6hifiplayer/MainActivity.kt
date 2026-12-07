@@ -1169,7 +1169,7 @@ class MainActivity : Activity() {
         val coverView = NowPlayingCoverView(this).apply { light = lightTheme; bitmap = playerCoverBitmap; visibility = View.GONE }
         playerCoverView = coverView
         coverView.topInset = 0
-        coverView.limitTop = statusBarInset + dp(HEADER_H_DP)   // simplified 126: the rounded cover starts under the header
+        coverView.limitTop = statusBarInset   // simplified 127: the rounded cover starts 10dp under the status bar (same gap as the mini bar above the navigation bar)
         coverView.titleTopProvider = {
             val t = playerTitleRow
             if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] }
@@ -1194,7 +1194,7 @@ class MainActivity : Activity() {
         stage.setOnApplyWindowInsetsListener { _, insets ->
             val bottomInset = insets.systemWindowInsetBottom
             // Hifi 1.5: the page runs down to the real navigation bar; the inset is only padding inside the scroller and queue.
-            bottomInsetPx = bottomInset
+            bottomInsetPx = (bottomInset - dp(6)).coerceAtLeast(0)   // simplified 127: the mini bar (and everything tied to it) 6dp lower: gap under it 16 -> 10dp, like the gap above the cover
             if (scroll.paddingBottom != bottomInset) scroll.setPadding(0, 0, 0, bottomInset)
             updateBottomFade()
             updateQueueExtent()
@@ -2203,7 +2203,7 @@ class MainActivity : Activity() {
             if (w <= 0f || viewH <= 0f) return
             val d = resources.displayMetrics.density
             val titleTop = (titleTopProvider?.invoke() ?: return).toFloat()
-            val areaTop = limitTop + 6f * d
+            val areaTop = limitTop + 10f * d
             val areaBottom = titleTop - 10f * d
             val availH = areaBottom - areaTop
             val availW = w - 2f * 28f * d

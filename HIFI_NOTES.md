@@ -1529,3 +1529,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 126
 - Now Playing: full-width faded cover replaced by a rounded cover (16dp) sized to the space between the header and the title; Hi-Res logo drawn on the cover (scales with it), removed above the three dots. Blur backdrop unchanged. Checkpoint of 125: branch checkpoint-simplified-125-full-cover-fix.
+
+## Hifi 3.0 simplified 127
+- Cover starts 10dp under the status bar (bigger); mini bar 6dp lower (gap under it 10dp); queue/controls follow through bottomInsetPx.
