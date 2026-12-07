@@ -2609,7 +2609,7 @@ class MainActivity : Activity() {
             // simplified 101: the background and the padding are set ONCE; the palette retint (~0.9s after an album change) only recolours the outline (before, it replaced the background and the padding of the
             // box, and the covers vanished visually until a finger moved the row)
             background = RippleDrawable(rippleTint(0x0E), null, shape(0xFFFFFFFF.toInt(), 16))   // simplified 109: the bar has no outline (0dp)
-            setPadding(dp(28), dp(16), dp(16), dp(16))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
+            setPadding(dp(28), dp(16), dp(28), dp(16))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
@@ -3267,18 +3267,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(dp(8), 0, dp(8), dp(12))
             }, LinearLayout.LayoutParams(-1, -2))
-            val albumActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(4), 0, dp(4), dp(10)) }
-            albumActions.addView(flatAction("Play album", true) {
-                if (queueIndices.isNotEmpty()) {
-                    playTrackAt(queueIndices.first(), true, queueIndices, true); showPlayerAnimated()
-                    handler.postDelayed({ goBackFromAlbum(false) }, 330L)   // simplified 98: after the window has closed
-                }
-            }, LinearLayout.LayoutParams(0, dp(50), 1f))
-            albumActions.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-            albumActions.addView(flatAction("Add to queue", false) {
-                addAlbumToQueue(queueIndices, album, "", albumNames[album]?.second ?: album, albumArtist)
-            }, LinearLayout.LayoutParams(0, dp(50), 1f))
-            albumRows.addView(albumActions, LinearLayout.LayoutParams(-1, -2))
+            // simplified 114: no Play album / Add to queue buttons in the album window: a cover is lifted from the mini bar to the queue instead
             entries.forEachIndexed { position, entry -> addNumberedTrackRow(albumRows, entry, position + 1, albumArtist, queueIndices) }
             updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
             librarySummary.text = tracks.size.toString() + " tracks • " + albums.size + " albums"
@@ -5110,27 +5099,6 @@ class MainActivity : Activity() {
         }
         isClickable = true; isFocusable = true; setOnClickListener { click() }
     }
-    /** Build 2.2: album page buttons without a background box: larger text, accent colour for the main one. */
-    /** Hifi 2.73 classic 85/86: the same icon (14dp), text (14sp bold, 12dp gap), height (50dp) and corners as the options in the 3-dot window; two equal halves, content centred, solid floating-window colour, ripple. */
-    private fun flatAction(label: String, primary: Boolean, click: () -> Unit): View {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), 0, dp(10), 0)
-            themed { background = RippleDrawable(rippleTint(0x30), shape(floatingColor(), 14), null) }   // Hifi 2.73 classic 86: solid floating-window colour, same 9dp corners as the 3-dot options
-            // simplified 44: same rounded icons as the options window (play triangle / plus = turned x), 16dp
-            addView(ImageView(this@MainActivity).apply {
-                setImageResource(if (primary) R.drawable.ic_play_s else R.drawable.ic_plus_24)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setColorFilter(WHITE); themed { setColorFilter(WHITE) }
-            }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(10) })
-            addView(text(label, 14f, WHITE, true))
-            isClickable = true; isFocusable = true
-            contentDescription = label
-            setOnClickListener { click() }
-        }
-    }
-
     private fun backArrowDrawable(): android.graphics.drawable.Drawable {
         val d = dp(40)
         val bmp = Bitmap.createBitmap(d, d, Bitmap.Config.ARGB_8888)

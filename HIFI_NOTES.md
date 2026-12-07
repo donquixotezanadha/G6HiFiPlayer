@@ -1487,3 +1487,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 113
 - Mini bar +10%: bar 81 -> 89dp, covers 52 -> 57dp (pitch 70), Hi-Res logo 12dp.
 - Clear on the front queue: right of the swipe handler, level with "List queue"; visible when something waits after the playing track.
+
+## Hifi 3.0 simplified 114
+- Mini bar: the right end of the covers (where they fade out) is 28dp from the screen edge, the same gap as the left of the first cover (no outline frame any more).
+- Album window: the Play album / Add to queue buttons are gone (flatAction removed); a cover is lifted to the queue instead.
