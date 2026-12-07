@@ -1502,3 +1502,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 117
 - Album window: bottom padding of the page 16 -> 7dp (the gap under the last row was about 27dp against 18dp at the top).
+
+## Hifi 3.0 simplified 118 (versionCode 501)
+- One side gap for every list: the front queue rows started 20dp from the screen edge, the full queue window and the album window 28dp (16 window inset + 12). The front queue is now 28dp too, so all three lists look the same (rows, numbers, x buttons in the same columns).

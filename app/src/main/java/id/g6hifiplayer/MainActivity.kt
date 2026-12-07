@@ -2677,7 +2677,7 @@ class MainActivity : Activity() {
     private fun makeAlbumQueueHost(): FrameLayout {
         val section = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
+            setPadding(dp(28), 0, dp(28), 0)   // simplified 118: the rows start 28dp from the screen edge here, in the full queue window (16 + 12) and in the album window (16 + 12): one look for every list
         }
         // simplified 58: the ONE universal piece of the queue is only its LIST; the handler (pill on Now Playing, mini player on the Albums tab) belongs to each page
         val list = EdgeCutLayout(this)
