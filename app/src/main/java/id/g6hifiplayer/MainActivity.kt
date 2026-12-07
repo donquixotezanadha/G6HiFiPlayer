@@ -1147,6 +1147,7 @@ class MainActivity : Activity() {
         coverView.topInset = 0   // Hifi 1.49: cover and fade go up to the very top edge (behind the status bar)
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         queueStageRef = stage
+        installAlbumDrop(stage)
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
@@ -2287,6 +2288,39 @@ class MainActivity : Activity() {
         override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
     }
 
+    private class DragAlbum(val indices: List<Int>, val key: String, val name: String, val artist: String)
+    private var dragAlbum: DragAlbum? = null
+
+    /** simplified 109: the drop zone of a lifted album cover: the full queue window when it is open, else the queue box of Now Playing (from its outline top down to the mini bar). */
+    private fun queueDropZone(y: Float): Boolean {
+        val st = queueStageRef ?: return false
+        if (queueProgress > 0.5f) { val o = queueFullOverlay ?: return false; return y >= o.top + o.translationY && y <= o.bottom + o.translationY }
+        val o = queueFrontOutline ?: return false
+        return y >= o.top + dp(6) && y <= st.height - barOutlineTopPx()
+    }
+
+    private fun installAlbumDrop(stage: View) {
+        stage.setOnDragListener { _, ev ->
+            when (ev.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> dragAlbum != null
+                android.view.DragEvent.ACTION_DRAG_LOCATION, android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                    val over = queueDropZone(ev.y)
+                    val a = if (over) 0.55f else 1f
+                    queueMiniHost?.let { if (it.alpha != a) it.alpha = a }   // the queue dims a little while the cover is over it
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_EXITED -> { queueMiniHost?.alpha = 1f; true }
+                android.view.DragEvent.ACTION_DROP -> {
+                    queueMiniHost?.alpha = 1f
+                    val d = dragAlbum
+                    if (d != null && queueDropZone(ev.y)) { addAlbumToQueue(d.indices, d.key, "", d.name, d.artist); true } else false
+                }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> { queueMiniHost?.alpha = 1f; dragAlbum = null; true }
+                else -> true
+            }
+        }
+    }
+
     private var albumStrip: LinearLayout? = null
     private var albumStripCovers: AlbumStripScroller? = null
     private var albumStripSig: String? = null
@@ -2498,10 +2532,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             // simplified 101: the background and the padding are set ONCE; the palette retint (~0.9s after an album change) only recolours the outline (before, it replaced the background and the padding of the
             // box, and the covers vanished visually until a finger moved the row)
-            val inset = FadedOutlineDrawable(true, (ICON_SOFT and 0x00FFFFFF) or 0x59000000)
-            background = RippleDrawable(rippleTint(0x0E), inset, shape(0xFFFFFFFF.toInt(), 16))
+            background = RippleDrawable(rippleTint(0x0E), null, shape(0xFFFFFFFF.toInt(), 16))   // simplified 109: the bar has no outline (0dp)
             setPadding(dp(26), dp(14), dp(16), dp(14))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
-            themed { inset.setLine((ICON_SOFT and 0x00FFFFFF) or 0x59000000) }
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
@@ -2588,10 +2620,12 @@ class MainActivity : Activity() {
                     renderLibrary()
                     slideToPage("library", slideX = 1)   // straight into that album's songs
                 }
-                setOnLongClickListener {   // the same options as the three dots of the album grid
-                    showAlbumOptions(namedAlbum.ifBlank { key }, rowIndices, this, albumLabel(namedArtist, namedAlbum.ifBlank { key }), null, emptyList()) {
-                        addAlbumToQueue(rowIndices, key, "", namedAlbum.ifBlank { key }, namedArtist)
-                    }
+                setOnLongClickListener { v ->   // simplified 109: touch and hold lifts the cover (like an icon on the home screen); drop it on the queue = add the album to the queue
+                    dragAlbum = DragAlbum(rowIndices, key, namedAlbum.ifBlank { key }, namedArtist)
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    val data = android.content.ClipData.newPlainText("album", key)
+                    val started = if (android.os.Build.VERSION.SDK_INT >= 24) v.startDragAndDrop(data, View.DragShadowBuilder(v), null, 0) else false
+                    if (!started) dragAlbum = null
                     true
                 }
             }

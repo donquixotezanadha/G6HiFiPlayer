@@ -1468,3 +1468,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 108
 - Queue window: Clear sits 12dp from the top and right outline (same as the rows from the sides); the title stays level with it; the list starts below the button. No bottom fade: the rounded shape of the window cuts the list like the album window (the old fade ended in a flat cut above the box).
+
+## Hifi 3.0 simplified 109
+- The mini bar has no outline any more (0dp); its fill stays.
+- Touch and hold on a cover of the mini bar lifts it (drag shadow + haptic) instead of opening the options; dropping it on the queue (the box on Now Playing, or the full queue window when open) adds the album to the queue. The queue dims while a cover is over it. The long-press options of the strip are gone.
