@@ -2609,7 +2609,7 @@ class MainActivity : Activity() {
             // simplified 101: the background and the padding are set ONCE; the palette retint (~0.9s after an album change) only recolours the outline (before, it replaced the background and the padding of the
             // box, and the covers vanished visually until a finger moved the row)
             background = RippleDrawable(rippleTint(0x0E), null, shape(0xFFFFFFFF.toInt(), 16))   // simplified 109: the bar has no outline (0dp)
-            setPadding(dp(28), dp(16), dp(28), dp(16))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
+            setPadding(dp(16), dp(16), dp(16), dp(16))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }

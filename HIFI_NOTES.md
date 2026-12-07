@@ -1491,3 +1491,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 114
 - Mini bar: the right end of the covers (where they fade out) is 28dp from the screen edge, the same gap as the left of the first cover (no outline frame any more).
 - Album window: the Play album / Add to queue buttons are gone (flatAction removed); a cover is lifted to the queue instead.
+
+## Hifi 3.0 simplified 115
+- Mini bar: the right end is back to 16dp (as before 114); the LEFT gap (first cover) moved from 28dp to 16dp, so both gaps are equal.
