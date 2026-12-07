@@ -1461,3 +1461,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 106
 - Full queue window: the backdrop fill is re-sized at every opening (it stayed 100dp = no background after an auto theme change). "List queue" is centred. Gap to the outline is 12dp on top and both sides (queue window and album window; the album page top was 5dp).
 - The queue on Now Playing has a 1.5dp rounded outline (same style as the bar), from just above the swipe arrow down to 8dp above the bar's outline.
+
+## Hifi 3.0 simplified 107
+- Queue window: the backdrop fill is laid out by the window itself at every layout pass (full stage size), no longer by updateBarBackdrop, so a rebuilt window after a theme change cannot keep a small/transparent fill. Top gap 11 -> 18dp (Clear moved with it).
+- Queue outline on Now Playing: open at the bottom (top + sides only), the sides fade out just above the mini bar (OpenOutlineDrawable).

@@ -362,9 +362,9 @@ class MainActivity : Activity() {
         queueFrontOutline?.let { o ->
             val handlerH = dp(HANDLE_TOUCH_DP) + dp(HANDLE_UP_DP) + dp(3)
             val cardTop = hostH + handlerLiftDTop - dp(13) + handlerH - dp(3)   // just above the swipe arrow
-            val cardBottom = barOutlineTopPx() + dp(8)
+            val cardBottom = barOutlineTopPx() + dp(2)   // the sides run down and fade out just above the mini bar (no bottom edge)
             val lp = o.layoutParams as FrameLayout.LayoutParams
-            val wantH = (cardTop - cardBottom + dp(12)).coerceAtLeast(dp(40)); val wantB = cardBottom - dp(6)
+            val wantH = (cardTop - cardBottom + dp(6)).coerceAtLeast(dp(40)); val wantB = cardBottom
             if (lp.height != wantH || lp.bottomMargin != wantB) { lp.height = wantH; lp.bottomMargin = wantB; o.layoutParams = lp }
         }
         for (bar in listOfNotNull<View>(albumStrip)) (bar.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> if (bl.bottomMargin != bottomInsetPx) { bl.bottomMargin = bottomInsetPx; bar.layoutParams = bl } }   // simplified 95
@@ -387,11 +387,6 @@ class MainActivity : Activity() {
         albumPopupBg?.let { pb ->
             val q = pb.layoutParams as FrameLayout.LayoutParams
             val mt = -((albumPopup?.layoutParams as? FrameLayout.LayoutParams)?.topMargin ?: 0)
-            if (q.width != st.width || q.height != st.height || q.leftMargin != 0 || q.topMargin != mt) { q.width = st.width; q.height = st.height; q.leftMargin = 0; q.topMargin = mt; pb.layoutParams = q }
-        }
-        queueWindowBg?.let { pb ->
-            val q = pb.layoutParams as FrameLayout.LayoutParams
-            val mt = -((queueFullOverlay?.layoutParams as? FrameLayout.LayoutParams)?.topMargin ?: 0)
             if (q.width != st.width || q.height != st.height || q.leftMargin != 0 || q.topMargin != mt) { q.width = st.width; q.height = st.height; q.leftMargin = 0; q.topMargin = mt; pb.layoutParams = q }
         }
         (albumPopup?.layoutParams as? FrameLayout.LayoutParams)?.let { q -> val want = bottomInsetPx + dp(MINI_H_DP); if (q.bottomMargin != want) { q.bottomMargin = want; albumPopup?.layoutParams = q } }
@@ -499,7 +494,7 @@ class MainActivity : Activity() {
         val sheetBg = View(this).apply { background = newDarkDrawable() }
         queueWindowBg = sheetBg
         overlay.addView(sheetBg, FrameLayout.LayoutParams(dp(100), dp(100)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(11), dp(12), 0) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)   // simplified 106: 12dp gap on every side
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(18), dp(12), 0) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)   // simplified 106: 12dp gap on every side
         val header = makeQueueHeader(true) { animateQueue(0f) }   // simplified 62: same icon as the small queue (nothing jumps while sliding); touching it closes the page and goes to the Albums tab; simplified 52: pill in the middle (same place as the small queue), Clear at the left only when the page is full
         col.addView(header, handleRowParams())
         val host = EdgeCutLayout(this)
@@ -516,7 +511,7 @@ class MainActivity : Activity() {
         val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
         clear.alpha = 0f
         fullClearBtn = clear
-        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(16 + 12 - 8); topMargin = dp(8) })
+        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(16 + 12 - 8); topMargin = dp(15) })
         overlay.addView(View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }, FrameLayout.LayoutParams(-1, -1))   // simplified 62: Clear at the RIGHT
         queueFullOverlay = overlay; queueFullHost = host; queueFullScroll = scroll
         queueProgress = 0f
@@ -611,6 +606,12 @@ class MainActivity : Activity() {
                 return true
             }
             return super.dispatchTouchEvent(ev)
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r2: Int, b: Int) {
+            super.onLayout(changed, l, t, r2, b)
+            // simplified 106: the backdrop fill covers the whole stage (so it matches the backdrop behind the window); placed here at every layout pass, so a rebuilt window (theme change) never keeps a small fill
+            val st = parent as? View
+            if (st != null && st.width > 0 && st.height > 0) queueWindowBg?.layout(-l, -t, -l + st.width, -t + st.height)
         }
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
             r.set(dp(16).toFloat(), dp(6).toFloat(), width - dp(16).toFloat(), height - dp(6).toFloat())
@@ -1151,7 +1152,7 @@ class MainActivity : Activity() {
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
-        queueFrontOutline = View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }
+        queueFrontOutline = View(this).apply { themed { background = OpenOutlineDrawable((ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }
         stage.addView(queueFrontOutline, FrameLayout.LayoutParams(-1, dp(100), Gravity.BOTTOM))
         queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1).apply { topMargin = (statusBarInset - dp(2)).coerceAtLeast(0); bottomMargin = bottomInsetPx + dp(MINI_H_DP) }) }   // simplified 105: a floating window like the album window
         barBackdrop?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1, Gravity.TOP)) }
@@ -2251,6 +2252,36 @@ class MainActivity : Activity() {
             val h = strokePx / 2f
             rect.set(b.left + dp(16) + h, b.top + dp(6) + h, b.right - dp(16) - h, b.bottom - dp(6) - h)
             canvas.drawRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), paint)   // simplified 95: the full outline (no fade out at an end any more)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+        @Suppress("OVERRIDE_DEPRECATION")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
+    /** simplified 106: the outline of the queue on Now Playing: top and sides only (same 16dp inset, radius 16, 1.5dp as the other outlines); the sides fade out at the bottom as if the mini bar covered them. */
+    private inner class OpenOutlineDrawable(lineColor: Int) : android.graphics.drawable.Drawable() {
+        private val strokePx = (1.5f * resources.displayMetrics.density).coerceAtLeast(1f)
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = strokePx; color = lineColor }
+        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+        private val path = android.graphics.Path()
+        private val arc = android.graphics.RectF()
+        override fun draw(canvas: android.graphics.Canvas) {
+            val b = bounds
+            val h = strokePx / 2f; val rad = dp(16).toFloat()
+            val l = b.left + dp(16) + h; val r = b.right - dp(16) - h; val t = b.top + dp(6) + h; val bt = b.bottom.toFloat()
+            path.reset()
+            path.moveTo(l, bt); path.lineTo(l, t + rad)
+            arc.set(l, t, l + 2 * rad, t + 2 * rad); path.arcTo(arc, 180f, 90f)
+            path.lineTo(r - rad, t)
+            arc.set(r - 2 * rad, t, r, t + 2 * rad); path.arcTo(arc, 270f, 90f)
+            path.lineTo(r, bt)
+            val save = canvas.saveLayer(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), bt, null)
+            canvas.drawPath(path, paint)
+            val fade = dp(34).toFloat()
+            maskPaint.shader = android.graphics.LinearGradient(0f, bt - fade, 0f, bt, intArrayOf(-0x1000000, 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(b.left.toFloat(), bt - fade, b.right.toFloat(), bt, maskPaint)
+            canvas.restoreToCount(save)
         }
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
