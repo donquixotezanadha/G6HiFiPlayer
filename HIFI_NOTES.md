@@ -1514,3 +1514,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 121 (versionCode 504)
 - Fix of 120 (the full queue window did not show): the cut at the top of the mini bar was drawn with a clipRect inside dispatchDraw, recorded once with a stale translation (HWUI does not re-record when only translationY changes), so the window stayed empty. Now it is View.clipBounds, set together with translationY on every progress step.
+
+## Hifi 3.0 simplified 122 (versionCode 505)
+- Full queue window rising out of the mini bar: the cut is no longer sharp; the window fades out over a 28dp band towards the cut, same curve (0 / 50% at 40% / 100%) and band as the small queue's fade above the bar. Only while it is still rising; the open window is untouched. The window is invalidated on every progress step (the fade depends on the translation).

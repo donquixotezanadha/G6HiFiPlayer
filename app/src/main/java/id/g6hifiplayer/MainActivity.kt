@@ -569,6 +569,7 @@ class MainActivity : Activity() {
             it.alpha = 1f   // simplified 120: no fade; the window is cut at the top of the mini bar (QueueWindowView) and rises out of it
             it.translationY = (1f - v) * queueOffsetPx()
             // simplified 121: the cut at the top of the mini bar is a clip BOUNDS property (updated with the translation on every frame); the clip inside dispatchDraw (build 120) was recorded once with a stale value and the window stayed invisible
+            it.invalidate()   // simplified 122: the fade at the cut depends on the translation, so the window is drawn again on every step
             it.clipBounds = if (it.translationY > 0.5f) android.graphics.Rect(0, 0, it.width, (it.height - it.translationY).toInt().coerceAtLeast(0)) else null
             if (wasHidden && v > 0.001f) updateBarBackdrop()
             // simplified 119: while the full queue shows, the queue of Now Playing (list, handler, Clear) is hidden, so no piece of it can peek out above the bar
@@ -627,12 +628,20 @@ class MainActivity : Activity() {
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
             r.set(dp(16).toFloat(), dp(6).toFloat(), width - dp(16).toFloat(), height - dp(6).toFloat())
             shape.reset(); shape.addRoundRect(r, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
-            val n = canvas.save()
-            // simplified 120: the part of the window that is still below the top of the mini bar is cut off (the window rises out of the bar, it does not slide in from the screen bottom)
+            val cut = height - translationY   // simplified 122: where the mini bar cuts the rising window (its top edge, in this view's own coordinates)
+            val fading = translationY > 0.5f
+            val n = if (fading) canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null) else canvas.save()
             canvas.clipPath(shape)
             super.dispatchDraw(canvas)
+            if (fading) {
+                // the same soft fade as the small queue above the bar: a 28dp band that erases the window towards the cut (0 -> 50% at 40% -> 100%)
+                val band = dp(28).toFloat()
+                maskPaint.shader = android.graphics.LinearGradient(0f, cut - band, 0f, cut, intArrayOf(0x00000000, 0x80000000.toInt(), -0x1000000), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, cut - band, width.toFloat(), height.toFloat(), maskPaint)
+            }
             canvas.restoreToCount(n)
         }
+        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
     }
 
     /** simplified 97: the solid blurred fill of the mini bar: the app backdrop (held still, full stage size) shown ONLY inside the rounded shape of the bar's outline; around and below it the lists stay visible. */
