@@ -2288,6 +2288,19 @@ class MainActivity : Activity() {
         override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
     }
 
+    /** simplified 111: the lifted cover is drawn 18% bigger under the finger (an icon picked up on the home screen). */
+    private inner class LiftedCoverShadow(v: View) : View.DragShadowBuilder(v) {
+        private val scale = 1.18f
+        override fun onProvideShadowMetrics(size: android.graphics.Point, touch: android.graphics.Point) {
+            val w = (view.width * scale).toInt(); val h = (view.height * scale).toInt()
+            size.set(w, h); touch.set(w / 2, h / 2)
+        }
+        override fun onDrawShadow(canvas: android.graphics.Canvas) {
+            canvas.scale(scale, scale)
+            view.draw(canvas)
+        }
+    }
+
     private class DragAlbum(val indices: List<Int>, val key: String, val name: String, val artist: String)
     private var dragAlbum: DragAlbum? = null
     private var dropAccepted = false
@@ -2330,6 +2343,7 @@ class MainActivity : Activity() {
     private var albumStrip: LinearLayout? = null
     private var albumStripCovers: AlbumStripScroller? = null
     private var albumStripSig: String? = null
+    private var albumStripFolder: String? = null
     private var albumStripMore: View? = null
     private var albumStripHint: TextView? = null
 
@@ -2369,7 +2383,7 @@ class MainActivity : Activity() {
             hideAnim?.cancel()
             hiddenIdx = i; hideP = 0f
             hideAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 200L; interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+                duration = 260L; interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
                 addUpdateListener { hideP = it.animatedValue as Float; recompute(); place() }
                 start()
             }
@@ -2381,12 +2395,12 @@ class MainActivity : Activity() {
             hideAnim?.cancel()
             val from = hideP
             hideAnim = android.animation.ValueAnimator.ofFloat(from, 0f).apply {
-                duration = 220L; interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+                duration = 280L; interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
                 addUpdateListener { hideP = it.animatedValue as Float; recompute(); place() }
                 addListener(object : android.animation.AnimatorListenerAdapter() {
                     override fun onAnimationEnd(a: android.animation.Animator) {
                         val h = hiddenIdx; hiddenIdx = -1; hideP = 0f; recompute(); place()
-                        live[h]?.let { v -> v.alpha = 0f; v.animate().alpha(1f).setDuration(140L).start() }
+                        live[h]?.let { v -> v.alpha = 0f; v.animate().alpha(1f).setDuration(180L).start() }
                     }
                 })
                 start()
@@ -2415,13 +2429,14 @@ class MainActivity : Activity() {
             albumStripMore?.let { m -> if (m.parent === this) super.drawChild(canvas, m, getDrawingTime()) }
         }
 
-        fun setItems(n: Int, make: (Int) -> View) {
+        fun setItems(n: Int, keepScroll: Boolean = false, make: (Int) -> View) {
+            val keep = if (keepScroll) scrollPx else 0f
             scroller.abortAnimation()
             for (v in live.values) removeView(v)
             live.clear()
             resetHidden()
-            count = n; factory = make; scrollPx = 0f
-            recompute(); place()
+            count = n; factory = make; scrollPx = keep
+            recompute(); scrollPx = scrollPx.coerceIn(0f, maxScroll.toFloat()); place()
         }
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); recompute(); place() }
@@ -2644,6 +2659,9 @@ class MainActivity : Activity() {
         for (k in sameArtist) { if (k !in picks) picks.add(k) }
         for (k in suggestions) { if (k !in picks) picks.add(k) }
         if (cur != null) picks.add(cur.folder)
+        // simplified 111: an album that is already in the queue leaves the bar (it comes back when the queue is cleared / has played it)
+        val queuedFolders = playbackQueue.mapNotNull { tracks.getOrNull(it)?.folder }.toHashSet()
+        if (queuedFolders.isNotEmpty()) picks.removeAll { it != curFolder && it in queuedFolders }
         fun makeCell(key: String): View {
             val entries = grouped[key].orEmpty()
             val first = entries.firstOrNull()?.value ?: return View(this)
@@ -2670,7 +2688,7 @@ class MainActivity : Activity() {
                     dropAccepted = false
                     v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                     val data = android.content.ClipData.newPlainText("album", key)
-                    val started = if (android.os.Build.VERSION.SDK_INT >= 24) v.startDragAndDrop(data, View.DragShadowBuilder(v), null, 0) else false
+                    val started = if (android.os.Build.VERSION.SDK_INT >= 24) v.startDragAndDrop(data, LiftedCoverShadow(v), null, 0) else false
                     if (!started) dragAlbum = null
                     else albumStripCovers?.let { st -> val ix = st.indexOfCover(v); if (ix >= 0) st.liftCover(ix) }
                     true
@@ -2680,7 +2698,9 @@ class MainActivity : Activity() {
             return cell
         }
         prefetchThumbs(picks.take(40).mapNotNull { k -> grouped[k]?.firstOrNull()?.value })   // simplified 99: the covers of the box are decoded ahead on their own thread
-        strip.setItems(picks.size) { i -> makeCell(picks[i]) }
+        val keepScroll = albumStripFolder == curFolder && albumStripFolder != null   // simplified 111: a queue change (a cover dropped on the queue) keeps the row where it is
+        albumStripFolder = curFolder
+        strip.setItems(picks.size, keepScroll) { i -> makeCell(picks[i]) }
         ensureMore()
         // simplified 100: the retint that follows an album change (~0.9s later) made the covers vanish until a finger moved the row: repaint after it
         for (d in longArrayOf(400L, 1100L, 1800L, 3000L, 5000L)) strip.postDelayed({ strip.checkAndRefresh("+" + d + " ms", d >= 1800L) }, d)   // simplified 102: look, then refresh

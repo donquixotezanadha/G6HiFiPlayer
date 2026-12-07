@@ -1476,3 +1476,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 110
 - Drag from the mini bar: the lifted cover leaves its place and the covers after it slide left to close the gap; if it is not dropped on the queue the gap opens again and the cover comes back (home screen behaviour).
 - Dropped on the queue while the queue is empty (cleared / nothing queued): the album plays at once (Play album); otherwise it is added to the queue.
+
+## Hifi 3.0 simplified 111
+- Lift: smoother glide (ease-out curve, 260/280 ms), the lifted cover is drawn 18% bigger under the finger, the bar keeps its scroll position when the queue changes.
+- Albums that are already in the queue no longer show in the mini bar (they come back when the queue is cleared / played); the playing album still shows last.
