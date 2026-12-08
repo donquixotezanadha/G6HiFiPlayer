@@ -2167,7 +2167,7 @@ class MainActivity : Activity() {
             if (topEase) {
                 // simplified 131: the upper half of the page background carries 50% less veil (the blurred cover shows through more); a smooth blend between 40% and 60% of the height, the lower half is unchanged
                 val rgb = tintedVeil and 0x00FFFFFF; val al = tintedVeil ushr 24
-                val low = ((al * 0.15f).toInt() shl 24) or rgb
+                val low = ((al * 0f).toInt() shl 24) or rgb
                 veilPaint.shader = android.graphics.LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), intArrayOf(low, low, tintedVeil, tintedVeil), floatArrayOf(0f, 0.4f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
                 canvas.drawRect(b, veilPaint)
             } else

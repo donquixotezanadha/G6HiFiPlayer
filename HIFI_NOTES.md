@@ -1550,3 +1550,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 133
 - Upper half page veil left at 15% of the original strength.
+
+## Hifi 3.0 simplified 134
+- Upper half page: no veil at all (blur cover only), blend to the full veil between 40-60% of the height.
