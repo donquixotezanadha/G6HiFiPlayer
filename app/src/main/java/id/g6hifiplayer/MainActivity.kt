@@ -821,8 +821,8 @@ class MainActivity : Activity() {
             ps.setOnScrollChangeListener { _, _, y, _, _ -> if (currentPage == "library" && !restoringScroll && selectedAlbum != null) albumPageScrollY = y }
             popup.addView(ps, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(18); rightMargin = dp(18); topMargin = dp(8); bottomMargin = dp(8) })
             pageScroll = ps
-            val outline = View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }
-            popup.addView(outline, FrameLayout.LayoutParams(-1, -1))
+            // simplified 158: the album window has no outline (0dp)
+
             albumPopup = popup
         }
         albumStrip?.let { (it.parent as? ViewGroup)?.removeView(it) }   // simplified 104: added to the stage below
@@ -2107,7 +2107,7 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(70)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
+        private val pitch = dp(69)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
         private val coverW = dp(57)   // simplified 113: mini bar +10% again (covers 52 -> 57dp, bar 81 -> 89dp)
         private val fadeLen = dp(20)   // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
         private var count = 0

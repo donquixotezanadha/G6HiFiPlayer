@@ -1618,3 +1618,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 157
 - All album covers flat (no rounding): Now Playing + next cover, mini bar, album grid, album window, album picker, track thumbs, all widgets (square rule unchanged). Other rounded shapes unchanged. Play box = solid accent of the cover (icon dark/white by luminance). Next cover shows the Hi-Res logo when that track is 24-bit+.
+
+## Hifi 3.0 simplified 158
+- Mini bar: gap between covers 13 -> 12dp (pitch 70 -> 69dp). Album window: outline removed (0dp).
