@@ -372,7 +372,7 @@ class MainActivity : Activity() {
         val sig = hostH * 1000 + handlerLiftDTop
         if (sig != liftSig) {
             liftSig = sig
-            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(12), dp(12), dp(12), dp(7))   // simplified 117: bottom gap = the top gap (6 + 7 + the last row's own 5 = 18dp)
+            if (::libraryPanel.isInitialized) libraryPanel.setPadding(dp(4), dp(12), dp(4), dp(7))   // simplified 117: bottom gap = the top gap (6 + 7 + the last row's own 5 = 18dp)
             updateBottomFade()
         }
     }
@@ -501,7 +501,7 @@ class MainActivity : Activity() {
         val sheetBg = View(this).apply { background = newDarkDrawable() }
         queueWindowBg = sheetBg
         overlay.addView(sheetBg, FrameLayout.LayoutParams(dp(100), dp(100)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(21), dp(12), 0) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)   // simplified 106: 12dp gap on every side
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(21), dp(4), 0) }   // simplified 53: 6 -> 10dp (room for Clear above the handle row)   // simplified 106: 12dp gap on every side
         val header = makeQueueHeader(true) { animateQueue(0f) }   // simplified 62: same icon as the small queue (nothing jumps while sliding); touching it closes the page and goes to the Albums tab; simplified 52: pill in the middle (same place as the small queue), Clear at the left only when the page is full
         col.addView(header, handleRowParams())
         val host = EdgeCutLayout(this)
@@ -518,7 +518,7 @@ class MainActivity : Activity() {
         val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
         clear.alpha = 0f
         fullClearBtn = clear
-        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(18 + 12); topMargin = dp(8 + 12) })   // simplified 108: 12dp from the outline at the top and at the right (the rows sit 12dp from the left / right outline)
+        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(18 + 4); topMargin = dp(8 + 12) })   // simplified 108: 12dp from the outline at the top and at the right (the rows sit 12dp from the left / right outline)
         queueFullOverlay = overlay; queueFullHost = host; queueFullScroll = scroll
         queueProgress = 0f
         updateQueueFullFade()
@@ -1183,7 +1183,7 @@ class MainActivity : Activity() {
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
         frontClearBtn = action("Clear", false) { if (playbackOrder.size > 1) clearQueueNow() }.also { clearButtons.add(it) }
-        stage.addView(frontClearBtn, FrameLayout.LayoutParams(dp(62), dp(26), Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(18 + 12) })
+        stage.addView(frontClearBtn, FrameLayout.LayoutParams(dp(62), dp(26), Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(18 + 4) })
         queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1).apply { topMargin = statusBarInset + dp(4); bottomMargin = bottomInsetPx + dp(MINI_H_DP) }) }   // simplified 105: a floating window like the album window
         barBackdrop?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1, Gravity.TOP)) }
         albumStrip?.let { stage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
@@ -1917,7 +1917,7 @@ class MainActivity : Activity() {
     private fun makeLibraryPanel() {
         val inset = resources.getIdentifier("status_bar_height", "dimen", "android").let { id -> if (id > 0) resources.getDimensionPixelSize(id) else dp(24) }
         // Match the inner horizontal content edge used by the Queue card (16dp).
-        libraryPanel.setPadding(dp(12), dp(12), dp(12), dp(7))   // Hifi 1.36: 112 -> 88dp, the last row rests just above the mini player card (inside the soft fade)
+        libraryPanel.setPadding(dp(4), dp(12), dp(4), dp(7))   // Hifi 1.36: 112 -> 88dp, the last row rests just above the mini player card (inside the soft fade)
         // Hifi 2.4: the "No folder has been scanned yet" / "N tracks" line is gone from the page (kept hidden for the code that sets its text);
         // the scan progress now lives in the header, to the right of the "Album" title (see makeHeaderBar).
         albumScanSummary = text("", 12f, MUTED, false).apply { visibility = View.GONE }
@@ -2705,7 +2705,7 @@ class MainActivity : Activity() {
     private fun makeAlbumQueueHost(): FrameLayout {
         val section = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(30), 0, dp(30), 0)   // simplified 118: the rows start 28dp from the screen edge here, in the full queue window (16 + 12) and in the album window (16 + 12): one look for every list
+            setPadding(dp(22), 0, dp(22), 0)   // simplified 130: 22dp like the windows (18 + 4); simplified 118: the rows start 28dp from the screen edge here, in the full queue window (16 + 12) and in the album window (16 + 12): one look for every list
         }
         // simplified 58: the ONE universal piece of the queue is only its LIST; the handler (pill on Now Playing, mini player on the Albums tab) belongs to each page
         val list = EdgeCutLayout(this)

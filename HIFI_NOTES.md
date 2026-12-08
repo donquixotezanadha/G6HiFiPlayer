@@ -1538,3 +1538,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 129
 - Album window and full queue window top: 6dp -> 12dp under the status bar (same as the cover).
+
+## Hifi 3.0 simplified 130
+- List side gap: inside the album/queue windows 12 -> 4dp (outline to content), front queue rows 30 -> 22dp; Clear buttons follow.
