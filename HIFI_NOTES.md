@@ -1560,3 +1560,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 136
 - Blur widgets: veil 25% at the left end, 50% at the right end (of the normal veil), blend 35-65% of the width.
+
+## Hifi 3.0 simplified 137
+- Blur widgets: veil 50% left, 100% right. Player page top half: veil back to 50% (as build 131).
