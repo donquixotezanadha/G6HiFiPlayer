@@ -1578,3 +1578,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 143
 - Gap counters -> queue arrow +11.5dp (queue 11.5dp lower), controls 26dp lower (closer to the mini bar), full queue window now rises from the queue fade line (its bottom = bottom of the small queue), controls and bar stay visible under it. Title group fixed.
+
+## Hifi 3.0 simplified 144
+- Queue area +12dp at the bottom (top, handler, controls stay): fade-to-controls gap now like controls-to-bar gap. Now Playing cover always square (centre crop), as big as the room allows.

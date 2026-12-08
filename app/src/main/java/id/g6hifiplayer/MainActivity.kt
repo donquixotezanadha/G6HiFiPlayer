@@ -317,7 +317,7 @@ class MainActivity : Activity() {
     /** simplified 58: from the old section top to the top of the LIST (pad 10 + handle row 11 + gap 10): the universal queue is only the list now; handlers belong to the pages. */
     private val LIST_TOP_DP = 26   // simplified 85: 31 -> 26: the list rises 5dp towards the handler (the full page keeps its look: see FULL_LIST_DROP_DP and its list margin)
     /** simplified 95: the mini bar (box / mini player) sits at the bottom, above the navigation bar, in front of everything. Its outline top (from the screen bottom), and the real queue host: ONE next-song row above the bar, the rest runs behind it and fades. */
-    private val QUEUE_ABOVE_BAR_DP = 46 + GROUP_RISE_DP
+    private val QUEUE_ABOVE_BAR_DP = 46 + GROUP_RISE_DP + 12   // simplified 144: the queue area is 12dp longer at the bottom (its top stays)
     private fun barOutlineTopPx() = bottomInsetPx + dp(MINI_H_DP) - dp(6)
     /** simplified 141b: the queue list sits between the progress and the controls: its host is only as tall as the visible list (1.5 rows); its bottom = the bottom of the placeholder in the dock (measured, queueHostBottomPx). */
     private fun queueHostHeight() = dp(QUEUE_ABOVE_BAR_DP)
@@ -410,8 +410,8 @@ class MainActivity : Activity() {
     private fun updateQueueExtent() {
         val section = queueSectionView ?: return   // the placeholder in the Now Playing dock: same size as before, the real section is drawn above it
         val lp = section.layoutParams as? LinearLayout.LayoutParams ?: return
-        if (lp.height != queueSectionBasePx || lp.bottomMargin != 0) {   // simplified 141b: the placeholder sits between the progress and the controls: no overlap with the bar any more
-            lp.height = queueSectionBasePx; lp.bottomMargin = 0
+        if (lp.height != queueSectionBasePx + dp(12) || lp.bottomMargin != 0) {   // simplified 141b: the placeholder sits between the progress and the controls: no overlap with the bar any more   // simplified 144: +12dp at the bottom
+            lp.height = queueSectionBasePx + dp(12); lp.bottomMargin = 0
             section.layoutParams = lp
         }
         // the real (only) queue section, over both pages
@@ -1636,8 +1636,8 @@ class MainActivity : Activity() {
         handler.post { queueMiniHost?.addOnLayoutChangeListener(liftListener) }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP) + dp(GROUP_RISE_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
-        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(16) })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
-        bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (22.5f * resources.displayMetrics.density).toInt() })   // simplified 143: controls 26dp lower (gap to the bar was too big), the queue 11.5dp lower   // simplified 141b: order = progress, queue (with its fade), controls, mini bar
+        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx + dp(12)).apply { topMargin = dp(16) })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
+        bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10.5f * resources.displayMetrics.density).toInt() })   // simplified 144: 22.5 -> 10.5 (the queue placeholder is 12dp longer, controls stay)   // simplified 143: controls 26dp lower (gap to the bar was too big), the queue 11.5dp lower   // simplified 141b: order = progress, queue (with its fade), controls, mini bar
         bottomDock.addView(View(this), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)).apply { topMargin = -dp(20) })
         updateQueueExtent()
 
@@ -2207,6 +2207,7 @@ class MainActivity : Activity() {
             set(value) { field = value; invalidate() }
         private val badge by lazy { HiResBadgeDrawable(context) }
         private val clipPath = android.graphics.Path()
+        private val srcSquare = android.graphics.Rect()
 
         override fun onDraw(canvas: android.graphics.Canvas) {
             if (classicUi) return   // Hifi 2.61: in Classic the page backdrop draws this (grey) cover, the same on every page
@@ -2220,15 +2221,18 @@ class MainActivity : Activity() {
             val availH = areaBottom - areaTop
             val availW = w - 2f * 30f * d
             if (availH < 40f * d || availW <= 0f) return
-            val scale = minOf(availW / bmp.width, availH / bmp.height)
-            val cw = bmp.width * scale; val ch = bmp.height * scale
-            val left = (w - cw) / 2f; val top = areaTop + (availH - ch) / 2f
-            dstRect.set(left, top, left + cw, top + ch)
+            // simplified 144: always a SQUARE (the picture is cropped in the middle, like every other cover), as big as the room allows
+            val side = minOf(availW, availH)
+            val left = (w - side) / 2f; val top = areaTop + (availH - side) / 2f
+            dstRect.set(left, top, left + side, top + side)
+            val sq = minOf(bmp.width, bmp.height)
+            val sx = (bmp.width - sq) / 2; val sy = (bmp.height - sq) / 2
+            srcSquare.set(sx, sy, sx + sq, sy + sq)
             val r = 16f * d
             val save = canvas.save()
             clipPath.reset(); clipPath.addRoundRect(dstRect, r, r, android.graphics.Path.Direction.CW)
             canvas.clipPath(clipPath)
-            canvas.drawBitmap(bmp, null, dstRect, bitmapPaint)
+            canvas.drawBitmap(bmp, srcSquare, dstRect, bitmapPaint)
             if (hiRes) {
                 badge.setBounds(dstRect.left.toInt(), dstRect.top.toInt(), dstRect.right.toInt(), dstRect.bottom.toInt())
                 badge.draw(canvas)
