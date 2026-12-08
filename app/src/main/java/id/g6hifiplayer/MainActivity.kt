@@ -1682,11 +1682,13 @@ class MainActivity : Activity() {
     /** Hifi 2.62: cover with its rounded corners drawn by the view itself (clip path), so it is never square, not even for a frame. */
     private class ClassicCoverView(context: Context) : ImageView(context) {
         var radiusPx = 0f
+        var radiusFraction = 0f   // simplified 149: corner radius as a share of the cover size (same look at every size)
         var badge: android.graphics.drawable.Drawable? = null   // simplified 104: the Hi-Res logo of the mini bar covers (drawn by the cover, so the ripple foreground stays)
         private val clip = android.graphics.Path()
         override fun onDraw(canvas: android.graphics.Canvas) {
             clip.reset()
-            clip.addRoundRect(android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()), radiusPx, radiusPx, android.graphics.Path.Direction.CW)
+            val rr = if (radiusFraction > 0f) radiusFraction * minOf(width, height) else radiusPx
+            clip.addRoundRect(android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()), rr, rr, android.graphics.Path.Direction.CW)
             val save = canvas.save()
             canvas.clipPath(clip)
             super.onDraw(canvas)
@@ -1920,7 +1922,7 @@ class MainActivity : Activity() {
             val side = minOf(availW / 1.27f, availH)
             val left = 22f * d; val top = areaTop + (availH - side) / 2f
             dstRect.set(left, top, left + side, top + side)
-            val r = 16f * d
+            val r = side * 0.065f   // simplified 149: same share of the size as every other cover
             nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { nb ->
                 val ns = side * 0.9f
                 val nRight = left + 1.27f * side
@@ -2385,10 +2387,10 @@ class MainActivity : Activity() {
             val hiRes = entries.any { (it.value.bitDepth ?: 0) >= 24 }
             val cell = ClassicCoverView(this).apply {
                 if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(12).toFloat())   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
-                radiusPx = dp(7).toFloat()   // simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
+                radiusFraction = COVER_RADIUS_FRAC; radiusPx = dp(4).toFloat()   // simplified 149: proportional corners; simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, 6)
-                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 6))
+                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 4))
                 isClickable = true; isFocusable = true
                 contentDescription = "Open album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {
@@ -2936,7 +2938,7 @@ class MainActivity : Activity() {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, 10)
-                roundCorners(10)
+                roundCornersFrac()
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(bigCover, entries.map { it.value })
@@ -3018,7 +3020,7 @@ class MainActivity : Activity() {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS   // Hifi 2.73 classic 90: a centre-cropped cover never draws outside its square, whatever the parents clip
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, 10)
-                roundCorners(10)
+                roundCornersFrac()
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(cover, entries.map { it.value })
@@ -4783,7 +4785,7 @@ class MainActivity : Activity() {
                     }.apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
                         background = shape(ART, 8)
-                        roundCorners(8)
+                        roundCornersFrac()
                     }
                     cell.addView(mini, LinearLayout.LayoutParams(cellWidth, cellWidth))
                     cell.addView(text(name, 10f, MUTED, false).apply {
@@ -4856,6 +4858,16 @@ class MainActivity : Activity() {
 
     /** Build 2.4: clips a view (an album cover) to rounded corners, whatever its background is. */
     /** Hifi 2.68: covers are square in Classic only. */
+    private val COVER_RADIUS_FRAC = 0.065f   // simplified 149: every cover (Now Playing, mini bar, album grid, album window) rounds by the same share of its size
+    private fun View.roundCornersFrac() {
+        clipToOutline = true
+        outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                val r = COVER_RADIUS_FRAC * minOf(view.width, view.height)
+                outline.setRoundRect(0, 0, view.width, view.height, r)
+            }
+        }
+    }
     private fun View.roundCorners(radiusDp: Int) {
         clipToOutline = true
         outlineProvider = object : android.view.ViewOutlineProvider() {

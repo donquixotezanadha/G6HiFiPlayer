@@ -1594,3 +1594,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 148
 - Center visual: main cover at the left with the next track cover peeking at its right (0.9 size, dimmed); three dots moved to the top right corner; controls = play/pause only, in a cover-size round box at the right (paused = box, playing = box grows left with a fade, accent colour of the player); Clear became the pill "Clear queue list" at the left of the controls row.
+
+## Hifi 3.0 simplified 149
+- Cover corners proportional to size (6.5% of the cover side, = the old 16dp of Now Playing): Now Playing + next cover, mini bar, album grid, album window, album picker. 148 = perfect.
