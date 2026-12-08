@@ -2058,7 +2058,8 @@ class MainActivity : Activity() {
                     if (d != null && queueDropZone(ev.y)) {
                         dropAccepted = true
                         // simplified 110: nothing waits in the queue: the album plays at once; otherwise it is added at the end
-                        if (playbackQueue.isEmpty()) playTrackAt(d.indices.first(), true, d.indices, true) else addAlbumToQueue(d.indices, d.key, "", d.name, d.artist)
+                        if (playbackQueue.isEmpty() || playbackOrder.size <= 1) playTrackAt(d.indices.first(), true, d.indices, true)   // simplified 151: only the playing track in the list (no Clear shown) = it is replaced by the dropped album, which starts at once
+                        else addAlbumToQueue(d.indices, d.key, "", d.name, d.artist)
                         true
                     } else false
                 }

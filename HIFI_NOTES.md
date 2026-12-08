@@ -1597,3 +1597,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 150
 - From 148 (149 dropped: proportional corners looked sharper). Mini bar covers 7 -> 10dp, album grid + album window covers 10 -> 14dp, album picker 8 -> 11dp.
+
+## Hifi 3.0 simplified 151
+- 150 = pas. Drop an album on the queue area when the list holds only the playing track (no Clear shown): that track is replaced and the dropped album starts at once; with songs waiting it is still added at the end.
