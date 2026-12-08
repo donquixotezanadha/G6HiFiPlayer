@@ -1544,3 +1544,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 131
 - Page background (stage): veil 50% weaker in the upper half (blend 40-60% of the height); lower half, windows, bar fill unchanged.
+
+## Hifi 3.0 simplified 132
+- Upper half page veil: another 50% less (now 25% of the original strength).
