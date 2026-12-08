@@ -1603,3 +1603,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 152
 - 151 = aman. Code check: (1) queue list could stay mispositioned (touching the progress) after a page change / theme rebuild because the measure was skipped while the page animated and never repeated: now retries every 80 ms until settled. (2) mini bar cover background radius 6dp was smaller than the 10dp clip -> dark corners: now 10dp.
+
+## Hifi 3.0 simplified 153
+- Ripple of "+" (album lists) and the x (queue) was centred on the button box, not on the glyph (x is right aligned): the ripple circle is now centred on the glyph (measured from text bounds) in circleRipple.

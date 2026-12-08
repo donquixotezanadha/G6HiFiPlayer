@@ -1443,8 +1443,19 @@ class MainActivity : Activity() {
             val d = minOf(width, height) - dp(2)
             val mask = if (d > 0) {
                 val oval = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.WHITE) }
-                val ih = ((width - d) / 2).coerceAtLeast(0); val iv = ((height - d) / 2).coerceAtLeast(0)
-                android.graphics.drawable.InsetDrawable(oval, ih, iv, ih, iv)
+                var il = ((width - d) / 2).coerceAtLeast(0); var iv = ((height - d) / 2).coerceAtLeast(0); var ir = il; var ib = iv
+                // simplified 153: on a text glyph ("+" / "x") the circle is centred on the glyph itself (it sits off the middle of its box: right aligned, lifted by the baseline), not on the box
+                val tv = this as? android.widget.TextView
+                val lay = tv?.layout
+                if (tv != null && lay != null && tv.text.isNotEmpty() && lay.lineCount > 0) {
+                    val bounds = android.graphics.Rect()
+                    tv.paint.getTextBounds(tv.text.toString(), 0, tv.text.length, bounds)
+                    val cx = tv.compoundPaddingLeft + lay.getLineLeft(0) + lay.getLineWidth(0) / 2f
+                    val cy = tv.baseline + (bounds.top + bounds.bottom) / 2f
+                    val rad = minOf(d / 2f, cx, width - cx, cy, height - cy).coerceAtLeast(1f)
+                    il = (cx - rad).toInt(); ir = (width - cx - rad).toInt(); iv = (cy - rad).toInt(); ib = (height - cy - rad).toInt()
+                }
+                android.graphics.drawable.InsetDrawable(oval, il, iv, ir, ib)
             } else null
             // the inset mask reports its insets as padding, and setting a background applies that padding to the view: keep the view's own padding
             // (it is what sizes the icon inside the button), otherwise the icons grow.
