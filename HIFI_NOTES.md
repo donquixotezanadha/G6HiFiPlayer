@@ -1615,3 +1615,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 156
 - Row click ripple stays as 155. The x is flush right with a ripple only as big as the x. Short queue (2-3 songs): the playing track is shown whole at the top (bottom room added to the list so it can scroll there), no more half cut.
+
+## Hifi 3.0 simplified 157
+- All album covers flat (no rounding): Now Playing + next cover, mini bar, album grid, album window, album picker, track thumbs, all widgets (square rule unchanged). Other rounded shapes unchanged. Play box = solid accent of the cover (icon dark/white by luminance). Next cover shows the Hi-Res logo when that track is 24-bit+.

@@ -1531,7 +1531,7 @@ class MainActivity : Activity() {
         darkDrawables.forEach { it.veil = backdropVeil() }
         if (::prevView.isInitialized) prevView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
-        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(accentColor)
+        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(playBoxInk())
         if (::seek.isInitialized) {
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
             seek.invalidate()
@@ -1568,7 +1568,7 @@ class MainActivity : Activity() {
         refreshAudioInfo()   // Hifi 2.57: re-colour the verdict / grey spans for the new theme
         if (::prevView.isInitialized) prevView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31: accent
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
-        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(accentColor)
+        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(playBoxInk())
         queueButton?.imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31: a little less dense than the text grey
         themeIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
@@ -1887,10 +1887,10 @@ class MainActivity : Activity() {
             val len = h + (maxLen - h).coerceAtLeast(0f) * progress
             val left = rightEdge - len
             val a = accentOf()
-            val full = (a and 0x00FFFFFF) or (0x47 shl 24)
+            val full = a or (0xFF shl 24)   // simplified 157: solid accent of the cover (no transparency)
             rect.set(left, 0f, rightEdge, h)
             // the square at the right end stays solid; the extension fades from solid (near the square) to transparent (left end)
-            val startCol = (a and 0x00FFFFFF) or (((0x47 * (1f - progress)).toInt()) shl 24)
+            val startCol = (a and 0x00FFFFFF) or (((0xFF * (1f - progress)).toInt()) shl 24)
             paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, startCol, full, android.graphics.Shader.TileMode.CLAMP)
             canvas.drawRoundRect(rect, 16f * d, 16f * d, paint)
         }
@@ -1901,6 +1901,9 @@ class MainActivity : Activity() {
         var light = false   // Hifi 2.60: Classic tone of the cover
         var bitmap: android.graphics.Bitmap? = null
             set(value) { field = value; invalidate() }
+        var nextHiRes = false   // simplified 157: the next track is hi-res: its cover carries the logo too
+            set(value) { field = value; invalidate() }
+        private val nextBadge by lazy { HiResBadgeDrawable(context) }
         var nextBitmap: android.graphics.Bitmap? = null   // simplified 148: the next track's cover peeks out at the right of the main cover
             set(value) { field = value; invalidate() }
         private val scrimPaint = android.graphics.Paint().apply { color = 0x66000000 }
@@ -1938,7 +1941,7 @@ class MainActivity : Activity() {
             val side = minOf(availW / 1.27f, availH)
             val left = 22f * d; val top = areaTop + (availH - side) / 2f
             dstRect.set(left, top, left + side, top + side)
-            val r = 16f * d
+            val r = 0f   // simplified 157: flat cover (square corners)
             nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { nb ->
                 val ns = side * 0.9f
                 val nRight = left + 1.27f * side
@@ -1952,6 +1955,10 @@ class MainActivity : Activity() {
                 canvas.clipPath(clipPath)
                 canvas.drawBitmap(nb, nextSrc, nextRect, bitmapPaint)
                 canvas.drawRect(nextRect, scrimPaint)
+                if (nextHiRes) {
+                    nextBadge.setBounds(nextRect.left.toInt(), nextRect.top.toInt(), nextRect.right.toInt(), nextRect.bottom.toInt())
+                    nextBadge.draw(canvas)
+                }
                 canvas.restoreToCount(sv)
             }
             val sq = minOf(bmp.width, bmp.height)
@@ -2404,10 +2411,10 @@ class MainActivity : Activity() {
             val hiRes = entries.any { (it.value.bitDepth ?: 0) >= 24 }
             val cell = ClassicCoverView(this).apply {
                 if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(12).toFloat())   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
-                radiusPx = dp(10).toFloat()   // simplified 150: 7 -> 10dp; simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
+                radiusPx = 0f   // simplified 157: flat cover (square corners); simplified 150: 7 -> 10dp; simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 10)   // simplified 152: the same radius as the cover clip (6dp showed as dark corners outside the 10dp clip)
-                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 10))
+                background = shape(ART, 0)   // simplified 157: flat
+                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 0))
                 isClickable = true; isFocusable = true
                 contentDescription = "Open album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {
@@ -2954,8 +2961,8 @@ class MainActivity : Activity() {
             val bigCover = ImageView(this).apply {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 10)
-                roundCorners(14)   // simplified 150: 10 -> 14dp
+                background = shape(ART, 0)
+                roundCorners(0)   // simplified 157: flat cover
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(bigCover, entries.map { it.value })
@@ -3036,8 +3043,8 @@ class MainActivity : Activity() {
             }.apply {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS   // Hifi 2.73 classic 90: a centre-cropped cover never draws outside its square, whatever the parents clip
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 10)
-                roundCorners(14)   // simplified 150: 10 -> 14dp
+                background = shape(ART, 0)
+                roundCorners(0)   // simplified 157: flat cover
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(cover, entries.map { it.value })
@@ -3178,7 +3185,7 @@ class MainActivity : Activity() {
             isFocusable = true
             rowRipple(insetDp = 8)
         }
-        val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; themed { background = shape(ART, 8) } }
+        val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; themed { background = shape(ART, 0) } }
         applyTrackHiResBadge(cover, t)
         row.addView(cover, LinearLayout.LayoutParams(dp(54), dp(54)))
         val details = LinearLayout(this).apply {
@@ -3658,13 +3665,20 @@ class MainActivity : Activity() {
         }
         PlaybackKeepAliveService.dispatchAction(applicationContext, "next")
     }
+    /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
+    private fun playBoxInk(): Int {
+        val a = accentColor
+        val lum = (0.299 * Color.red(a) + 0.587 * Color.green(a) + 0.114 * Color.blue(a)) / 255.0
+        return if (lum > 0.6) 0xFF101014.toInt() else Color.WHITE
+    }
+
     private fun syncPlaybackIcon(isPlaying: Boolean? = null) {
         if (!::playView.isInitialized) return
         val playing = isPlaying ?: try { player?.isPlaying == true } catch (_: Exception) { false }
         updateAlbumPlayingMarks(playing)
         playView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_24) else UiIcons.pick(R.drawable.ic_play_24))
         playView.contentDescription = if (playing) "Pause" else "Play"
-        playView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
+        playView.imageTintList = ColorStateList.valueOf(playBoxInk())   // simplified 157
         playBoxView?.setPlaying(playing)
         playBoxView?.invalidate()
     }
@@ -4196,6 +4210,7 @@ class MainActivity : Activity() {
     private fun updateNextCover() {
         val at = playbackOrder.indexOf(currentIndex)
         val nextTrack = if (at >= 0) playbackOrder.getOrNull(at + 1)?.let { tracks.getOrNull(it) } else null
+        playerCoverView?.nextHiRes = ((nextTrack?.bitDepth) ?: 0) >= 24
         if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
         val key = "thumb:" + nextTrack.uri.toString()
         val cached = bitmapArtworkCache.get(key)
@@ -4820,8 +4835,8 @@ class MainActivity : Activity() {
                         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = super.onMeasure(widthMeasureSpec, widthMeasureSpec)
                     }.apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
-                        background = shape(ART, 8)
-                        roundCorners(11)   // simplified 150: 8 -> 11dp
+                        background = shape(ART, 0)
+                        roundCorners(0)   // simplified 157: flat cover
                     }
                     cell.addView(mini, LinearLayout.LayoutParams(cellWidth, cellWidth))
                     cell.addView(text(name, 10f, MUTED, false).apply {

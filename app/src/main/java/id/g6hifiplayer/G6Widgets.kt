@@ -788,7 +788,8 @@ object G6Widgets {
     // ---- cover ------------------------------------------------------------------------------
 
     /** Cover of the playing track with corner radius = [fraction] of its side (0.5 = circle), or a dark placeholder when there is none. */
-    private fun coverBitmap(context: Context, hasTrack: Boolean, fraction: Float, hires: Boolean): Bitmap {
+    private fun coverBitmap(context: Context, hasTrack: Boolean, requestedFraction: Float, hires: Boolean): Bitmap {
+        val fraction = 0f   // simplified 157: flat cover in every widget (square corners)
         if (hasTrack) {
             val file = File(context.filesDir, ART_FILE)
             if (file.exists()) {
