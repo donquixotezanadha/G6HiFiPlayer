@@ -1569,3 +1569,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 140
 - 139 fix: InsetDrawable padding replaced the row padding; setRowHighlight puts the padding back. 139 is not to be used.
+
+## Hifi 3.0 simplified 141
+- List row ripple (queue, album, song rows) 8dp shorter on each side, same as the selected-track highlight.

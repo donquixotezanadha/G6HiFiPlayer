@@ -1796,8 +1796,9 @@ class MainActivity : Activity() {
         addOnLayoutChangeListener { v, l, t, r, b, ol, ot, orr, ob -> if ((r - l) != (orr - ol) || (b - t) != (ob - ot)) make() }
         return this
     }
-    private fun View.rowRipple(radiusDp: Int = 8, alpha: Int = 0x1A): View {
-        themed { foreground = RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)) }
+    private fun View.rowRipple(radiusDp: Int = 8, alpha: Int = 0x1A, insetDp: Int = 0): View {
+        // simplified 141: list rows: the ripple is as short as the highlight (insetDp on each side)
+        themed { foreground = if (insetDp > 0) android.graphics.drawable.InsetDrawable(RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)), dp(insetDp), 0, dp(insetDp), 0) else RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)) }
         return this
     }
 
@@ -3441,7 +3442,7 @@ class MainActivity : Activity() {
             themed { setRowHighlight(this, if (entry.index == currentIndex) selectedHighlight() else Color.TRANSPARENT) }
             isClickable = true
             isFocusable = true
-            rowRipple()
+            rowRipple(insetDp = 8)
         }
         val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; themed { background = shape(ART, 8) } }
         applyTrackHiResBadge(cover, t)
@@ -3559,7 +3560,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(5), dp(4), dp(5))
             isClickable = true
             isFocusable = true
-            rowRipple()
+            rowRipple(insetDp = 8)
         }
         val numberView = text(number.toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }
         row.addView(numberView, LinearLayout.LayoutParams(dp(34), -2))
@@ -4838,7 +4839,7 @@ class MainActivity : Activity() {
                 setPadding(dp(4), dp(5), dp(4), dp(5))
                 isClickable = true
                 isFocusable = true
-                rowRipple()
+                rowRipple(insetDp = 8)
                 setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position); queueDialog?.dismiss(); if (currentPage != "player" && currentPage != "library") showPlayerAnimated() }   // Hifi 1.37: back to Now Playing at once (simplified 48: not from the Album tab, its queue plays in place)
             }
             val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }
