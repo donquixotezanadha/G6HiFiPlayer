@@ -1164,7 +1164,7 @@ class MainActivity : Activity() {
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
         val stage = FrameLayout(this).apply { setBackgroundColor(if (lightTheme) LIGHT_SURFACE else DARK_SURFACE) }
-        stage.addView(View(this).apply { background = newDarkDrawable() }, FrameLayout.LayoutParams(-1, -1))
+        stage.addView(View(this).apply { background = newDarkDrawable().also { it.topEase = true } }, FrameLayout.LayoutParams(-1, -1))
         // Hifi 1.43: Now Playing only: the cover itself, sharp, fills the top half of the screen behind the header and fades into the blurred backdrop.
         val coverView = NowPlayingCoverView(this).apply { light = lightTheme; bitmap = playerCoverBitmap; visibility = View.GONE }
         playerCoverView = coverView
@@ -2147,6 +2147,8 @@ class MainActivity : Activity() {
         var veil: Int = 0xB3000000.toInt()
             set(value) { field = value; invalidateSelf() }
         private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        private val veilPaint = android.graphics.Paint()
+        var topEase = false
         private val srcRect = android.graphics.Rect()
 
         override fun draw(canvas: android.graphics.Canvas) {
@@ -2162,6 +2164,13 @@ class MainActivity : Activity() {
                 srcRect.set(sx, sy, sx + sw, sy + sh)
                 canvas.drawBitmap(bmp, srcRect, b, bitmapPaint)
             }
+            if (topEase) {
+                // simplified 131: the upper half of the page background carries 50% less veil (the blurred cover shows through more); a smooth blend between 40% and 60% of the height, the lower half is unchanged
+                val rgb = tintedVeil and 0x00FFFFFF; val al = tintedVeil ushr 24
+                val low = ((al * 0.5f).toInt() shl 24) or rgb
+                veilPaint.shader = android.graphics.LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), intArrayOf(low, low, tintedVeil, tintedVeil), floatArrayOf(0f, 0.4f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(b, veilPaint)
+            } else
             canvas.drawColor(tintedVeil)   // Hifi 1.53: veil 60% -> 70%; Hifi 1.36: veil 50% -> 60% (still one flat layer, no gradient)
         }
 
