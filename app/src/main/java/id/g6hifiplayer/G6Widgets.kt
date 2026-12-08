@@ -568,12 +568,12 @@ object G6Widgets {
             }
         }
         if (withCover) {
-            // simplified 137: 50% of the normal veil at the left end of the widget, growing to 100% at the right end (smooth blend between 35% and 65% of the width)
+            // simplified 138: 100% of the normal veil at the left end of the widget, falling to 50% at the right end (smooth blend between 35% and 65% of the width)
             val rgb = veilArgb and 0x00FFFFFF; val al = veilArgb ushr 24
             val half = tintedFull(al, rgb)
             val clear = ((al * 0.5f).toInt() shl 24) or rgb   // simplified 137: 50% at the left end, 100% at the right end
             val p = Paint()
-            p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(half, half, clear, clear)   // simplified 138: flipped: 100% at the left end, 50% at the right end, floatArrayOf(0f, 0.35f, 0.65f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(half, half, clear, clear), floatArrayOf(0f, 0.35f, 0.65f, 1f), android.graphics.Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
         } else canvas.drawColor(veilArgb)
         flat.density = (scale * 1000).toInt()   // remembers pixels-per-dp (x1000) for blurPieces()
