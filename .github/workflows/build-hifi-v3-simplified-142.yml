@@ -1,4 +1,4 @@
-name: Hifi 3.0 simplified 142 - recomposition: progress, queue with fade, controls, mini bar
+name: Hifi 3.0 simplified 142 - recomposition, progress then queue then controls then mini bar
 
 on:
   workflow_dispatch:
