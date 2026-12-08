@@ -3155,7 +3155,8 @@ class MainActivity : Activity() {
             m.number.setTextColor(if (current) accentColor else MUTED)
             // Build 2.10: the queue's "x" is grey except on the selected track, where it keeps the accent.
             m.action?.setTextColor(if (current) accentColor else ACTION_GREY)
-            setRowHighlight(m.row, if (current) selectedHighlight() else Color.TRANSPARENT, if (queuePlayingMarks.contains(m)) 0 else 8)   // simplified 145: the queue highlight reaches the side gap   // simplified 139: the highlight is 8dp shorter on each side (the text stays where it is)
+            if (queuePlayingMarks.contains(m)) m.row.background = EdgeFadeHighlightDrawable(if (current) selectedHighlight() else Color.TRANSPARENT)   // simplified 146: the queue highlight fades out left and right
+            else setRowHighlight(m.row, if (current) selectedHighlight() else Color.TRANSPARENT)   // simplified 139: the highlight is 8dp shorter on each side (the text stays where it is)
         }
         scrollQueueToPlaying()
     }
@@ -4436,6 +4437,28 @@ class MainActivity : Activity() {
     private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)
 
     /** simplified 139: the row highlight, 8dp shorter on each side. An InsetDrawable reports a padding, which would replace the row's own padding, so the padding is put back. */
+    /** simplified 146: highlight of the queue (not floating): no box around the row; the colour is full in the middle and fades out towards the left and right gap. */
+    private inner class EdgeFadeHighlightDrawable(private val color: Int) : android.graphics.drawable.Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val rect = android.graphics.RectF()
+        override fun draw(canvas: android.graphics.Canvas) {
+            val a = color ushr 24
+            if (a == 0) return
+            val b = bounds
+            if (b.width() <= 0 || b.height() <= 0) return
+            val rgb = color and 0x00FFFFFF
+            fun c(f: Float) = ((a * f).toInt() shl 24) or rgb
+            paint.shader = android.graphics.LinearGradient(b.left.toFloat(), 0f, b.right.toFloat(), 0f,
+                intArrayOf(c(0f), c(0.3f), c(1f), c(1f), c(0.3f), c(0f)), floatArrayOf(0f, 0.08f, 0.24f, 0.76f, 0.92f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            rect.set(b)
+            canvas.drawRoundRect(rect, dp(10).toFloat(), dp(10).toFloat(), paint)
+        }
+        override fun setAlpha(alpha: Int) { }
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { }
+        @Suppress("DEPRECATION")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
     private fun setRowHighlight(row: View, color: Int, insetDp: Int = 8) {
         val l = row.paddingLeft; val t = row.paddingTop; val r = row.paddingRight; val b = row.paddingBottom
         row.background = android.graphics.drawable.InsetDrawable(shape(color, 12), dp(insetDp), 0, dp(insetDp), 0)
@@ -4492,13 +4515,13 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(5), dp(4), dp(5))
+                setPadding(0, dp(5), 0, dp(5))   // simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
                 isClickable = true
                 isFocusable = true
                 rowRipple()
                 setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position); queueDialog?.dismiss(); if (currentPage != "player" && currentPage != "library") showPlayerAnimated() }   // Hifi 1.37: back to Now Playing at once (simplified 48: not from the Album tab, its queue plays in place)
             }
-            val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }
+            val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }   // simplified 146: the number starts at the left gap
             row.addView(numberView, LinearLayout.LayoutParams(dp(34), -2))
             val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
             val titleView = text(track.title, 13f, WHITE, true).apply {
@@ -4520,8 +4543,8 @@ class MainActivity : Activity() {
             val remove = iconAction("×") {
                 if (trackIndex == currentIndex && queue.indexOf(currentIndex) == position) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
                 else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows() }   // Hifi 2.73 classic 63: only this row
-            }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
-            row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(36)))
+            }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }   // simplified 146: the x ends at the right gap
+            row.addView(remove, LinearLayout.LayoutParams(dp(32), dp(36)))
             container.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }

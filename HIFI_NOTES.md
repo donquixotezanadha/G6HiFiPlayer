@@ -1585,3 +1585,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 ## Hifi 3.0 simplified 145
 - Checkpoint 144 = branch checkpoint-simplified-144-recomposition (recomposition of controls done).
 - Full queue window and all its code removed (window, gestures, header with arrow and List queue text). The small queue area now starts at the top of the old handle and is fully scrollable; Clear stays fixed at its top right. Selected-track highlight and ripple in the queue reach the side gap (22dp); album view unchanged.
+
+## Hifi 3.0 simplified 146
+- Queue rows: text fills the side gap (row padding 0, number left, x right). Selected-track highlight = no box: colour full in the middle, fading out towards left and right (EdgeFadeHighlightDrawable). Album view unchanged. 145 layout/removal confirmed pas and aman.
