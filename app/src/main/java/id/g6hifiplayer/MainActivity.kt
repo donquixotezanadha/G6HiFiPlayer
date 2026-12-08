@@ -3269,13 +3269,27 @@ class MainActivity : Activity() {
         return if (hasNext) row.top + row.height else row.top
     }
 
+    /** simplified 156: a short list (2-3 songs) could not scroll far enough, so the playing track ended up half cut at the top. The playing track is then shown WHOLE at the main place (the top), like a single track: the list gets the room below it it needs. */
+    private fun queueScrollTargetFit(row: View): Int {
+        val rows = row.parent as? LinearLayout ?: return queueScrollTarget(row)
+        val vp = queueScrollView?.height ?: 0
+        if (vp <= 0) return queueScrollTarget(row)
+        val base = dp(36)
+        val contentBottom = rows.height - rows.paddingBottom
+        val want = queueScrollTarget(row)
+        val t = if (want <= contentBottom + base - vp) want else row.top
+        val needPad = (vp - (contentBottom - t)).coerceAtLeast(base)
+        if (rows.paddingBottom != needPad) { rows.setPadding(0, 0, 0, needPad); queueScrollView?.post { queueScrollView?.smoothScrollTo(0, t) } }
+        return t
+    }
+
     private fun scrollQueueToPlaying() {
         val sv = queueScrollView ?: return
         val m = queuePlayingMarks.firstOrNull { it.index == currentIndex && it.bars.visibility == View.VISIBLE } ?: return
         val key = queuePlayingMarks.size * 31 + queuePlayingMarks.indexOf(m) * 1009 + currentIndex
         if (key == queueScrollKey) return
         queueScrollKey = key
-        sv.post { try { smoothQueueScroll(sv, queueScrollTarget(m.row)) } catch (_: Throwable) {} }   // simplified 56: the small queue starts at the NEXT song (the list itself is complete; the end / a single track just show what is there)
+        sv.post { try { smoothQueueScroll(sv, queueScrollTargetFit(m.row)) } catch (_: Throwable) {} }   // simplified 56: the small queue starts at the NEXT song (the list itself is complete; the end / a single track just show what is there)
     }
 
     /** simplified 48: when the Album tab shows, its queue is laid out first, then the playing track is put at the top at once (before the first frame). */
@@ -3285,7 +3299,8 @@ class MainActivity : Activity() {
             override fun onPreDraw(): Boolean {
                 host.viewTreeObserver.removeOnPreDrawListener(this)
                 val mk = queuePlayingMarks.firstOrNull { it.row.parent === rows && it.index == currentIndex && it.bars.visibility == View.VISIBLE }
-                sv.scrollTo(0, if (mk != null) queueScrollTarget(mk.row) else 0)
+                val tt = if (mk != null) queueScrollTargetFit(mk.row) else 0
+                sv.scrollTo(0, tt); sv.post { sv.scrollTo(0, tt) }
                 return true
             }
         })
@@ -4643,8 +4658,8 @@ class MainActivity : Activity() {
             val remove = iconAction("×") {
                 if (trackIndex == currentIndex && queue.indexOf(currentIndex) == position) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
                 else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows() }   // Hifi 2.73 classic 63: only this row
-            }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.CENTER; setPadding(0, 0, 0, 0) }   // simplified 155: the glyph sits where it did (its right end at the gap edge); its 30dp box reaches 9dp into the row padding, so the round ripple is complete
-            row.addView(remove, LinearLayout.LayoutParams(dp(30), dp(36)).apply { rightMargin = -dp(9) })
+            }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }   // simplified 156: the x is flush right again (right end at the gap edge); its ripple is only as big as the x itself (never cut)
+            row.addView(remove, LinearLayout.LayoutParams(dp(32), dp(36)))
             container.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }

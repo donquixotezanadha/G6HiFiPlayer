@@ -1612,3 +1612,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 155
 - The queue x is back at its old place (right end at the gap edge); its ripple is complete because the queue list is full width and every row has its own 22dp side padding (highlight + row ripple inset 22dp), so the x box reaches 9dp into the gap like the three-dot button.
+
+## Hifi 3.0 simplified 156
+- Row click ripple stays as 155. The x is flush right with a ripple only as big as the x. Short queue (2-3 songs): the playing track is shown whole at the top (bottom room added to the list so it can scroll there), no more half cut.
