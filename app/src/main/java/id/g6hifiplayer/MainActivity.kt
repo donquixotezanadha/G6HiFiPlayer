@@ -2385,10 +2385,10 @@ class MainActivity : Activity() {
             val hiRes = entries.any { (it.value.bitDepth ?: 0) >= 24 }
             val cell = ClassicCoverView(this).apply {
                 if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(12).toFloat())   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
-                radiusPx = dp(7).toFloat()   // simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
+                radiusPx = dp(10).toFloat()   // simplified 150: 7 -> 10dp; simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, 6)
-                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 6))
+                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 9))
                 isClickable = true; isFocusable = true
                 contentDescription = "Open album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {
@@ -2936,7 +2936,7 @@ class MainActivity : Activity() {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, 10)
-                roundCorners(10)
+                roundCorners(14)   // simplified 150: 10 -> 14dp
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(bigCover, entries.map { it.value })
@@ -3018,7 +3018,7 @@ class MainActivity : Activity() {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS   // Hifi 2.73 classic 90: a centre-cropped cover never draws outside its square, whatever the parents clip
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, 10)
-                roundCorners(10)
+                roundCorners(14)   // simplified 150: 10 -> 14dp
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(cover, entries.map { it.value })
@@ -4783,7 +4783,7 @@ class MainActivity : Activity() {
                     }.apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
                         background = shape(ART, 8)
-                        roundCorners(8)
+                        roundCorners(11)   // simplified 150: 8 -> 11dp
                     }
                     cell.addView(mini, LinearLayout.LayoutParams(cellWidth, cellWidth))
                     cell.addView(text(name, 10f, MUTED, false).apply {
