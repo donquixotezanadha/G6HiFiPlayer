@@ -1609,3 +1609,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 154
 - 153: plus = aman. The queue x sat at the right end of its box, so the glyph-centred ripple had almost no room (tiny / invisible). The x is now centred in a 30x36dp box (ripple circle ~28dp, centred on it).
+
+## Hifi 3.0 simplified 155
+- The queue x is back at its old place (right end at the gap edge); its ripple is complete because the queue list is full width and every row has its own 22dp side padding (highlight + row ripple inset 22dp), so the x box reaches 9dp into the gap like the three-dot button.
