@@ -1566,3 +1566,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 139
 - From 137 (138 skipped). Selected/playing track highlight in queue and album lists 8dp shorter on each side (InsetDrawable), text unchanged.
+
+## Hifi 3.0 simplified 140
+- 139 fix: InsetDrawable padding replaced the row padding; setRowHighlight puts the padding back. 139 is not to be used.

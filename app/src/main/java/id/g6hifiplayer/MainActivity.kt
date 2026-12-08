@@ -3438,7 +3438,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(if (nested) 18 else 8), dp(8), dp(8), dp(8))
-            themed { background = android.graphics.drawable.InsetDrawable(shape(if (entry.index == currentIndex) selectedHighlight() else Color.TRANSPARENT, 12), dp(8), 0, dp(8), 0) }
+            themed { setRowHighlight(this, if (entry.index == currentIndex) selectedHighlight() else Color.TRANSPARENT) }
             isClickable = true
             isFocusable = true
             rowRipple()
@@ -3495,7 +3495,7 @@ class MainActivity : Activity() {
             m.number.setTextColor(if (current) accentColor else MUTED)
             // Build 2.10: the queue's "x" is grey except on the selected track, where it keeps the accent.
             m.action?.setTextColor(if (current) accentColor else ACTION_GREY)
-            m.row.background = android.graphics.drawable.InsetDrawable(shape(if (current) selectedHighlight() else Color.TRANSPARENT, 12), dp(8), 0, dp(8), 0)   // simplified 139: the highlight is 8dp shorter on each side (the text stays where it is)
+            setRowHighlight(m.row, if (current) selectedHighlight() else Color.TRANSPARENT)   // simplified 139: the highlight is 8dp shorter on each side (the text stays where it is)
         }
         scrollQueueToPlaying()
     }
@@ -4776,6 +4776,13 @@ class MainActivity : Activity() {
     }
 
     private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)
+
+    /** simplified 139: the row highlight, 8dp shorter on each side. An InsetDrawable reports a padding, which would replace the row's own padding, so the padding is put back. */
+    private fun setRowHighlight(row: View, color: Int) {
+        val l = row.paddingLeft; val t = row.paddingTop; val r = row.paddingRight; val b = row.paddingBottom
+        row.background = android.graphics.drawable.InsetDrawable(shape(color, 12), dp(8), 0, dp(8), 0)
+        row.setPadding(l, t, r, b)
+    }
 
     /** Hifi 3.0 blur 5: Blur's own text glyph buttons ("+" and "x") in the lists. */
     private fun iconAction(label: String, click: () -> Unit) = text(label, 20f, WHITE, true).apply {
