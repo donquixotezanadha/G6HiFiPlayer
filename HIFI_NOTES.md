@@ -1572,3 +1572,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 141
 - List row ripple (queue, album, song rows) 8dp shorter on each side, same as the selected-track highlight.
+
+## Hifi 3.0 simplified 142
+- Recomposition (experiment): Now Playing order = title group, progress + counters, queue (handler + 1.5 rows with its 28dp bottom fade), controls, mini bar. Queue host sits on the dock placeholder (measured bottom), no longer behind the bar. Dock a little taller (controls 8dp under queue, 6dp over bar slot), so the title group rises ~8dp. Go back to 141 if it fails.
