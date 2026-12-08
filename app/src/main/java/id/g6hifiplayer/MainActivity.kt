@@ -261,6 +261,8 @@ class MainActivity : Activity() {
     private lateinit var artistView: TextView
     private lateinit var albumView: TextView
     private lateinit var playView: ImageView
+    private var pendingLogDots: View? = null
+    private var playBoxView: PlayBoxView? = null
     private lateinit var statusView: TextView
     private lateinit var seek: SeekBar
     private lateinit var elapsed: TextView
@@ -334,11 +336,6 @@ class MainActivity : Activity() {
         val hostH = queueHostHeight()
         (host?.layoutParams as? FrameLayout.LayoutParams)?.let { hl -> if (hl.bottomMargin != queueHostBottomPx) { hl.bottomMargin = queueHostBottomPx; host?.layoutParams = hl } }
         frontZoneTopPx = queueHostBottomPx + hostH   // simplified 145: the whole queue area (from the top of the old handle down to its fade) is the drop zone
-        frontClearBtn?.let { b ->
-            val want = queueHostBottomPx + hostH - dp(6) - dp(26)   // simplified 145: Clear stays fixed at the top right of the queue area; the list scrolls under it
-            val lp = b.layoutParams as FrameLayout.LayoutParams
-            if (lp.bottomMargin != want) { lp.bottomMargin = want; b.layoutParams = lp }
-        }
         syncFrontClear()
         for (bar in listOfNotNull<View>(albumStrip)) (bar.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> if (bl.bottomMargin != bottomInsetPx) { bl.bottomMargin = bottomInsetPx; bar.layoutParams = bl } }   // simplified 95
         val sig = (hostH + queueHostBottomPx) * 1000
@@ -400,7 +397,7 @@ class MainActivity : Activity() {
     /** simplified 113: the front Clear shows on Now Playing when something waits after the playing track. */
     private fun syncFrontClear() {
         val b = frontClearBtn ?: return
-        b.visibility = if ((currentPage == "player" || currentPage == "library") && playbackOrder.size > 1) View.VISIBLE else View.GONE
+        b.visibility = if (playbackOrder.size > 1) View.VISIBLE else View.INVISIBLE
     }
 
     private fun restyleClearButtons() {
@@ -843,8 +840,6 @@ class MainActivity : Activity() {
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
-        frontClearBtn = action("Clear", false) { if (playbackOrder.size > 1) clearQueueNow() }.also { clearButtons.add(it) }
-        stage.addView(frontClearBtn, FrameLayout.LayoutParams(dp(62), dp(26), Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(18 + 4) })
         barBackdrop?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1, Gravity.TOP)) }
         albumStrip?.let { stage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
         albumScrim?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }
@@ -1150,7 +1145,7 @@ class MainActivity : Activity() {
             isClickable = true; isFocusable = true
             setOnClickListener { openSettingsWindow(audioInfoInline) }
         }
-        metaFrame.addView(logDots, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) - dp(14) + dp(LOGO_DROP_DP) })   // simplified 23: the dots' top right corner = the logo's top right corner; the box reaches out over the gap / above (parents do not clip)
+        pendingLogDots = logDots   // simplified 148: the three dots sit at the top right corner of the Now Playing page (added to the panel below)
         metaFrame.clipChildren = false; metaFrame.clipToPadding = false
         metaFrame.addView(hiResLogo, FrameLayout.LayoutParams(logoSide, logoSide, Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) + dp(LOGO_DROP_DP) })   // simplified 41: lowered so its top meets the top of the title letters; Hifi 1.49: top level with the title
 
@@ -1201,18 +1196,13 @@ class MainActivity : Activity() {
         // Build 2.13: all three icons shrink together. Play/pause: 60dp area - 2*11dp = 38dp icon (was 42dp in 2.12). Previous/Next:
         // 52dp area - 2*10dp = 32dp icon (were 52dp in 2.12, so only Play had changed). The hit areas stay 60dp / 52dp, so the
         // centres (positions) do not move; the difference is only padding around the icons.
+        // simplified 148: only play / pause is left. Its button is a round box (cover size) at the right; paused = plain box, playing = the box grows to the left with a soft fade
         prevView = transportButton(UiIcons.pick(R.drawable.ic_previous_24), "Previous", SIDE_ICON_PAD_DP) { playPrevious() }
-        playView = transportButton(UiIcons.pick(R.drawable.ic_play_24), "Play or pause", PLAY_ICON_PAD_DP) { togglePlayback() }
         nextView = transportButton(UiIcons.pick(R.drawable.ic_next_24), "Next", SIDE_ICON_PAD_DP) { playNext() }
+        playView = transportButton(UiIcons.pick(R.drawable.ic_play_24), "Play or pause", 16) { togglePlayback() }
+        playBoxView = PlayBoxView(this) { accentColor }
         syncPlaybackIcon()
         transport.clipChildren = false
-        transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1.3f))
-        transport.addView(prevView, LinearLayout.LayoutParams(dp(TRANSPORT_SIDE_DP), dp(TRANSPORT_SIDE_DP)))
-        transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, if (classicUi) 0.8f else 0.5f))   // Hifi 2.71: wider gap between prev / play / next in Classic
-        transport.addView(playView, LinearLayout.LayoutParams(dp(TRANSPORT_PLAY_DP), dp(TRANSPORT_PLAY_DP)))
-        transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, if (classicUi) 0.8f else 0.5f))   // Hifi 2.71: wider gap between prev / play / next in Classic
-        transport.addView(nextView, LinearLayout.LayoutParams(dp(TRANSPORT_SIDE_DP), dp(TRANSPORT_SIDE_DP)))
-        transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1.3f))
 
         val bottomDock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1270,7 +1260,9 @@ class MainActivity : Activity() {
         // simplified 52: the album button (it left the queue header) sits at the right end of the controls row; it belongs to the Now Playing page, not to the queue group
         val transportFrame = FrameLayout(this).apply {
             clipChildren = false; clipToPadding = false
-            addView(transport, FrameLayout.LayoutParams(-1, -2))
+            minimumHeight = dp(TRANSPORT_PLAY_DP) + dp(12)
+            addView(playBoxView, FrameLayout.LayoutParams(-1, dp(PLAY_BOX_DP), Gravity.CENTER_VERTICAL))
+            addView(playView, FrameLayout.LayoutParams(dp(PLAY_BOX_DP), dp(PLAY_BOX_DP), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
         }
         // simplified 141b: the controls moved BELOW the queue list (added after the queue placeholder, see below)   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
         // simplified 82: the albums box of Now Playing: the same round outline box as the mini player of the Albums tab, in the same place (right above the queue handler)
@@ -1280,6 +1272,9 @@ class MainActivity : Activity() {
         // simplified 49: there is ONE queue section for the whole app (see makeAlbumQueueHost): it lives above both pages, so no page effect (fade, slide) touches it. Here only an empty
         // placeholder of the same size keeps the title group and the controls exactly where they were.
         clearButtons.clear()
+        // simplified 148: "Clear queue list" lives at the left of the controls row (it left the queue area)
+        frontClearBtn = action("Clear queue list", false) { if (playbackOrder.size > 1) clearQueueNow() }.also { clearButtons.add(it) }.apply { setPadding(dp(14), 0, dp(14), 0) }
+        transportFrame.addView(frontClearBtn, FrameLayout.LayoutParams(-2, dp(30), Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = dp(SEEK_SIDE_PAD_DP) })
         // simplified 58: the pill (the handler of Now Playing) lives in the page, in the old place: 10dp from the section top; the universal list is drawn above the rest of this area
         queueSectionView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1308,6 +1303,7 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        pendingLogDots?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) }) }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
         val classicCover = ClassicCoverView(this).apply {
@@ -1843,11 +1839,55 @@ class MainActivity : Activity() {
      * closes both edges exactly; whatever room is left above it (status bar / header) is the blur too. The bottom fade ends at the top of
      * the title row (the header gap is ignored); the Hi-Res logo and queue button are drawn in front of it.
      */
+    /** simplified 148: the box behind the play / pause icon. Paused = round box; playing = it grows to the left and fades out (transparent at the left end). */
+    private inner class PlayBoxView(context: Context, private val accentOf: () -> Int) : View(context) {
+        private var progress = 0f
+        private var anim: android.animation.ValueAnimator? = null
+        private var target = false
+        private var inited = false
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rect = android.graphics.RectF()
+        fun setPlaying(playing: Boolean) {
+            if (inited && playing == target) { invalidate(); return }
+            target = playing
+            anim?.cancel()
+            val to = if (playing) 1f else 0f
+            if (!inited || !isAttachedToWindow) { inited = true; progress = to; invalidate(); return }
+            anim = android.animation.ValueAnimator.ofFloat(progress, to).apply {
+                duration = 380
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener { progress = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val d = resources.displayMetrics.density
+            val h = height.toFloat(); val w = width.toFloat()
+            if (h <= 0f || w <= 0f) return
+            val rightEdge = w - SEEK_SIDE_PAD_DP * d
+            val maxLen = minOf(w * 0.56f, rightEdge - SEEK_SIDE_PAD_DP * d)
+            val len = h + (maxLen - h).coerceAtLeast(0f) * progress
+            val left = rightEdge - len
+            val a = accentOf()
+            val full = (a and 0x00FFFFFF) or (0x47 shl 24)
+            rect.set(left, 0f, rightEdge, h)
+            // the square at the right end stays solid; the extension fades from solid (near the square) to transparent (left end)
+            val startCol = (a and 0x00FFFFFF) or (((0x47 * (1f - progress)).toInt()) shl 24)
+            paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, startCol, full, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(rect, 16f * d, 16f * d, paint)
+        }
+    }
+
     private class NowPlayingCoverView(context: Context) : View(context) {
         var topInset = 0
         var light = false   // Hifi 2.60: Classic tone of the cover
         var bitmap: android.graphics.Bitmap? = null
             set(value) { field = value; invalidate() }
+        var nextBitmap: android.graphics.Bitmap? = null   // simplified 148: the next track's cover peeks out at the right of the main cover
+            set(value) { field = value; invalidate() }
+        private val scrimPaint = android.graphics.Paint().apply { color = 0x66000000 }
+        private val nextRect = android.graphics.RectF()
+        private val nextSrc = android.graphics.Rect()
         private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
         private val maskPaint = android.graphics.Paint().apply {
             xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
@@ -1873,16 +1913,32 @@ class MainActivity : Activity() {
             val areaTop = limitTop + 12f * d
             val areaBottom = titleTop - 12f * d
             val availH = areaBottom - areaTop
-            val availW = w - 2f * 30f * d
+            val availW = w - 2f * 22f * d
             if (availH < 40f * d || availW <= 0f) return
             // simplified 144: always a SQUARE (the picture is cropped in the middle, like every other cover), as big as the room allows
-            val side = minOf(availW, availH)
-            val left = (w - side) / 2f; val top = areaTop + (availH - side) / 2f
+            // simplified 148: the main cover sits at the left; the next cover (0.9 size, centred on the same line) shows 0.27 of a cover width at its right
+            val side = minOf(availW / 1.27f, availH)
+            val left = 22f * d; val top = areaTop + (availH - side) / 2f
             dstRect.set(left, top, left + side, top + side)
+            val r = 16f * d
+            nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { nb ->
+                val ns = side * 0.9f
+                val nRight = left + 1.27f * side
+                val nTop = top + (side - ns) / 2f
+                nextRect.set(nRight - ns, nTop, nRight, nTop + ns)
+                val nq = minOf(nb.width, nb.height)
+                val nsx = (nb.width - nq) / 2; val nsy = (nb.height - nq) / 2
+                nextSrc.set(nsx, nsy, nsx + nq, nsy + nq)
+                val sv = canvas.save()
+                clipPath.reset(); clipPath.addRoundRect(nextRect, r, r, android.graphics.Path.Direction.CW)
+                canvas.clipPath(clipPath)
+                canvas.drawBitmap(nb, nextSrc, nextRect, bitmapPaint)
+                canvas.drawRect(nextRect, scrimPaint)
+                canvas.restoreToCount(sv)
+            }
             val sq = minOf(bmp.width, bmp.height)
             val sx = (bmp.width - sq) / 2; val sy = (bmp.height - sq) / 2
             srcSquare.set(sx, sy, sx + sq, sy + sq)
-            val r = 16f * d
             val save = canvas.save()
             clipPath.reset(); clipPath.addRoundRect(dstRect, r, r, android.graphics.Path.Direction.CW)
             canvas.clipPath(clipPath)
@@ -3571,6 +3627,8 @@ class MainActivity : Activity() {
         playView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_24) else UiIcons.pick(R.drawable.ic_play_24))
         playView.contentDescription = if (playing) "Pause" else "Play"
         playView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
+        playBoxView?.setPlaying(playing)
+        playBoxView?.invalidate()
     }
 
     /** Build 2.9: white icon button with a soft glow on touch and a tiny press (scale down, smooth return). */
@@ -4095,7 +4153,21 @@ class MainActivity : Activity() {
         }
     }
 
+    /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
+    private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
+    private fun updateNextCover() {
+        val at = playbackOrder.indexOf(currentIndex)
+        val nextTrack = if (at >= 0) playbackOrder.getOrNull(at + 1)?.let { tracks.getOrNull(it) } else null
+        if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
+        val key = "thumb:" + nextTrack.uri.toString()
+        val cached = bitmapArtworkCache.get(key)
+        if (cached != null && !cached.isRecycled) { playerCoverView?.nextBitmap = cached; return }
+        playerCoverView?.nextBitmap = null
+        loadArtworkInto(nextCoverProbe, nextTrack)
+    }
+
     private fun loadArtwork(t: Track) {
+        updateNextCover()
         val token = ++artToken
         val key = t.uri.toString()
         // Cache hit: swap the cover on the same frame, no hide/placeholder flash and no thread hop.
@@ -4502,6 +4574,7 @@ class MainActivity : Activity() {
         if (!::queueRows.isInitialized) return
         updateQueueMiniPlayer()
         syncFrontClear()
+        updateNextCover()
         queueRowsSig = playbackQueue.hashCode() * 31 + tracks.size * 7 + currentIndex
         restyleClearButtons()
         queueRows.removeAllViews()
@@ -5289,6 +5362,7 @@ class MainActivity : Activity() {
         /** Build 2.10: grey of the "+" / "x" buttons in the lists. Build 2.11: the gap above the progress times and the transport hit areas are back to the Build 2.8 values. */
         private const val PROGRESS_TOP_GAP_DP = DOCK_GAP_DP
         private const val TRANSPORT_SIDE_DP = 56   // Hifi 1.52: 52 -> 56 (icon 32 -> 36dp)
+        private const val PLAY_BOX_DP = 57   // simplified 148: the play box = the size of the mini bar cover
         private const val TRANSPORT_PLAY_DP = 66   // Hifi 1.52: 60 -> 66 (icon 38 -> 44dp)
         /** Build 2.13: padding around the play/pause icon inside its 60dp area -> icon 38dp (2.12: 9dp -> 42dp; 2.11: 0 -> 60dp). */
         private const val PLAY_ICON_PAD_DP = 11
