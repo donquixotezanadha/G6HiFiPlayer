@@ -1606,3 +1606,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 153
 - Ripple of "+" (album lists) and the x (queue) was centred on the button box, not on the glyph (x is right aligned): the ripple circle is now centred on the glyph (measured from text bounds) in circleRipple.
+
+## Hifi 3.0 simplified 154
+- 153: plus = aman. The queue x sat at the right end of its box, so the glyph-centred ripple had almost no room (tiny / invisible). The x is now centred in a 30x36dp box (ripple circle ~28dp, centred on it).

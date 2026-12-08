@@ -4639,8 +4639,8 @@ class MainActivity : Activity() {
             val remove = iconAction("×") {
                 if (trackIndex == currentIndex && queue.indexOf(currentIndex) == position) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
                 else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows() }   // Hifi 2.73 classic 63: only this row
-            }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }   // simplified 146: the x ends at the right gap
-            row.addView(remove, LinearLayout.LayoutParams(dp(32), dp(36)))
+            }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.CENTER; setPadding(0, 0, 0, 0) }   // simplified 146: the x ends at the right gap
+            row.addView(remove, LinearLayout.LayoutParams(dp(30), dp(36)))   // simplified 154: the x is centred in its box (a right aligned x left no room for a round ripple)
             container.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
