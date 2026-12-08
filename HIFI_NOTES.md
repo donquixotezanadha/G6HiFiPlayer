@@ -1588,3 +1588,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 146
 - Queue rows: text fills the side gap (row padding 0, number left, x right). Selected-track highlight = no box: colour full in the middle, fading out towards left and right (EdgeFadeHighlightDrawable). Album view unchanged. 145 layout/removal confirmed pas and aman.
+
+## Hifi 3.0 simplified 147
+- Empty queue: centred hint "Drag an album here" instead of the old left text. 146 = perfect.

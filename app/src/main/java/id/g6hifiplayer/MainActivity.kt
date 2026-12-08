@@ -4508,7 +4508,11 @@ class MainActivity : Activity() {
         queuePlayingMarks.clear()
         val targets = listOf(queueRows)   // simplified 145: there is only one queue list now
         val queue = playbackQueue.filter { it in tracks.indices }
-        if (queue.isEmpty()) { for (c in targets) c.addView(text("The queue is empty. Add an album from the Albums tab.", 13f, MUTED, false)); return }
+        if (queue.isEmpty()) {
+            // simplified 147: empty queue = one centred hint in the middle of the queue area (the drop zone)
+            for (c in targets) c.addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, queueHostHeight() - dp(20)).apply { bottomMargin = -dp(16) })
+            return
+        }
         for (container in targets) queue.forEachIndexed { position, trackIndex ->
             val track = tracks[trackIndex]
             // Build 2.5: same row as the opened-album list (size, spacing, playing highlight and bars), text only, "x" instead of "+".
