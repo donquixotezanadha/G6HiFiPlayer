@@ -1575,3 +1575,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 142
 - Recomposition (experiment): Now Playing order = title group, progress + counters, queue (handler + 1.5 rows with its 28dp bottom fade), controls, mini bar. Queue host sits on the dock placeholder (measured bottom), no longer behind the bar. Dock a little taller (controls 8dp under queue, 6dp over bar slot), so the title group rises ~8dp. Go back to 141 if it fails.
+
+## Hifi 3.0 simplified 143
+- Gap counters -> queue arrow +11.5dp (queue 11.5dp lower), controls 26dp lower (closer to the mini bar), full queue window now rises from the queue fade line (its bottom = bottom of the small queue), controls and bar stay visible under it. Title group fixed.

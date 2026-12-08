@@ -357,6 +357,7 @@ class MainActivity : Activity() {
             val bm = (b[1] + stgM.height) - (a[1] + sec.height)   // distance from the bottom of the placeholder to the bottom of the stage
             if (bm in 0..dp(700)) queueHostBottomPx = bm
         }
+        placeQueueOverlay()
         updateBarBackdrop()
         val hostH = queueHostHeight()
         (h.layoutParams as? FrameLayout.LayoutParams)?.let { lp -> val want = queueHostBottomPx + hostH + handlerLiftDTop - dp(13); if (lp.bottomMargin != want) { lp.bottomMargin = want; h.layoutParams = lp } }
@@ -536,7 +537,7 @@ class MainActivity : Activity() {
         val it = queueFullOverlay ?: return
         // simplified 105: the same place as the album window: from the status bar down to the top of the mini bar
         val lp = it.layoutParams as FrameLayout.LayoutParams
-        val top = headerInset + dp(4); val bottom = bottomInsetPx + dp(MINI_H_DP)
+        val top = headerInset + dp(4); val bottom = if (queueHostBottomPx > 0) queueHostBottomPx else bottomInsetPx + dp(MINI_H_DP)   // simplified 143: the window rises from the queue's fade line (the bottom of the small queue), not from the mini bar
         if (lp.topMargin != top || lp.bottomMargin != bottom) { lp.topMargin = top; lp.bottomMargin = bottom; it.layoutParams = lp }
     }
 
@@ -1635,9 +1636,9 @@ class MainActivity : Activity() {
         handler.post { queueMiniHost?.addOnLayoutChangeListener(liftListener) }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP) + dp(GROUP_RISE_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
-        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = (4.5f * resources.displayMetrics.density).toInt() })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
-        bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })   // simplified 141b: order = progress, queue (with its fade), controls, mini bar
-        bottomDock.addView(View(this), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)).apply { topMargin = dp(6) })
+        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx).apply { topMargin = dp(16) })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
+        bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (22.5f * resources.displayMetrics.density).toInt() })   // simplified 143: controls 26dp lower (gap to the bar was too big), the queue 11.5dp lower   // simplified 141b: order = progress, queue (with its fade), controls, mini bar
+        bottomDock.addView(View(this), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)).apply { topMargin = -dp(20) })
         updateQueueExtent()
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
