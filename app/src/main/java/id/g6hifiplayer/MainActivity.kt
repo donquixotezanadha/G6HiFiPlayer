@@ -513,12 +513,12 @@ class MainActivity : Activity() {
         }
         host.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         col.addView(host, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(14) })   // simplified 108: the list starts below the Clear button   // simplified 85: 10 -> 5dp (with LIST_TOP_DP 26); the drop below makes up the difference at p = 1
-        overlay.addView(col, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(6); bottomMargin = 0 })
+        overlay.addView(col, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(18); rightMargin = dp(18); topMargin = dp(8); bottomMargin = 0 })
         // simplified 53: Clear is a child of the page itself (the 11dp handle row is too low for it): at the left, level with the handle, only visible when the page is full
         val clear = action("Clear", false) { if (queueProgress > 0.9f) clearQueueNow() }.also { clearButtons.add(it) }
         clear.alpha = 0f
         fullClearBtn = clear
-        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(16 + 12); topMargin = dp(6 + 12) })   // simplified 108: 12dp from the outline at the top and at the right (the rows sit 12dp from the left / right outline)
+        overlay.addView(clear, FrameLayout.LayoutParams(dp(70), dp(30), Gravity.TOP or Gravity.END).apply { rightMargin = dp(18 + 12); topMargin = dp(8 + 12) })   // simplified 108: 12dp from the outline at the top and at the right (the rows sit 12dp from the left / right outline)
         queueFullOverlay = overlay; queueFullHost = host; queueFullScroll = scroll
         queueProgress = 0f
         updateQueueFullFade()
@@ -614,7 +614,7 @@ class MainActivity : Activity() {
         private val shape = android.graphics.Path()
         private val r = android.graphics.RectF()
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-            if (ev.x < dp(16) || ev.x > width - dp(16) || ev.y < dp(6)) {
+            if (ev.x < dp(18) || ev.x > width - dp(18) || ev.y < dp(8)) {
                 if (ev.actionMasked == MotionEvent.ACTION_UP && queueProgress > 0.9f) animateQueue(0f)
                 return true
             }
@@ -627,7 +627,7 @@ class MainActivity : Activity() {
             if (st != null && st.width > 0 && st.height > 0) queueWindowBg?.layout(-l, -t, -l + st.width, -t + st.height)
         }
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
-            r.set(dp(16).toFloat(), dp(6).toFloat(), width - dp(16).toFloat(), height + dp(40).toFloat())   // simplified 125: no rounded bottom: the window runs on behind the mini bar
+            r.set(dp(18).toFloat(), dp(8).toFloat(), width - dp(18).toFloat(), height + dp(40).toFloat())   // simplified 125: no rounded bottom: the window runs on behind the mini bar
             shape.reset(); shape.addRoundRect(r, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
             val cut = height - translationY   // simplified 122: where the mini bar cuts the rising window (its top edge, in this view's own coordinates)
             val fading = true   // simplified 125: ONE fade for everything: the rising cut and the resting bottom edge are the same 28dp band above [cut]
@@ -657,14 +657,14 @@ class MainActivity : Activity() {
             if (h <= 0f || barBottom <= barTop) return
             val save = canvas.saveLayer(0f, 0f, w, h, null)
             super.draw(canvas)
-            rect.set(dp(16).toFloat(), barTop, w - dp(16), barBottom)
+            rect.set(dp(18).toFloat(), barTop, w - dp(18), barBottom)
             outside.reset(); outside.fillType = android.graphics.Path.FillType.EVEN_ODD
             outside.addRect(0f, 0f, w, h, android.graphics.Path.Direction.CW)
             outside.addRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
             canvas.drawPath(outside, erase)   // everything outside the bar's rounded shape is erased
             canvas.restoreToCount(save)
         }
-        override fun onTouchEvent(event: MotionEvent): Boolean = event.y >= barTop && event.y <= barBottom && event.x >= dp(16) && event.x <= width - dp(16)
+        override fun onTouchEvent(event: MotionEvent): Boolean = event.y >= barTop && event.y <= barBottom && event.x >= dp(18) && event.x <= width - dp(18)
     }
     private var barBackdrop: BarBackdropView? = null
     private var albumPopup: FrameLayout? = null     // simplified 98: the opened album is a floating rounded window above the mini bar
@@ -676,14 +676,14 @@ class MainActivity : Activity() {
         private val shape = android.graphics.Path()
         private val r = android.graphics.RectF()
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-            if (ev.x < dp(16) || ev.x > width - dp(16) || ev.y < dp(6) || ev.y > height - dp(6)) {   // simplified 99: outside the rounded window = Back
+            if (ev.x < dp(18) || ev.x > width - dp(18) || ev.y < dp(8) || ev.y > height - dp(8)) {   // simplified 99: outside the rounded window = Back
                 if (ev.actionMasked == MotionEvent.ACTION_UP) slideToPage("player", slideX = -1)
                 return true
             }
             return super.dispatchTouchEvent(ev)
         }
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
-            r.set(dp(16).toFloat(), dp(6).toFloat(), width - dp(16).toFloat(), height - dp(6).toFloat())
+            r.set(dp(18).toFloat(), dp(8).toFloat(), width - dp(18).toFloat(), height - dp(8).toFloat())
             shape.reset(); shape.addRoundRect(r, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
             val n = canvas.save()
             canvas.clipPath(shape)
@@ -1104,7 +1104,7 @@ class MainActivity : Activity() {
         makePlayerPanel(); makeLibraryPanel(); makeSongsPanel(); makeMiniPlayer()
         makeQueueFull()
         if (::queueRows.isInitialized) renderQueueRows()   // Hifi 3.0 simplified 17: a theme change rebuilds the UI; refill the new queue list (a single chosen track was missing)
-        songsPanel.setPadding(dp(16), statusBarInset + dp(6), dp(16), dp(8))
+        songsPanel.setPadding(dp(18), statusBarInset + dp(8), dp(18), dp(8))
         settingsPanel.setPadding(0, statusBarInset + dp(6), 0, dp(8))
         val scanCard = card()
         scanCard.addView(text("MUSIC LIBRARY SCAN", 12f, MUTED, true))
@@ -1154,7 +1154,7 @@ class MainActivity : Activity() {
             val ps = ScrollView(this).apply { clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
             ps.addView(libraryPanel, ViewGroup.LayoutParams(-1, -2))
             ps.setOnScrollChangeListener { _, _, y, _, _ -> if (currentPage == "library" && !restoringScroll && selectedAlbum != null) albumPageScrollY = y }
-            popup.addView(ps, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(6); bottomMargin = dp(6) })
+            popup.addView(ps, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(18); rightMargin = dp(18); topMargin = dp(8); bottomMargin = dp(8) })
             pageScroll = ps
             val outline = View(this).apply { themed { background = FadedOutlineDrawable(false, (ICON_SOFT and 0x00FFFFFF) or 0x59000000) } }
             popup.addView(outline, FrameLayout.LayoutParams(-1, -1))
@@ -1183,7 +1183,7 @@ class MainActivity : Activity() {
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
         frontClearBtn = action("Clear", false) { if (playbackOrder.size > 1) clearQueueNow() }.also { clearButtons.add(it) }
-        stage.addView(frontClearBtn, FrameLayout.LayoutParams(dp(62), dp(26), Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(16 + 12) })
+        stage.addView(frontClearBtn, FrameLayout.LayoutParams(dp(62), dp(26), Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(18 + 12) })
         queueFullOverlay?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1).apply { topMargin = (statusBarInset - dp(2)).coerceAtLeast(0); bottomMargin = bottomInsetPx + dp(MINI_H_DP) }) }   // simplified 105: a floating window like the album window
         barBackdrop?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1, Gravity.TOP)) }
         albumStrip?.let { stage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
@@ -1194,7 +1194,7 @@ class MainActivity : Activity() {
         stage.setOnApplyWindowInsetsListener { _, insets ->
             val bottomInset = insets.systemWindowInsetBottom
             // Hifi 1.5: the page runs down to the real navigation bar; the inset is only padding inside the scroller and queue.
-            bottomInsetPx = (bottomInset - dp(6)).coerceAtLeast(0)   // simplified 127: the mini bar (and everything tied to it) 6dp lower: gap under it 16 -> 10dp, like the gap above the cover
+            bottomInsetPx = (bottomInset - dp(4)).coerceAtLeast(0)   // simplified 128 (gap 12dp; 127 was 10dp): the mini bar (and everything tied to it) 6dp lower: gap under it 16 -> 10dp, like the gap above the cover
             if (scroll.paddingBottom != bottomInset) scroll.setPadding(0, 0, 0, bottomInset)
             updateBottomFade()
             updateQueueExtent()
@@ -2203,10 +2203,10 @@ class MainActivity : Activity() {
             if (w <= 0f || viewH <= 0f) return
             val d = resources.displayMetrics.density
             val titleTop = (titleTopProvider?.invoke() ?: return).toFloat()
-            val areaTop = limitTop + 10f * d
-            val areaBottom = titleTop - 10f * d
+            val areaTop = limitTop + 12f * d
+            val areaBottom = titleTop - 12f * d
             val availH = areaBottom - areaTop
-            val availW = w - 2f * 28f * d
+            val availW = w - 2f * 30f * d
             if (availH < 40f * d || availW <= 0f) return
             val scale = minOf(availW / bmp.width, availH / bmp.height)
             val cw = bmp.width * scale; val ch = bmp.height * scale
@@ -2283,7 +2283,7 @@ class MainActivity : Activity() {
         override fun draw(canvas: android.graphics.Canvas) {
             val b = bounds
             val h = strokePx / 2f
-            rect.set(b.left + dp(16) + h, b.top + dp(6) + h, b.right - dp(16) - h, b.bottom - dp(6) - h)
+            rect.set(b.left + dp(18) + h, b.top + dp(8) + h, b.right - dp(18) - h, b.bottom - dp(8) - h)
             canvas.drawRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), paint)   // simplified 95: the full outline (no fade out at an end any more)
         }
         override fun setAlpha(alpha: Int) {}
@@ -2571,7 +2571,7 @@ class MainActivity : Activity() {
             // simplified 101: the background and the padding are set ONCE; the palette retint (~0.9s after an album change) only recolours the outline (before, it replaced the background and the padding of the
             // box, and the covers vanished visually until a finger moved the row)
             background = RippleDrawable(rippleTint(0x0E), null, shape(0xFFFFFFFF.toInt(), 16))   // simplified 109: the bar has no outline (0dp)
-            setPadding(dp(16), dp(16), dp(16), dp(16))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
+            setPadding(dp(18), dp(16), dp(18), dp(16))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
@@ -2705,7 +2705,7 @@ class MainActivity : Activity() {
     private fun makeAlbumQueueHost(): FrameLayout {
         val section = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(28), 0, dp(28), 0)   // simplified 118: the rows start 28dp from the screen edge here, in the full queue window (16 + 12) and in the album window (16 + 12): one look for every list
+            setPadding(dp(30), 0, dp(30), 0)   // simplified 118: the rows start 28dp from the screen edge here, in the full queue window (16 + 12) and in the album window (16 + 12): one look for every list
         }
         // simplified 58: the ONE universal piece of the queue is only its LIST; the handler (pill on Now Playing, mini player on the Albums tab) belongs to each page
         val list = EdgeCutLayout(this)
@@ -5565,7 +5565,7 @@ class MainActivity : Activity() {
         private const val NOW_PLAYING_COVER_PX = 1440
         private const val DEFAULT_ACCENT = 0xFF6662C6.toInt()
         // Build 2.3: cover as wide as the progress bar; side padding of the bar, space under the controls, smallest gap around the cover.
-        private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
+        private const val SEEK_SIDE_PAD_DP = 22   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
         private const val DOCK_SIDE_PAD_DP = 30   // transport buttons and info lines keep their old 30dp so they do not move
         private const val HEADER_H_DP = 42
         private const val CLASSIC_BAND_FRACTION = 0.64f   // Hifi 2.73 classic 13: grey cover band height as a share of the page height (reaches the progress bar)

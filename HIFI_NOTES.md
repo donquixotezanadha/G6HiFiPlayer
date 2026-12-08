@@ -1532,3 +1532,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 127
 - Cover starts 10dp under the status bar (bigger); mini bar 6dp lower (gap under it 10dp); queue/controls follow through bottomInsetPx.
+
+## Hifi 3.0 simplified 128
+- Gap pass 1: every side +2dp: windows/mini bar sides 16->18, top/bottom 6->8, content sides 20->22 (lists 28->30), cover top gap 10->12 and side 30, mini bar bottom gap 10->12dp.
