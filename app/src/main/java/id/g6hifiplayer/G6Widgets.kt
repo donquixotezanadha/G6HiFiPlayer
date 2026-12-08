@@ -547,6 +547,7 @@ object G6Widgets {
         val canvas = Canvas(flat)
         canvas.drawColor(if (light) 0xFFF8F8FC.toInt() else 0xFF000000.toInt())
         var veilArgb = if (light) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()   // Hifi 2.50: same veil as the player (neutral, tinted only by a colourful cover)
+        var withCover = false
         if (hasTrack) {
             val file = File(context.filesDir, ART_FILE)
             val raw = if (file.exists()) try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null } else null
@@ -561,9 +562,18 @@ object G6Widgets {
                 canvas.drawBitmap(soft, android.graphics.Rect(sx, sy, sx + sw, sy + sh), android.graphics.Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
                 veilArgb = BackdropBlur.veilColor(soft, light)
                 soft.recycle()
+                withCover = true
             }
         }
-        canvas.drawColor(veilArgb)
+        if (withCover) {
+            // simplified 135: no veil at the left end of the widget (the blurred cover only), growing to 50% of the normal veil at the right end (smooth blend between 35% and 65% of the width)
+            val rgb = veilArgb and 0x00FFFFFF; val al = veilArgb ushr 24
+            val half = ((al * 0.5f).toInt() shl 24) or rgb
+            val clear = rgb
+            val p = Paint()
+            p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(clear, clear, half, half), floatArrayOf(0f, 0.35f, 0.65f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        } else canvas.drawColor(veilArgb)
         flat.density = (scale * 1000).toInt()   // remembers pixels-per-dp (x1000) for blurPieces()
         return flat
     }

@@ -2474,7 +2474,10 @@ class MainActivity : Activity() {
         }
 
         /** simplified 102: look first (the state a vanished row is in), then refresh. */
+        var lastTouchMs = 0L
         fun checkAndRefresh(tag: String, late: Boolean) {
+            // simplified 135: a hard refresh re-makes the covers: never while a finger is on the row, a cover is lifted or a drag runs (it cancelled the touch and hold right after a Clear)
+            if (hiddenIdx >= 0 || dragAlbum != null || android.os.SystemClock.uptimeMillis() - lastTouchMs < 1500L) return
             refresh()
         }
 
@@ -2517,6 +2520,7 @@ class MainActivity : Activity() {
         }
 
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+            lastTouchMs = android.os.SystemClock.uptimeMillis()
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.x; downY = e.y; lastX = e.x; dragging = false

@@ -1553,3 +1553,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 134
 - Upper half page: no veil at all (blur cover only), blend to the full veil between 40-60% of the height.
+
+## Hifi 3.0 simplified 135
+- Drag after Clear: delayed hard refreshes of the bar (400-5000 ms after a bar update) re-made the covers under the finger and cancelled touch and hold; they now skip while a finger touched the row in the last 1.5 s, a cover is lifted or a drag runs.
+- Blur widgets: no veil at the left end, 50% of the normal veil at the right end (blend 35-65% of the width).
