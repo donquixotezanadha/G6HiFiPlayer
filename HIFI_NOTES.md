@@ -1547,3 +1547,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 132
 - Upper half page veil: another 50% less (now 25% of the original strength).
+
+## Hifi 3.0 simplified 133
+- Upper half page veil left at 15% of the original strength.
