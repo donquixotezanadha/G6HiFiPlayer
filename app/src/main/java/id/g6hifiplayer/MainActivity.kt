@@ -323,9 +323,16 @@ class MainActivity : Activity() {
     private var handlerLiftDTop = 0               // px: top of the list minus the centre of the handler text, measured on Now Playing
     /** simplified 78: how far above the top of the list the mini player's bottom edge sits (the mini player rises by the handler row). */
     private fun handlerLiftPx() = handlerLiftDTop + dp(22) + dp(2) - dp(4)   // simplified 83: the mini player / box sit 4dp closer to the handler
+    private var liftRetries = 0
+    private var liftRetryPending = false
     private fun updateHandlerLift() {
         val sec = queueSectionView; val host = queueMiniHost; val pc = pageContentView
         val stgM = queueContentStageRef
+        // simplified 152: a measure skipped while the page is still sliding / fading in (or while the theme was rebuilt) used to be lost: nothing laid out again afterwards, so the list stayed
+        // where the other page had put it (touching the progress bar) until the next album change. Now it tries again shortly, until the page has settled.
+        if (sec != null && host != null && stgM != null && currentPage == "player" && pc != null && (pc.translationX != 0f || pc.alpha < 0.99f || sec.height <= 0 || stgM.height <= 0)) {
+            if (!liftRetryPending && liftRetries++ < 25) { liftRetryPending = true; handler.postDelayed({ liftRetryPending = false; updateHandlerLift() }, 80) } else if (liftRetries >= 25) liftRetries = 0
+        } else liftRetries = 0
         if (sec != null && host != null && stgM != null && sec.height > 0 && stgM.height > 0 && currentPage == "player" && (pc == null || (pc.translationX == 0f && pc.alpha >= 0.99f))) {
             val a = IntArray(2); val b = IntArray(2)
             sec.getLocationOnScreen(a); stgM.getLocationOnScreen(b)
@@ -2388,8 +2395,8 @@ class MainActivity : Activity() {
                 if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(12).toFloat())   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
                 radiusPx = dp(10).toFloat()   // simplified 150: 7 -> 10dp; simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 6)
-                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 9))
+                background = shape(ART, 10)   // simplified 152: the same radius as the cover clip (6dp showed as dark corners outside the 10dp clip)
+                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 10))
                 isClickable = true; isFocusable = true
                 contentDescription = "Open album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {

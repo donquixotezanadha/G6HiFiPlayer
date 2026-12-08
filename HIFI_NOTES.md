@@ -1600,3 +1600,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 151
 - 150 = pas. Drop an album on the queue area when the list holds only the playing track (no Clear shown): that track is replaced and the dropped album starts at once; with songs waiting it is still added at the end.
+
+## Hifi 3.0 simplified 152
+- 151 = aman. Code check: (1) queue list could stay mispositioned (touching the progress) after a page change / theme rebuild because the measure was skipped while the page animated and never repeated: now retries every 80 ms until settled. (2) mini bar cover background radius 6dp was smaller than the 10dp clip -> dark corners: now 10dp.
