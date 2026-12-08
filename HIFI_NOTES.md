@@ -1581,3 +1581,7 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 144
 - Queue area +12dp at the bottom (top, handler, controls stay): fade-to-controls gap now like controls-to-bar gap. Now Playing cover always square (centre crop), as big as the room allows.
+
+## Hifi 3.0 simplified 145
+- Checkpoint 144 = branch checkpoint-simplified-144-recomposition (recomposition of controls done).
+- Full queue window and all its code removed (window, gestures, header with arrow and List queue text). The small queue area now starts at the top of the old handle and is fully scrollable; Clear stays fixed at its top right. Selected-track highlight and ripple in the queue reach the side gap (22dp); album view unchanged.
