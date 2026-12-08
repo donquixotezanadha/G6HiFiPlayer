@@ -1535,3 +1535,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 128
 - Gap pass 1: every side +2dp: windows/mini bar sides 16->18, top/bottom 6->8, content sides 20->22 (lists 28->30), cover top gap 10->12 and side 30, mini bar bottom gap 10->12dp.
+
+## Hifi 3.0 simplified 129
+- Album window and full queue window top: 6dp -> 12dp under the status bar (same as the cover).
