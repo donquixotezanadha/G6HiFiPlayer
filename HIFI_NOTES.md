@@ -1563,3 +1563,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 137
 - Blur widgets: veil 50% left, 100% right. Player page top half: veil back to 50% (as build 131).
+
+## Hifi 3.0 simplified 139
+- From 137 (138 skipped). Selected/playing track highlight in queue and album lists 8dp shorter on each side (InsetDrawable), text unchanged.

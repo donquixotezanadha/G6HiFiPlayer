@@ -3438,7 +3438,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(if (nested) 18 else 8), dp(8), dp(8), dp(8))
-            themed { background = shape(if (entry.index == currentIndex) selectedHighlight() else Color.TRANSPARENT, 12) }
+            themed { background = android.graphics.drawable.InsetDrawable(shape(if (entry.index == currentIndex) selectedHighlight() else Color.TRANSPARENT, 12), dp(8), 0, dp(8), 0) }
             isClickable = true
             isFocusable = true
             rowRipple()
@@ -3495,7 +3495,7 @@ class MainActivity : Activity() {
             m.number.setTextColor(if (current) accentColor else MUTED)
             // Build 2.10: the queue's "x" is grey except on the selected track, where it keeps the accent.
             m.action?.setTextColor(if (current) accentColor else ACTION_GREY)
-            m.row.background = shape(if (current) selectedHighlight() else Color.TRANSPARENT, 12)
+            m.row.background = android.graphics.drawable.InsetDrawable(shape(if (current) selectedHighlight() else Color.TRANSPARENT, 12), dp(8), 0, dp(8), 0)   // simplified 139: the highlight is 8dp shorter on each side (the text stays where it is)
         }
         scrollQueueToPlaying()
     }
