@@ -1642,3 +1642,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 165
 - Vivid cover colour (play box, progress end gradient, widgets): saturation 0.88 -> 0.6 (closer to the real cover colour). Lightness unchanged (0.62 dark / 0.45 light).
+
+## Hifi 3.0 simplified 166
+- Vivid saturation 0.6 -> 0.7. Grey / black-white cover (no vivid colour) with a box close to the icon colour: contrast icon (dark on light box, white on dark) in the player and in widgets with a play box; otherwise the icon follows the theme. Blur 4x2 widget title 10% smaller (26 -> 23.4).

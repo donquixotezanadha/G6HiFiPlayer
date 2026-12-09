@@ -3795,7 +3795,12 @@ class MainActivity : Activity() {
     /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
     /** simplified 162: the play box takes the most vivid colour of the cover (the same vivid colour as the Classic progress bar: saturation 0.88, lightness 0.62 dark / 0.45 light); a grey cover keeps the normal accent. */
     private fun playBoxColor(): Int = (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()
-    private fun playBoxInk(): Int = accentColor   // simplified 164: the icon follows the theme again (dark in a light theme, light in a dark one), not the colour of the box
+    /** simplified 166: the icon follows the theme (dark in a light theme, light in a dark one); only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon. */
+    private fun playBoxInk(): Int {
+        val box = playBoxColor(); val ink = accentColor
+        fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
+        return if (AlbumAccent.vivid(albumDark, lightTheme) == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
+    }
 
     private fun syncPlaybackIcon(isPlaying: Boolean? = null) {
         if (!::playView.isInitialized) return

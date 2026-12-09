@@ -129,7 +129,7 @@ internal object AlbumAccent {
         val hsv = FloatArray(3)
         Color.colorToHSV(dark, hsv)
         if (hsv[1] < 0.2f) return null
-        return hslToColor(hsv[0], 0.6f, if (light) 0.45f else 0.62f)
+        return hslToColor(hsv[0], 0.7f, if (light) 0.45f else 0.62f)
     }
 
     private fun hslToColor(h: Float, s: Float, l: Float): Int {

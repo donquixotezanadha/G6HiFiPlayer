@@ -125,7 +125,12 @@ object G6Widgets {
     private fun iconSoftNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.65f, 3.0)
     /** simplified 163: the play box of the widgets = the most vivid colour of the cover (grey cover: the normal accent); its icon is dark on a light box, white on a dark one. */
     private fun playBoxNow(): Int = (progressEndNow ?: accentNow) or 0xFF000000.toInt()
-    private fun playInkNow(): Int = accentNow   // simplified 164: the icon keeps the theme accent (the old way): dark on a light theme, light on a dark one
+    /** simplified 166: the icon follows the theme accent; only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon (dark on a light box, white on a dark one). */
+    private fun playInkNow(): Int {
+        val box = playBoxNow(); val ink = accentNow
+        fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
+        return if (progressEndNow == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
+    }
     private fun softCardNow(light: Boolean) = BackdropBlur.softWindow(bgNow(light), accentNow, 0.14f)
 
     private fun syncAccent(context: Context, light: Boolean) {
@@ -622,7 +627,7 @@ object G6Widgets {
         val density = context.resources.displayMetrics.density
         val scale = TEXT_WIDGET_SCALE
         val gap = (TEXT_WIDGET_GAP_DP * density).toInt()
-        setTextViewTextSize(R.id.w_title, android.util.TypedValue.COMPLEX_UNIT_SP, 26f * scale)
+        setTextViewTextSize(R.id.w_title, android.util.TypedValue.COMPLEX_UNIT_SP, 23.4f * scale)   // simplified 166: blur 4x2 title 10% smaller (26 -> 23.4)
         setTextViewTextSize(R.id.w_artist, android.util.TypedValue.COMPLEX_UNIT_SP, 15f * scale)
         setTextViewTextSize(R.id.w_elapsed, android.util.TypedValue.COMPLEX_UNIT_SP, 12f * scale)
         setTextViewTextSize(R.id.w_duration, android.util.TypedValue.COMPLEX_UNIT_SP, 12f * scale)
