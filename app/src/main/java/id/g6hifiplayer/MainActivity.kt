@@ -404,7 +404,7 @@ class MainActivity : Activity() {
     /** simplified 113: the front Clear shows on Now Playing when something waits after the playing track. */
     private fun syncFrontClear() {
         val b = frontClearBtn ?: return
-        b.visibility = if (playbackOrder.size > 1) View.VISIBLE else View.INVISIBLE
+        b.visibility = if (playbackOrder.size > 1) View.VISIBLE else View.GONE
     }
 
     private fun restyleClearButtons() {
@@ -1282,7 +1282,7 @@ class MainActivity : Activity() {
         clearButtons.clear()
         // simplified 148: "Clear queue list" lives at the left of the controls row (it left the queue area)
         frontClearBtn = action("Clear queue list", false) { if (playbackOrder.size > 1) clearQueueNow() }.also { clearButtons.add(it) }.apply { setPadding(dp(14), 0, dp(14), 0) }
-        transportFrame.addView(frontClearBtn, FrameLayout.LayoutParams(-2, dp(30), Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = dp(SEEK_SIDE_PAD_DP) })
+        // simplified 171: the pill now sits at the very end of the queue list (added in renderQueueRows), no longer in the controls row
         // simplified 58: the pill (the handler of Now Playing) lives in the page, in the old place: 10dp from the section top; the universal list is drawn above the rest of this area
         queueSectionView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3407,7 +3407,8 @@ class MainActivity : Activity() {
     /** simplified 91: the small queue starts at the NEXT song (the row under the playing one); when there is no next song (a single track, or the last one) the playing row itself stays at the top, whole, not cut. */
     private fun queueScrollTarget(row: View): Int {
         val parent = row.parent as? ViewGroup
-        val hasNext = parent != null && parent.indexOfChild(row) < parent.childCount - 1
+        val idxRow = parent?.indexOfChild(row) ?: -1
+        val hasNext = parent != null && idxRow < parent.childCount - 1 && parent.getChildAt(idxRow + 1) !== frontClearBtn   // simplified 171: the Clear pill at the end of the list is not a next song
         return if (hasNext) row.top + row.height else row.top
     }
 
@@ -4792,7 +4793,8 @@ class MainActivity : Activity() {
         val queue = playbackQueue.filter { it in tracks.indices }
         if (queue.isEmpty()) {
             // simplified 147: empty queue = one centred hint in the middle of the queue area (the drop zone)
-            for (c in targets) c.addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, queueHostHeight() - dp(20)).apply { bottomMargin = -dp(16) })
+            // simplified 171: the empty list is marked by a rounded area (theme background like the other cards) with the hint in its middle; it goes away when the list is filled
+            for (c in targets) c.addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER; themed { background = shape(LINE, 16) } }, LinearLayout.LayoutParams(-1, queueHostHeight() - dp(20)).apply { bottomMargin = -dp(16); leftMargin = dp(22); rightMargin = dp(22) })
             return
         }
         for (container in targets) queue.forEachIndexed { position, trackIndex ->
@@ -4808,7 +4810,7 @@ class MainActivity : Activity() {
                 setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position); queueDialog?.dismiss(); if (currentPage != "player" && currentPage != "library") showPlayerAnimated() }   // Hifi 1.37: back to Now Playing at once (simplified 48: not from the Album tab, its queue plays in place)
             }
             val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }   // simplified 146: the number starts at the left gap
-            row.addView(numberView, LinearLayout.LayoutParams(dp(34), -2))
+            row.addView(numberView, LinearLayout.LayoutParams(dp(27), -2))   // simplified 171: 34 -> 27dp, the title sits closer to the number
             val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
             val titleView = text(track.title, 13f, WHITE, true).apply {
                 maxLines = 1
@@ -4834,6 +4836,12 @@ class MainActivity : Activity() {
             container.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
+        // simplified 171: "Clear queue list" is the last item of the queue list (it scrolls with it)
+        frontClearBtn?.let { b ->
+            (b.parent as? ViewGroup)?.removeView(b)
+            queueRows.addView(b, LinearLayout.LayoutParams(-2, dp(30)).apply { leftMargin = dp(22); topMargin = dp(10) })
+        }
+        syncFrontClear()
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         // simplified 16: a short queue (a single chosen track) always starts at the top, and the render is written to the log (long press on the info lines) to find out why a single track did not show
         queueScrollKey = 0; queueScrollView?.post { if (queue.size <= 3) queueScrollView?.scrollTo(0, 0) }
