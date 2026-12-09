@@ -1907,6 +1907,12 @@ class MainActivity : Activity() {
             }
         // simplified 159: the cover moves when the song changes (swipe left with a finger, or the next song starts by itself): the main cover leaves to the left, the next cover grows into its place
         var hasNext = false
+        var next2Bitmap: android.graphics.Bitmap? = null   // simplified 161: the song after the next one: it slides in while the second cover takes the main place
+        var next2HiRes = false
+        private var snapIn2: android.graphics.Bitmap? = null
+        private var snapIn2Hi = false
+        private var seenNext2: android.graphics.Bitmap? = null
+        private var seenNext2Hi = false
         var onAdvance: (() -> Unit)? = null
         private var animT = 0f
         private var holdActive = false
@@ -1937,6 +1943,7 @@ class MainActivity : Activity() {
             val o = seenMain?.takeIf { !it.isRecycled } ?: return false
             val i = seenNext?.takeIf { !it.isRecycled } ?: return false
             snapOut = o; snapIn = i; snapOutHi = seenMainHi; snapInHi = seenNextHi
+            snapIn2 = seenNext2?.takeIf { !it.isRecycled }; snapIn2Hi = seenNext2Hi
             return true
         }
         private fun finishRun() {
@@ -1965,7 +1972,7 @@ class MainActivity : Activity() {
             if (!isShown || animT > 0f || holdActive || dragging) return
             if (!snapshot()) return
             animT = 0.001f
-            runTo(1f, 340L) { finishRun() }
+            runTo(1f, 480L) { finishRun() }
         }
         fun swipeBegin(rawX: Float) { downX = rawX; dragging = false; runAnim?.cancel() }
         fun swipeEvent(ev: android.view.MotionEvent) {
@@ -1979,8 +1986,8 @@ class MainActivity : Activity() {
                 android.view.MotionEvent.ACTION_UP -> {
                     if (dragging) {
                         dragging = false
-                        if (animT > 0.28f) { runTo(1f, (260 * (1f - animT)).toLong() + 100L) { finishRun(); onAdvance?.invoke() } }
-                        else runTo(0f, 180L) { snapOut = null; snapIn = null }
+                        if (animT > 0.28f) { runTo(1f, (620 * (1f - animT)).toLong() + 220L) { finishRun(); onAdvance?.invoke() } }
+                        else runTo(0f, 300L) { snapOut = null; snapIn = null }
                     }
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> { if (dragging) { dragging = false; runTo(0f, 180L) { snapOut = null; snapIn = null } } }
@@ -2033,6 +2040,17 @@ class MainActivity : Activity() {
             if (animT > 0f && si != null && !si.isRecycled) {
                 val t = animT
                 val nsz = side * 0.9f; val nR = left + 1.27f * side; val nT = top + (side - nsz) / 2f
+                // the third song comes in behind the second: from the right (small, faint) to the next place
+                snapIn2?.takeIf { !it.isRecycled }?.let { b3 ->
+                    val s3 = side * (0.8f + 0.1f * t); val r3 = nR + 0.12f * side * (1f - t)
+                    val t3 = top + (side - s3) / 2f
+                    tmpRect.set(r3 - s3, t3, r3, t3 + s3)
+                    val q3 = minOf(b3.width, b3.height); tmpSrc.set((b3.width - q3) / 2, (b3.height - q3) / 2, (b3.width - q3) / 2 + q3, (b3.height - q3) / 2 + q3)
+                    animPaint.alpha = (255 * t).toInt()
+                    canvas.drawBitmap(b3, tmpSrc, tmpRect, animPaint); animPaint.alpha = 255
+                    scrimPaint.alpha = (0x66 * t).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
+                    if (snapIn2Hi) { inBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); inBadge.setAlpha((255 * t).toInt()); inBadge.draw(canvas); inBadge.setAlpha(255) }
+                }
                 // incoming (the old next cover): from its small place to the main place
                 tmpRect.set(nR - nsz + (left - (nR - nsz)) * t, nT + (top - nT) * t, nR + ((left + side) - nR) * t, nT + nsz + ((top + side) - (nT + nsz)) * t)
                 val iq = minOf(si.width, si.height); tmpSrc.set((si.width - iq) / 2, (si.height - iq) / 2, (si.width - iq) / 2 + iq, (si.height - iq) / 2 + iq)
@@ -2050,7 +2068,7 @@ class MainActivity : Activity() {
                 }
                 return
             }
-            seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes
+            seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes; seenNext2 = next2Bitmap; seenNext2Hi = next2HiRes
             nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { nb ->
                 val ns = side * 0.9f
                 val nRight = left + 1.27f * side
@@ -4317,12 +4335,24 @@ class MainActivity : Activity() {
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
     private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
     private var lastNextIndex = -1
+    private val nextCover2Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next2Bitmap = bm } } }
     private var shownCoverIndex = -1
     private fun updateNextCover() {
         val at = playbackOrder.indexOf(currentIndex)
         val nextTrack = if (at >= 0) playbackOrder.getOrNull(at + 1)?.let { tracks.getOrNull(it) } else null
         playerCoverView?.nextHiRes = ((nextTrack?.bitDepth) ?: 0) >= 24
         playerCoverView?.hasNext = nextTrack != null
+        run {   // simplified 161: the cover of the song after the next one (it enters during the swipe)
+            val third = if (at >= 0) playbackOrder.getOrNull(at + 2)?.let { tracks.getOrNull(it) } else null
+            playerCoverView?.next2HiRes = ((third?.bitDepth) ?: 0) >= 24
+            if (third == null) playerCoverView?.next2Bitmap = null
+            else {
+                val k3 = "thumb:" + third.uri.toString()
+                val c3 = bitmapArtworkCache.get(k3)
+                if (c3 != null && !c3.isRecycled) playerCoverView?.next2Bitmap = c3
+                else { playerCoverView?.next2Bitmap = null; loadArtworkInto(nextCover2Probe, third) }
+            }
+        }
         lastNextIndex = if (at >= 0) playbackOrder.getOrNull(at + 1) ?: -1 else -1
         if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
         val key = "thumb:" + nextTrack.uri.toString()

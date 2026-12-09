@@ -1627,3 +1627,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 160
 - 159 did not swipe (the panel never got the touch). Now the Activity watches touches: a finger starting on the cover pair and moving left takes the gesture (others cancelled). The main cover follows the finger and fades out, the cover behind grows into its place; same motion when the song changes by itself (judged against the cover shown).
+
+## Hifi 3.0 simplified 161
+- Cover swipe slower (finger release ~220-840 ms, automatic change 480 ms). While the first cover leaves and the second takes the main place, the third song cover slides in at the next place (nothing if there is no third song).
