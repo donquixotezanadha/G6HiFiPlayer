@@ -2056,15 +2056,15 @@ class MainActivity : Activity() {
                     val q3 = minOf(b3.width, b3.height); tmpSrc.set((b3.width - q3) / 2, (b3.height - q3) / 2, (b3.width - q3) / 2 + q3, (b3.height - q3) / 2 + q3)
                     animPaint.alpha = (255 * t).toInt()
                     canvas.drawBitmap(b3, tmpSrc, tmpRect, animPaint); animPaint.alpha = 255
-                    scrimPaint.alpha = (0x66 * t).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
                     if (snapIn2Hi) { inBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); inBadge.setAlpha((255 * t).toInt()); inBadge.draw(canvas); inBadge.setAlpha(255) }
+                    scrimPaint.alpha = (0x66 * t).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
                 }
                 // incoming (the old next cover): from its small place to the main place
                 tmpRect.set(nR - nsz + (left - (nR - nsz)) * t, nT + (top - nT) * t, nR + ((left + side) - nR) * t, nT + nsz + ((top + side) - (nT + nsz)) * t)
                 val iq = minOf(si.width, si.height); tmpSrc.set((si.width - iq) / 2, (si.height - iq) / 2, (si.width - iq) / 2 + iq, (si.height - iq) / 2 + iq)
                 canvas.drawBitmap(si, tmpSrc, tmpRect, animPaint)
-                scrimPaint.alpha = (0x66 * (1f - t)).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
                 if (snapInHi) { inBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); inBadge.draw(canvas) }
+                scrimPaint.alpha = (0x66 * (1f - t)).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
                 // outgoing (the old main cover): slides out to the left and fades
                 if (so != null && !so.isRecycled && !holdActive) {
                     val oq = minOf(so.width, so.height); tmpSrc.set((so.width - oq) / 2, (so.height - oq) / 2, (so.width - oq) / 2 + oq, (so.height - oq) / 2 + oq)
@@ -2089,11 +2089,11 @@ class MainActivity : Activity() {
                 clipPath.reset(); clipPath.addRoundRect(nextRect, r, r, android.graphics.Path.Direction.CW)
                 canvas.clipPath(clipPath)
                 canvas.drawBitmap(nb, nextSrc, nextRect, bitmapPaint)
-                canvas.drawRect(nextRect, scrimPaint)
-                if (nextHiRes) {
+                if (nextHiRes) {   // simplified 175: the Hi-Res logo is drawn BEFORE the dim, so it is dimmed like the cover
                     nextBadge.setBounds(nextRect.left.toInt(), nextRect.top.toInt(), nextRect.right.toInt(), nextRect.bottom.toInt())
                     nextBadge.draw(canvas)
                 }
+                canvas.drawRect(nextRect, scrimPaint)
                 canvas.restoreToCount(sv)
             }
             val sq = minOf(bmp.width, bmp.height)

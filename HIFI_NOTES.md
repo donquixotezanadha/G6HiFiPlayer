@@ -1666,3 +1666,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 173
 - Measured on a screenshot: times -> queue top gap 17dp, control -> mini bar covers gap 17dp, but the visual end of the queue (its bottom fade ends 4dp above the host) to the control was ~25dp. The queue-to-control spacing is 8dp smaller (10.5 -> 2.5dp): the queue and all above move 8dp down, and the cover pair (sized by the room above the title) grows 8dp (211 -> ~219dp tall).
+
+## Hifi 3.0 simplified 175
+- 174 (controls above the list, fade lowered) looked wrong: dropped, back to 173. Only change: the Hi-Res logo on the next (second / third) cover is drawn before the dim layer, so it is dimmed like the cover.
