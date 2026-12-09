@@ -1621,3 +1621,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 158
 - Mini bar: gap between covers 13 -> 12dp (pitch 70 -> 69dp). Album window: outline removed (0dp).
+
+## Hifi 3.0 simplified 159
+- Now Playing cover pair: swipe left with a finger (only forward) = next song; the main cover slides out to the left and the next cover grows into its place. The same motion plays when the next song starts by itself or by a button.

@@ -840,6 +840,7 @@ class MainActivity : Activity() {
             if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] }
         }
         coverView.hiRes = isHiResNow()
+        coverView.onAdvance = { playNext() }
         coverView.post { playerTitleRow?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         queueStageRef = stage
@@ -1900,7 +1901,84 @@ class MainActivity : Activity() {
         var topInset = 0
         var light = false   // Hifi 2.60: Classic tone of the cover
         var bitmap: android.graphics.Bitmap? = null
-            set(value) { field = value; invalidate() }
+            set(value) {
+                if (holdActive && value !== snapOut) { holdActive = false; animT = 0f; snapOut = null; snapIn = null }   // the new track's cover has arrived: the held picture hands over to it
+                field = value; invalidate()
+            }
+        // simplified 159: the cover moves when the song changes (swipe left with a finger, or the next song starts by itself): the main cover leaves to the left, the next cover grows into its place
+        var hasNext = false
+        var onAdvance: (() -> Unit)? = null
+        private var animT = 0f
+        private var holdActive = false
+        private var snapOut: android.graphics.Bitmap? = null
+        private var snapIn: android.graphics.Bitmap? = null
+        private var snapOutHi = false
+        private var snapInHi = false
+        private var runAnim: android.animation.ValueAnimator? = null
+        private var downX = 0f
+        private var dragging = false
+        private var travelPx = 1f
+        private val hitRect = android.graphics.RectF()
+        private val tmpRect = android.graphics.RectF()
+        private val tmpSrc = android.graphics.Rect()
+        private val animPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        private val outBadge by lazy { HiResBadgeDrawable(context) }
+        private val inBadge by lazy { HiResBadgeDrawable(context) }
+        fun hitScreen(rawX: Float, rawY: Float): Boolean {
+            val loc = IntArray(2); getLocationOnScreen(loc)
+            return hasNext && !holdActive && animT == 0f && hitRect.contains(rawX - loc[0], rawY - loc[1])
+        }
+        private fun snapshot(): Boolean {
+            val o = bitmap?.takeIf { !it.isRecycled } ?: return false
+            val i = nextBitmap?.takeIf { !it.isRecycled } ?: return false
+            snapOut = o; snapIn = i; snapOutHi = hiRes; snapInHi = nextHiRes
+            return true
+        }
+        private fun finishRun() {
+            animT = 1f
+            holdActive = bitmap === snapOut   // the new cover is not there yet: keep showing the incoming one in the main place
+            if (!holdActive) { animT = 0f; snapOut = null; snapIn = null }
+            else postDelayed({ if (holdActive) { holdActive = false; animT = 0f; snapOut = null; snapIn = null; invalidate() } }, 1500)
+            invalidate()
+        }
+        private fun runTo(target: Float, ms: Long, endAction: (() -> Unit)?) {
+            runAnim?.cancel()
+            runAnim = android.animation.ValueAnimator.ofFloat(animT, target).apply {
+                duration = ms
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener { animT = it.animatedValue as Float; invalidate() }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    private var cancelled = false
+                    override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                    override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) endAction?.invoke() }
+                })
+                start()
+            }
+        }
+        /** The song changed by itself (or by a button): same movement without a finger. */
+        fun beginAdvance() {
+            if (!isShown || animT > 0f || holdActive || dragging) return
+            if (!snapshot()) return
+            runTo(1f, 340L) { finishRun() }
+        }
+        fun swipeEvent(ev: android.view.MotionEvent) {
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { downX = ev.rawX; dragging = false; runAnim?.cancel() }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = minOf(0f, ev.rawX - downX)
+                    if (!dragging && -dx > 8f * resources.displayMetrics.density) { if (snapshot()) dragging = true }
+                    if (dragging) { animT = (-dx / travelPx).coerceIn(0f, 1f); invalidate() }
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (dragging) {
+                        dragging = false
+                        if (animT > 0.28f) { runTo(1f, (260 * (1f - animT)).toLong() + 100L) { finishRun(); onAdvance?.invoke() } }
+                        else runTo(0f, 180L) { snapOut = null; snapIn = null }
+                    }
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> { if (dragging) { dragging = false; runTo(0f, 180L) { snapOut = null; snapIn = null } } }
+            }
+        }
         var nextHiRes = false   // simplified 157: the next track is hi-res: its cover carries the logo too
             set(value) { field = value; invalidate() }
         private val nextBadge by lazy { HiResBadgeDrawable(context) }
@@ -1942,6 +2020,29 @@ class MainActivity : Activity() {
             val left = 22f * d; val top = areaTop + (availH - side) / 2f
             dstRect.set(left, top, left + side, top + side)
             val r = 0f   // simplified 157: flat cover (square corners)
+            hitRect.set(left, top, left + 1.27f * side, top + side)
+            travelPx = side * 0.8f
+            val so = snapOut; val si = snapIn
+            if (animT > 0f && si != null && !si.isRecycled) {
+                val t = animT
+                val nsz = side * 0.9f; val nR = left + 1.27f * side; val nT = top + (side - nsz) / 2f
+                // incoming (the old next cover): from its small place to the main place
+                tmpRect.set(nR - nsz + (left - (nR - nsz)) * t, nT + (top - nT) * t, nR + ((left + side) - nR) * t, nT + nsz + ((top + side) - (nT + nsz)) * t)
+                val iq = minOf(si.width, si.height); tmpSrc.set((si.width - iq) / 2, (si.height - iq) / 2, (si.width - iq) / 2 + iq, (si.height - iq) / 2 + iq)
+                canvas.drawBitmap(si, tmpSrc, tmpRect, animPaint)
+                scrimPaint.alpha = (0x66 * (1f - t)).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
+                if (snapInHi) { inBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); inBadge.draw(canvas) }
+                // outgoing (the old main cover): slides out to the left and fades
+                if (so != null && !so.isRecycled && !holdActive) {
+                    val oq = minOf(so.width, so.height); tmpSrc.set((so.width - oq) / 2, (so.height - oq) / 2, (so.width - oq) / 2 + oq, (so.height - oq) / 2 + oq)
+                    val dxo = -(left + side) * t
+                    tmpRect.set(left + dxo, top, left + side + dxo, top + side)
+                    animPaint.alpha = (255 * (1f - t)).toInt()
+                    canvas.drawBitmap(so, tmpSrc, tmpRect, animPaint); animPaint.alpha = 255
+                    if (snapOutHi) { outBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); outBadge.setAlpha((255 * (1f - t)).toInt()); outBadge.draw(canvas) }
+                }
+                return
+            }
             nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { nb ->
                 val ns = side * 0.9f
                 val nRight = left + 1.27f * side
@@ -4207,10 +4308,13 @@ class MainActivity : Activity() {
 
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
     private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
+    private var lastNextIndex = -1
     private fun updateNextCover() {
         val at = playbackOrder.indexOf(currentIndex)
         val nextTrack = if (at >= 0) playbackOrder.getOrNull(at + 1)?.let { tracks.getOrNull(it) } else null
         playerCoverView?.nextHiRes = ((nextTrack?.bitDepth) ?: 0) >= 24
+        playerCoverView?.hasNext = nextTrack != null
+        lastNextIndex = if (at >= 0) playbackOrder.getOrNull(at + 1) ?: -1 else -1
         if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
         val key = "thumb:" + nextTrack.uri.toString()
         val cached = bitmapArtworkCache.get(key)
@@ -4220,6 +4324,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadArtwork(t: Track) {
+        if (lastNextIndex >= 0 && currentIndex == lastNextIndex) playerCoverView?.beginAdvance()   // simplified 159: the song that follows starts: the covers move
         updateNextCover()
         val token = ++artToken
         val key = t.uri.toString()
@@ -5300,7 +5405,24 @@ class MainActivity : Activity() {
         // progress bar flash a grey circle at its left end. The panel no longer hands its pressed state down (the buttons keep their own).
         override fun dispatchSetPressed(pressed: Boolean) { }
 
+        private var coverSwipe = false
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            // simplified 159: a finger that starts on the cover pair (not on the three dots) can swipe it to the left = next song
+            val cv = playerCoverView
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                coverSwipe = false
+                if (cv != null && cv.isShown && cv.hitScreen(event.rawX, event.rawY)) {
+                    val dots = pendingLogDots
+                    val onDots = dots != null && dots.isShown && run { val l = IntArray(2); dots.getLocationOnScreen(l); event.rawX >= l[0] && event.rawX <= l[0] + dots.width && event.rawY >= l[1] && event.rawY <= l[1] + dots.height }
+                    if (!onDots) coverSwipe = true
+                }
+            }
+            if (coverSwipe && cv != null) {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                cv.swipeEvent(event)
+                if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) { coverSwipe = false; parent?.requestDisallowInterceptTouchEvent(false) }
+                return true
+            }
             if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
             val handled = super.dispatchTouchEvent(event)
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
