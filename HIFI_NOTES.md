@@ -1630,3 +1630,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 161
 - Cover swipe slower (finger release ~220-840 ms, automatic change 480 ms). While the first cover leaves and the second takes the main place, the third song cover slides in at the next place (nothing if there is no third song).
+
+## Hifi 3.0 simplified 162
+- Play box colour = AlbumAccent.vivid (hue of the cover, saturation 0.88, lightness 0.62 dark / 0.45 light, like the Classic progress bar); grey cover = normal accent. Icon dark/white by luminance.

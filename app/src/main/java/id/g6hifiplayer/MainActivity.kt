@@ -1208,7 +1208,7 @@ class MainActivity : Activity() {
         prevView = transportButton(UiIcons.pick(R.drawable.ic_previous_24), "Previous", SIDE_ICON_PAD_DP) { playPrevious() }
         nextView = transportButton(UiIcons.pick(R.drawable.ic_next_24), "Next", SIDE_ICON_PAD_DP) { playNext() }
         playView = transportButton(UiIcons.pick(R.drawable.ic_play_24), "Play or pause", 16) { togglePlayback() }
-        playBoxView = PlayBoxView(this) { accentColor }
+        playBoxView = PlayBoxView(this) { playBoxColor() }
         syncPlaybackIcon()
         transport.clipChildren = false
 
@@ -1532,7 +1532,7 @@ class MainActivity : Activity() {
         darkDrawables.forEach { it.veil = backdropVeil() }
         if (::prevView.isInitialized) prevView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
-        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(playBoxInk())
+        if (::playView.isInitialized) { playView.imageTintList = ColorStateList.valueOf(playBoxInk()); playBoxView?.invalidate() }
         if (::seek.isInitialized) {
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
             seek.invalidate()
@@ -1569,7 +1569,7 @@ class MainActivity : Activity() {
         refreshAudioInfo()   // Hifi 2.57: re-colour the verdict / grey spans for the new theme
         if (::prevView.isInitialized) prevView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31: accent
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
-        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(playBoxInk())
+        if (::playView.isInitialized) { playView.imageTintList = ColorStateList.valueOf(playBoxInk()); playBoxView?.invalidate() }
         queueButton?.imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31: a little less dense than the text grey
         themeIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
@@ -3793,8 +3793,10 @@ class MainActivity : Activity() {
         PlaybackKeepAliveService.dispatchAction(applicationContext, "next")
     }
     /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
+    /** simplified 162: the play box takes the most vivid colour of the cover (the same vivid colour as the Classic progress bar: saturation 0.88, lightness 0.62 dark / 0.45 light); a grey cover keeps the normal accent. */
+    private fun playBoxColor(): Int = (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()
     private fun playBoxInk(): Int {
-        val a = accentColor
+        val a = playBoxColor()
         val lum = (0.299 * Color.red(a) + 0.587 * Color.green(a) + 0.114 * Color.blue(a)) / 255.0
         return if (lum > 0.6) 0xFF101014.toInt() else Color.WHITE
     }
