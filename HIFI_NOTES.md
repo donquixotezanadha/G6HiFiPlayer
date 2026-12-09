@@ -1693,3 +1693,6 @@ Clear x box = see-through selected-track colour; queue auto-scroll to the playin
 
 ## Build 183 (versionCode 566)
 Songs / album added to the queue slide in from the right one after the other (reverse of delete).
+
+## Build 184 (versionCode 567)
+Slide-in only when the queue was empty (repeated by a 2nd render within 0.9 s, which was cancelling it in 183); tapping one song in the album window closes it downwards.

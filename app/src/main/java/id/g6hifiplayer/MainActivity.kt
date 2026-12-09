@@ -436,6 +436,7 @@ class MainActivity : Activity() {
     }
 
     private var rowRemoving = false
+    private var enterUntil = 0L
     private var lastRenderedQueue: List<Int>? = null   // simplified 183: to tell which rows are new (they slide in)
     private var clearAnimating = false
     /** simplified 179: Clear queue = every row slides out to the right one after the other (like "clear all" of the notifications), then the list is emptied. */
@@ -3549,6 +3550,7 @@ class MainActivity : Activity() {
             rowHook?.invoke()
             // Hifi 2.73 classic 61: one tapped track plays alone (queue = that track only), stays in the list, and stops at its end (no next album).
             playTrackAt(entry.index, true, listOf(entry.index), false)
+            closeAlbumPopup()   // simplified 184: choosing one song closes the album window downwards and shows the player
         }
         parent.addView(row, LinearLayout.LayoutParams(-1, -2))
         albumPlayingMarks.add(AlbumRowMark(entry.index, row, numberView, titleView, bars))
@@ -4950,15 +4952,19 @@ class MainActivity : Activity() {
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         // simplified 16: a short queue (a single chosen track) always starts at the top, and the render is written to the log (long press on the info lines) to find out why a single track did not show
         // simplified 183: added songs / album slide in from the right (the reverse of the delete), one after the other
-        if (prevQ != null && queue.size > prevQ.size && queue.take(prevQ.size) == prevQ) {
+        // simplified 184: only when the queue was EMPTY (adding to a filled queue has the toast and no motion); a second render right after (play starts) repeats the motion, else it would be lost
+        val nowMs = System.currentTimeMillis()
+        val firstAdd = prevQ != null && prevQ.isEmpty() && queue.isNotEmpty()
+        if (firstAdd) enterUntil = nowMs + 900
+        if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
             val w = resources.displayMetrics.widthPixels.toFloat()
-            val fresh = queuePlayingMarks.drop(prevQ.size).take(14)
+            val fresh = queuePlayingMarks.take(14)
             val step = minOf(45L, 450L / fresh.size.coerceAtLeast(1))
             fresh.forEachIndexed { i, m ->
                 m.row.translationX = w; m.row.alpha = 0f
                 m.row.animate().translationX(0f).alpha(1f).setStartDelay(i * step).setDuration(280).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
             }
-            for (m in queuePlayingMarks.drop(prevQ.size + 14)) { m.row.alpha = 0f; m.row.animate().alpha(1f).setStartDelay(14 * step).setDuration(200).start() }
+            for (m in queuePlayingMarks.drop(14)) { m.row.alpha = 0f; m.row.animate().alpha(1f).setStartDelay(14 * step).setDuration(200).start() }
         }
         queueScrollView?.post { if (queue.size <= 3 && queueScrollAnim?.isRunning != true) queueScrollView?.scrollTo(0, 0) }   // simplified 182: never jump to the top while the glide to the playing track runs
         recordDiagnostic("QUEUE_RENDER rows=" + queue.size + " current=" + currentIndex + " host=" + (queueScrollHost?.width ?: -1) + "x" + (queueScrollHost?.height ?: -1) + " list=" + queueRows.childCount)
