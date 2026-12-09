@@ -474,7 +474,7 @@ object G6Widgets {
         RemoteViews(context.packageName, R.layout.g6_widget_2x2).apply {
             setImageViewBitmap(R.id.w_art, cover)
             setImageViewResource(R.id.w_play, if (playing) UiIcons.pick(R.drawable.g6_w_ic_pause_2x2) else UiIcons.pick(R.drawable.g6_w_ic_play_2x2))
-            setInt(R.id.w_play_bg, "setColorFilter", playBoxNow())   // simplified 163: button box = the vivid colour of the cover
+            setImageViewBitmap(R.id.w_play_bg, playSquare(playBoxNow()))   // simplified 167: same rounded square as the other widgets (radius 0.28), not the 20dp card (too round); simplified 163: the vivid colour of the cover
             setInt(R.id.w_play, "setColorFilter", playInkNow())
             setInt(R.id.w_play, "setBackgroundResource", if (light) R.drawable.g6_w_rip_round14_l else R.drawable.g6_w_rip_round14_d)   // Hifi 2.73 classic 70: ripple instead of the pressed pill
             setOnClickPendingIntent(R.id.w_play, actionIntent(context, G6Widget2x2Provider::class.java, 2202, "toggle"))
@@ -798,7 +798,7 @@ object G6Widgets {
 
     /** Cover of the playing track with corner radius = [fraction] of its side (0.5 = circle), or a dark placeholder when there is none. */
     private fun coverBitmap(context: Context, hasTrack: Boolean, requestedFraction: Float, hires: Boolean): Bitmap {
-        val fraction = 0f   // simplified 157: flat cover in every widget (square corners)
+        val fraction = if (requestedFraction >= 0.5f) requestedFraction else 0f   // simplified 157: flat cover in the widgets; simplified 167: the 2x2 keeps its round cover (it is a circle by design)
         if (hasTrack) {
             val file = File(context.filesDir, ART_FILE)
             if (file.exists()) {

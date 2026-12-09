@@ -1645,3 +1645,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 166
 - Vivid saturation 0.6 -> 0.7. Grey / black-white cover (no vivid colour) with a box close to the icon colour: contrast icon (dark on light box, white on dark) in the player and in widgets with a play box; otherwise the icon follows the theme. Blur 4x2 widget title 10% smaller (26 -> 23.4).
+
+## Hifi 3.0 simplified 167
+- Widget 2x2: the cover is a circle again (157 had flattened it by mistake); the play box uses the same rounded square as the other widgets (radius 0.28 of its side) instead of the 20dp card (0.36).
