@@ -1681,3 +1681,6 @@ Empty-queue area ends 17dp above the play box (= gap play box to mini bar); hint
 
 ## Build 179 (versionCode 562)
 Cover swipe gesture off (the change animation stays); queue x slides the row out to the right then the rows below move up; Clear queue slides all rows out one after the other.
+
+## Build 180 (versionCode 563)
+Queue row: swipe right removes it (same animation as the x; the playing track cannot be removed).

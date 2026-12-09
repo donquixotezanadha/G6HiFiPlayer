@@ -4877,7 +4877,7 @@ class MainActivity : Activity() {
             row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
             val bars = EqualizerView(this, accentColor).apply { visibility = View.INVISIBLE }
             row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
-            val remove = iconAction("×") {
+            val doRemove: () -> Unit = {
                 if (trackIndex == currentIndex && queue.indexOf(currentIndex) == position) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
                 else if (!rowRemoving) {   // Hifi 2.73 classic 63: only this row
                     // simplified 179: like a notification: the row slides out to the right, then the rows below move up
@@ -4895,8 +4895,37 @@ class MainActivity : Activity() {
                         }
                     }.start()
                 }
-            }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }   // simplified 156: the x is flush right again (right end at the gap edge); its ripple is only as big as the x itself (never cut)
+            }
+            val remove = iconAction("×") { doRemove() }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }   // simplified 156: the x is flush right again (right end at the gap edge); its ripple is only as big as the x itself (never cut)
             row.addView(remove, LinearLayout.LayoutParams(dp(32), dp(36)))
+            // simplified 180: swipe a row to the right = remove it (same as the x); the row follows the finger, past 35% of the width (or a quick flick) it goes
+            run {
+                var dx0 = 0f; var dy0 = 0f; var drag = false; var t0 = 0L
+                val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+                row.setOnTouchListener { v, e ->
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> { dx0 = e.rawX; dy0 = e.rawY; drag = false; t0 = e.eventTime; false }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dx = e.rawX - dx0; val dy = e.rawY - dy0
+                            if (!drag && !rowRemoving && dx > slop && dx > Math.abs(dy) * 1.5f) {
+                                drag = true; v.parent?.requestDisallowInterceptTouchEvent(true); v.isPressed = false
+                            }
+                            if (drag) { v.translationX = dx.coerceAtLeast(0f); v.alpha = (1f - dx / v.width).coerceIn(0.2f, 1f) }
+                            drag
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            if (!drag) false else {
+                                val dx = e.rawX - dx0; val fast = dx / (e.eventTime - t0).coerceAtLeast(1L) > 1.2f
+                                drag = false
+                                if (e.actionMasked == MotionEvent.ACTION_UP && (dx > v.width * 0.35f || (fast && dx > dp(40)))) doRemove()
+                                if (rowRemoving.not()) v.animate().translationX(0f).alpha(1f).setDuration(180).start()
+                                true
+                            }
+                        }
+                        else -> false
+                    }
+                }
+            }
             container.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
