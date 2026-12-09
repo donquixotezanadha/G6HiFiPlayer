@@ -1696,3 +1696,6 @@ Songs / album added to the queue slide in from the right one after the other (re
 
 ## Build 184 (versionCode 567)
 Slide-in only when the queue was empty (repeated by a 2nd render within 0.9 s, which was cancelling it in 183); tapping one song in the album window closes it downwards.
+
+## Build 185 (versionCode 568)
+Queue slide-in (into an empty queue) is started from a pre-draw hook on the list, once rows are laid out and shown.

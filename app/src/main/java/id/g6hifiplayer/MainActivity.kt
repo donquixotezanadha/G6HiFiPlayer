@@ -437,6 +437,24 @@ class MainActivity : Activity() {
 
     private var rowRemoving = false
     private var enterUntil = 0L
+    private var enterPending = false
+    private val enterPreDraw = object : android.view.ViewTreeObserver.OnPreDrawListener {
+        override fun onPreDraw(): Boolean {
+            if (!enterPending) { queueRows.viewTreeObserver.removeOnPreDrawListener(this); return true }
+            if (!queueRows.isShown || queueRows.width <= 0 || queuePlayingMarks.isEmpty()) return true
+            enterPending = false
+            queueRows.viewTreeObserver.removeOnPreDrawListener(this)
+            val w = resources.displayMetrics.widthPixels.toFloat()
+            val step = minOf(45L, 450L / queuePlayingMarks.take(14).size.coerceAtLeast(1))
+            queuePlayingMarks.forEachIndexed { i, m ->
+                val d = minOf(i, 14) * step
+                if (i < 14) m.row.translationX = w
+                m.row.alpha = 0f
+                m.row.animate().translationX(0f).alpha(1f).setStartDelay(d).setDuration(280).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+            }
+            return true
+        }
+    }
     private var lastRenderedQueue: List<Int>? = null   // simplified 183: to tell which rows are new (they slide in)
     private var clearAnimating = false
     /** simplified 179: Clear queue = every row slides out to the right one after the other (like "clear all" of the notifications), then the list is emptied. */
@@ -4957,14 +4975,10 @@ class MainActivity : Activity() {
         val firstAdd = prevQ != null && prevQ.isEmpty() && queue.isNotEmpty()
         if (firstAdd) enterUntil = nowMs + 900
         if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
-            val w = resources.displayMetrics.widthPixels.toFloat()
-            val fresh = queuePlayingMarks.take(14)
-            val step = minOf(45L, 450L / fresh.size.coerceAtLeast(1))
-            fresh.forEachIndexed { i, m ->
-                m.row.translationX = w; m.row.alpha = 0f
-                m.row.animate().translationX(0f).alpha(1f).setStartDelay(i * step).setDuration(280).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
-            }
-            for (m in queuePlayingMarks.drop(14)) { m.row.alpha = 0f; m.row.animate().alpha(1f).setStartDelay(14 * step).setDuration(200).start() }
+            // simplified 185: the motion starts from a pre-draw hook on the list (the rows are really laid out and on the screen then); it was started inside the render before and got lost
+            enterPending = true
+            queueRows.viewTreeObserver.removeOnPreDrawListener(enterPreDraw)
+            queueRows.viewTreeObserver.addOnPreDrawListener(enterPreDraw)
         }
         queueScrollView?.post { if (queue.size <= 3 && queueScrollAnim?.isRunning != true) queueScrollView?.scrollTo(0, 0) }   // simplified 182: never jump to the top while the glide to the playing track runs
         recordDiagnostic("QUEUE_RENDER rows=" + queue.size + " current=" + currentIndex + " host=" + (queueScrollHost?.width ?: -1) + "x" + (queueScrollHost?.height ?: -1) + " list=" + queueRows.childCount)
