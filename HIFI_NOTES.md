@@ -1708,3 +1708,6 @@ Slide-in condition = songs still waiting after the playing one <= 2 (not the lis
 
 ## Build 189 (versionCode 572)
 QUEUE_ENTER diagnostic line removed (slide-in confirmed working in 188).
+
+## Hifi Simplified Classic 1 (new project, versionCode 573, from simplified 189)
+New app id id.hifi.player.simplified.classic, label "Hifi Simplified Classic", branch hifi-simplified-classic-1, artifact Hifi-simplified-classic-1-apk. Same code as simplified 189 (starting point of the next project).
