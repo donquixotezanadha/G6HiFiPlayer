@@ -1672,3 +1672,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Build 176 (versionCode 559)
 Empty-queue rounded area on its own front layer, extended down to the play box bottom; Clear queue returns as a round x at the left of the control row, with previous / next (old icons, round ripple); play box extension shortened so it stops right of them.
+
+## Build 177 (versionCode 560)
+Empty-queue area ends above the play box with the same gap as control-to-mini-bar; see-through selected-track colour; clear x = the queue row x, bigger, flush left.

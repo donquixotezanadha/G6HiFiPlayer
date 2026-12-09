@@ -421,7 +421,9 @@ class MainActivity : Activity() {
         if (stg == null || pb == null || lst == null || stg.height <= 0 || pb.height <= 0 || lst.height <= 0) return
         val a = IntArray(2); val b = IntArray(2); val c = IntArray(2)
         pb.getLocationOnScreen(a); stg.getLocationOnScreen(b); lst.getLocationOnScreen(c)
-        val top = c[1] - b[1]; val h = (a[1] - b[1] + pb.height) - top
+        val strip = albumStrip
+        val gap = if (strip != null && strip.height > 0) { val sl = IntArray(2); strip.getLocationOnScreen(sl); (sl[1] - (a[1] + pb.height)).coerceIn(0, dp(40)) } else dp(10)   // simplified 177: the gap above the control = the gap between the control and the mini bar
+        val top = c[1] - b[1]; val h = (a[1] - b[1] - gap) - top
         if (h <= 0) return
         val lp = ov.layoutParams as FrameLayout.LayoutParams
         if (lp.topMargin != top || lp.height != h) { lp.topMargin = top; lp.height = h; ov.layoutParams = lp }
@@ -827,7 +829,7 @@ class MainActivity : Activity() {
         // simplified 176: the empty-queue marker: behind the page (so the controls draw over it), outside the list (no fade cuts it)
         emptyAreaView = FrameLayout(this).apply {
             visibility = View.GONE
-            themed { background = shape(LINE, 16) }
+            themed { background = shape(selectedHighlight(), 16) }   // simplified 177: the see-through colour of the playing track
             addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, dp(QUEUE_ABOVE_BAR_DP)).apply { gravity = Gravity.TOP })
         }
         contentStage.addView(emptyAreaView, FrameLayout.LayoutParams(-1, dp(100), Gravity.TOP).apply { leftMargin = dp(22); rightMargin = dp(22) })
@@ -1302,15 +1304,11 @@ class MainActivity : Activity() {
             addView(playView, FrameLayout.LayoutParams(dp(PLAY_BOX_DP), dp(PLAY_BOX_DP), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
             // simplified 176: left of the play box: Clear queue (round x), previous, next (the icons of the older builds)
             clearButtons.clear()
-            val clearBtn = text("×", 22f, WHITE, false).apply {
-                gravity = Gravity.CENTER; isClickable = true; isFocusable = true; contentDescription = "Clear queue list"
-                setPadding(0, 0, 0, dp(2))
-                setOnClickListener { if (playbackOrder.size > 1) clearQueueNow() }
-            }
+            val clearBtn = iconAction("×") { if (playbackOrder.size > 1) clearQueueNow() }.apply { textSize = 26f; contentDescription = "Clear queue list"; setPadding(0, 0, 0, dp(2)) }   // the same x as the queue rows, a little bigger
             clearButtons.add(clearBtn); frontClearBtn = clearBtn
             restyleClearButtons()
             val leftRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; clipChildren = false }
-            leftRow.addView(clearBtn, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(4) })
+            leftRow.addView(clearBtn, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(2) })
             for (v in listOf(prevView, nextView)) { (v.parent as? ViewGroup)?.removeView(v); leftRow.addView(v, LinearLayout.LayoutParams(dp(44), dp(44))) }
             addView(leftRow, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = dp(SEEK_SIDE_PAD_DP) })
         }
@@ -1928,7 +1926,7 @@ class MainActivity : Activity() {
             val h = height.toFloat(); val w = width.toFloat()
             if (h <= 0f || w <= 0f) return
             val rightEdge = w - SEEK_SIDE_PAD_DP * d
-            val maxLen = minOf(w * 0.56f, rightEdge - (SEEK_SIDE_PAD_DP + 36 + 4 + 88 + 8) * d)   // simplified 176: stops right of the clear / previous / next icons   // simplified 169: back to the earlier length
+            val maxLen = minOf(w * 0.56f, rightEdge - (SEEK_SIDE_PAD_DP + 42 + 2 + 88 + 8) * d)   // simplified 176: stops right of the clear / previous / next icons   // simplified 169: back to the earlier length
             val len = h + (maxLen - h).coerceAtLeast(0f) * progress
             val left = rightEdge - len
             val a = accentOf()
@@ -4833,7 +4831,7 @@ class MainActivity : Activity() {
         if (queue.isEmpty()) {
             // simplified 147: empty queue = one centred hint in the middle of the queue area (the drop zone)
             // simplified 171: the empty list is marked by a rounded area (theme background like the other cards) with the hint in its middle; it goes away when the list is filled
-            for (c in targets) c.addView(text("Drag an album here", 13f, MUTED, false).apply { tag = "emptyHint"; visibility = if (currentPage == "player") View.GONE else View.VISIBLE; gravity = Gravity.CENTER; themed { background = shape(LINE, 16) } }, LinearLayout.LayoutParams(-1, queueHostHeight() - dp(36)).apply { leftMargin = dp(22); rightMargin = dp(22) })   // simplified 172: the area ends above the bottom fade of the list (36dp), so its bottom corners are whole, not cut
+            for (c in targets) c.addView(text("Drag an album here", 13f, MUTED, false).apply { tag = "emptyHint"; visibility = if (currentPage == "player") View.GONE else View.VISIBLE; gravity = Gravity.CENTER; themed { background = shape(selectedHighlight(), 16) } }, LinearLayout.LayoutParams(-1, queueHostHeight() - dp(36)).apply { leftMargin = dp(22); rightMargin = dp(22) })   // simplified 172: the area ends above the bottom fade of the list (36dp), so its bottom corners are whole, not cut
             return
         }
         for (container in targets) queue.forEachIndexed { position, trackIndex ->
