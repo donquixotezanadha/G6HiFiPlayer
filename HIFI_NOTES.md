@@ -1699,3 +1699,6 @@ Slide-in only when the queue was empty (repeated by a 2nd render within 0.9 s, w
 
 ## Build 185 (versionCode 568)
 Queue slide-in (into an empty queue) is started from a pre-draw hook on the list, once rows are laid out and shown.
+
+## Build 186 (versionCode 569)
+Queue slide-in animation removed (did not show); everything else as 184.

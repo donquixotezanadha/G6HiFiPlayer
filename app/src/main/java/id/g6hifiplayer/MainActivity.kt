@@ -436,26 +436,6 @@ class MainActivity : Activity() {
     }
 
     private var rowRemoving = false
-    private var enterUntil = 0L
-    private var enterPending = false
-    private val enterPreDraw = object : android.view.ViewTreeObserver.OnPreDrawListener {
-        override fun onPreDraw(): Boolean {
-            if (!enterPending) { queueRows.viewTreeObserver.removeOnPreDrawListener(this); return true }
-            if (!queueRows.isShown || queueRows.width <= 0 || queuePlayingMarks.isEmpty()) return true
-            enterPending = false
-            queueRows.viewTreeObserver.removeOnPreDrawListener(this)
-            val w = resources.displayMetrics.widthPixels.toFloat()
-            val step = minOf(45L, 450L / queuePlayingMarks.take(14).size.coerceAtLeast(1))
-            queuePlayingMarks.forEachIndexed { i, m ->
-                val d = minOf(i, 14) * step
-                if (i < 14) m.row.translationX = w
-                m.row.alpha = 0f
-                m.row.animate().translationX(0f).alpha(1f).setStartDelay(d).setDuration(280).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
-            }
-            return true
-        }
-    }
-    private var lastRenderedQueue: List<Int>? = null   // simplified 183: to tell which rows are new (they slide in)
     private var clearAnimating = false
     /** simplified 179: Clear queue = every row slides out to the right one after the other (like "clear all" of the notifications), then the list is emptied. */
     private fun clearQueueNow() {
@@ -4874,7 +4854,6 @@ class MainActivity : Activity() {
         queuePlayingMarks.clear()
         val targets = listOf(queueRows)   // simplified 145: there is only one queue list now
         val queue = playbackQueue.filter { it in tracks.indices }
-        val prevQ = lastRenderedQueue; lastRenderedQueue = queue
         if (queue.isEmpty()) {
             // simplified 147: empty queue = one centred hint in the middle of the queue area (the drop zone)
             // simplified 171: the empty list is marked by a rounded area (theme background like the other cards) with the hint in its middle; it goes away when the list is filled
@@ -4970,16 +4949,6 @@ class MainActivity : Activity() {
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         // simplified 16: a short queue (a single chosen track) always starts at the top, and the render is written to the log (long press on the info lines) to find out why a single track did not show
         // simplified 183: added songs / album slide in from the right (the reverse of the delete), one after the other
-        // simplified 184: only when the queue was EMPTY (adding to a filled queue has the toast and no motion); a second render right after (play starts) repeats the motion, else it would be lost
-        val nowMs = System.currentTimeMillis()
-        val firstAdd = prevQ != null && prevQ.isEmpty() && queue.isNotEmpty()
-        if (firstAdd) enterUntil = nowMs + 900
-        if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
-            // simplified 185: the motion starts from a pre-draw hook on the list (the rows are really laid out and on the screen then); it was started inside the render before and got lost
-            enterPending = true
-            queueRows.viewTreeObserver.removeOnPreDrawListener(enterPreDraw)
-            queueRows.viewTreeObserver.addOnPreDrawListener(enterPreDraw)
-        }
         queueScrollView?.post { if (queue.size <= 3 && queueScrollAnim?.isRunning != true) queueScrollView?.scrollTo(0, 0) }   // simplified 182: never jump to the top while the glide to the playing track runs
         recordDiagnostic("QUEUE_RENDER rows=" + queue.size + " current=" + currentIndex + " host=" + (queueScrollHost?.width ?: -1) + "x" + (queueScrollHost?.height ?: -1) + " list=" + queueRows.childCount)
     }
