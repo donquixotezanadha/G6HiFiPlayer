@@ -1675,3 +1675,6 @@ Empty-queue rounded area on its own front layer, extended down to the play box b
 
 ## Build 177 (versionCode 560)
 Empty-queue area ends above the play box with the same gap as control-to-mini-bar; see-through selected-track colour; clear x = the queue row x, bigger, flush left.
+
+## Build 178 (versionCode 561)
+Empty-queue area ends 17dp above the play box (= gap play box to mini bar); hint centred in the whole area.

@@ -421,8 +421,7 @@ class MainActivity : Activity() {
         if (stg == null || pb == null || lst == null || stg.height <= 0 || pb.height <= 0 || lst.height <= 0) return
         val a = IntArray(2); val b = IntArray(2); val c = IntArray(2)
         pb.getLocationOnScreen(a); stg.getLocationOnScreen(b); lst.getLocationOnScreen(c)
-        val strip = albumStrip
-        val gap = if (strip != null && strip.height > 0) { val sl = IntArray(2); strip.getLocationOnScreen(sl); (sl[1] - (a[1] + pb.height)).coerceIn(0, dp(40)) } else dp(10)   // simplified 177: the gap above the control = the gap between the control and the mini bar
+        val gap = dp(17)   // simplified 178: measured on the screen: play box bottom -> mini bar cover top = 17dp, so the area ends 17dp above the play box
         val top = c[1] - b[1]; val h = (a[1] - b[1] - gap) - top
         if (h <= 0) return
         val lp = ov.layoutParams as FrameLayout.LayoutParams
@@ -830,7 +829,7 @@ class MainActivity : Activity() {
         emptyAreaView = FrameLayout(this).apply {
             visibility = View.GONE
             themed { background = shape(selectedHighlight(), 16) }   // simplified 177: the see-through colour of the playing track
-            addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, dp(QUEUE_ABOVE_BAR_DP)).apply { gravity = Gravity.TOP })
+            addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
         }
         contentStage.addView(emptyAreaView, FrameLayout.LayoutParams(-1, dp(100), Gravity.TOP).apply { leftMargin = dp(22); rightMargin = dp(22) })
         contentStage.addView(fadeHost, FrameLayout.LayoutParams(-1, -1))
