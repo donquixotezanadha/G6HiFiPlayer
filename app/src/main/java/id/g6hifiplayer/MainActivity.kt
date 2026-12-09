@@ -262,6 +262,9 @@ class MainActivity : Activity() {
     private lateinit var albumView: TextView
     private lateinit var playView: ImageView
     private var pendingLogDots: View? = null
+    private var transportFrameRef: View? = null
+    private var controlsOverlay: FrameLayout? = null   // simplified 174: play box + play button, above the queue list
+    private var controlsBottomPx = -1
     private var playBoxView: PlayBoxView? = null
     private lateinit var statusView: TextView
     private lateinit var seek: SeekBar
@@ -338,7 +341,16 @@ class MainActivity : Activity() {
             sec.getLocationOnScreen(a); stgM.getLocationOnScreen(b)
             val bm = (b[1] + stgM.height) - (a[1] + sec.height)   // distance from the bottom of the placeholder to the bottom of the stage
             if (bm in 0..dp(700)) queueHostBottomPx = bm
+            // simplified 174: the controls overlay sits where the (empty) controls slot of the dock is: the box is centred in it
+            transportFrameRef?.let { tf ->
+                if (tf.height > 0) {
+                    val t = IntArray(2); tf.getLocationOnScreen(t)
+                    val cb = (b[1] + stgM.height) - (t[1] + tf.height) + (tf.height - dp(PLAY_BOX_DP)) / 2
+                    if (cb in 0..dp(700)) controlsBottomPx = cb
+                }
+            }
         }
+        controlsOverlay?.let { co -> (co.layoutParams as? FrameLayout.LayoutParams)?.let { cl -> if (controlsBottomPx >= 0 && cl.bottomMargin != controlsBottomPx) { cl.bottomMargin = controlsBottomPx; co.layoutParams = cl } } }
         updateBarBackdrop()
         val hostH = queueHostHeight()
         (host?.layoutParams as? FrameLayout.LayoutParams)?.let { hl -> if (hl.bottomMargin != queueHostBottomPx) { hl.bottomMargin = queueHostBottomPx; host?.layoutParams = hl } }
@@ -806,6 +818,7 @@ class MainActivity : Activity() {
         queueContentStageRef = contentStage
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBarBackdrop() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, queueHostHeight(), Gravity.BOTTOM)) }
+        controlsOverlay?.let { co -> (co.parent as? ViewGroup)?.removeView(co); contentStage.addView(co, FrameLayout.LayoutParams(-1, dp(PLAY_BOX_DP), Gravity.BOTTOM)) }   // simplified 174: above the queue list, under the mini bar / album window
         barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable(); visibility = View.GONE }   // simplified 96
         // simplified 104: the mini player is not on the screen any more (hidden since 98); the bar and its panel live in the stage, above the full queue page (see below)
         // simplified 98: the album window (above the queue, under the bar): scrim (a tap outside closes), the window: backdrop fill + scroll with the album page + the 1.5dp outline
@@ -1268,9 +1281,13 @@ class MainActivity : Activity() {
         // simplified 52: the album button (it left the queue header) sits at the right end of the controls row; it belongs to the Now Playing page, not to the queue group
         val transportFrame = FrameLayout(this).apply {
             clipChildren = false; clipToPadding = false
-            minimumHeight = dp(TRANSPORT_PLAY_DP) + dp(12)
-            addView(playBoxView, FrameLayout.LayoutParams(-1, dp(PLAY_BOX_DP), Gravity.CENTER_VERTICAL))
-            addView(playView, FrameLayout.LayoutParams(dp(PLAY_BOX_DP), dp(PLAY_BOX_DP), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
+            minimumHeight = dp(TRANSPORT_PLAY_DP) + dp(12)   // simplified 174: only a placeholder now; the real controls are an overlay ABOVE the queue list (controlsOverlay)
+        }
+        transportFrameRef = transportFrame
+        controlsOverlay = FrameLayout(this).apply {
+            clipChildren = false; clipToPadding = false
+            addView(playBoxView, FrameLayout.LayoutParams(-1, dp(PLAY_BOX_DP)))
+            addView(playView, FrameLayout.LayoutParams(dp(PLAY_BOX_DP), dp(PLAY_BOX_DP), Gravity.END).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
         }
         // simplified 141b: the controls moved BELOW the queue list (added after the queue placeholder, see below)   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
         // simplified 82: the albums box of Now Playing: the same round outline box as the mini player of the Albums tab, in the same place (right above the queue handler)
@@ -1297,7 +1314,7 @@ class MainActivity : Activity() {
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP) + dp(GROUP_RISE_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
         bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx + dp(12)).apply { topMargin = dp(16) })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
-        bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (2.5f * resources.displayMetrics.density).toInt() })   // simplified 173: 10.5 -> 2.5dp (queue and everything above move 8dp down, the covers grow by 8dp); simplified 144: 22.5 -> 10.5 (the queue placeholder is 12dp longer, controls stay)   // simplified 143: controls 26dp lower (gap to the bar was too big), the queue 11.5dp lower   // simplified 141b: order = progress, queue (with its fade), controls, mini bar
+        bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (-42.5f * resources.displayMetrics.density).toInt() })   // simplified 174: 2.5 -> -42.5dp: the queue (placeholder) lies 45dp lower, its fade ends in the middle of the play box (the controls are drawn above the list); simplified 173: 10.5 -> 2.5dp (queue and everything above move 8dp down, the covers grow by 8dp); simplified 144: 22.5 -> 10.5 (the queue placeholder is 12dp longer, controls stay)   // simplified 143: controls 26dp lower (gap to the bar was too big), the queue 11.5dp lower   // simplified 141b: order = progress, queue (with its fade), controls, mini bar
         bottomDock.addView(View(this), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)).apply { topMargin = -dp(20) })
         updateQueueExtent()
 
@@ -4691,6 +4708,7 @@ class MainActivity : Activity() {
         barBackdrop?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
         handler.post { updateBarBackdrop() }
         syncFrontClear()
+        controlsOverlay?.visibility = if (queueShown) View.VISIBLE else View.GONE
         queueMiniHost?.visibility = if (queueShown) View.VISIBLE else View.GONE   // simplified 49: the one queue section lives on Now Playing and Albums only
         if (queueShown && !wasQueueShown) alignQueue(queueMiniHost, queueScrollView, if (::queueRows.isInitialized) queueRows else null)   // back from another tab: the playing track at the top
         if (which == "library" && previousPage != "library") restoreListScroll()
@@ -5264,7 +5282,7 @@ class MainActivity : Activity() {
         playerCoverView?.animate()?.cancel()
         v?.let { it.translationX = 0f; it.alpha = 1f; it.translationY = 0f }
         playerCoverView?.alpha = 1f
-        val npViews = listOfNotNull<View>(albumStrip, queueMiniHost)   // simplified 95: box + queue fade with the page change
+        val npViews = listOfNotNull<View>(albumStrip, queueMiniHost, controlsOverlay)   // simplified 95: box + queue fade with the page change
         npViews.forEach { it.animate().cancel(); it.alpha = 1f }
         if (v == null || currentPage == target) { show(target); return }
         if (currentPage == "player") npViews.forEach { it.animate().alpha(0f).setDuration(70L).start() }   // simplified 55: only the mini player moves with the page change, the queue below it never does

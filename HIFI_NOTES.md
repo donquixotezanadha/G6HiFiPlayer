@@ -1666,3 +1666,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 173
 - Measured on a screenshot: times -> queue top gap 17dp, control -> mini bar covers gap 17dp, but the visual end of the queue (its bottom fade ends 4dp above the host) to the control was ~25dp. The queue-to-control spacing is 8dp smaller (10.5 -> 2.5dp): the queue and all above move 8dp down, and the cover pair (sized by the room above the title) grows 8dp (211 -> ~219dp tall).
+
+## Hifi 3.0 simplified 174 (test: layering)
+- The play box + button are an overlay ABOVE the queue list (controlsOverlay in the content stage, placed from the empty controls slot of the dock). The queue placeholder lies 45dp lower (controls slot margin 2.5 -> -42.5dp): the list fade ends in the middle of the play box, the cover pair grows ~45dp. Touches on the box band that miss the button fall through to the list. If it looks wrong, go back to 173.
