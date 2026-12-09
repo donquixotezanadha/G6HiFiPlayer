@@ -1702,3 +1702,6 @@ Queue slide-in (into an empty queue) is started from a pre-draw hook on the list
 
 ## Build 187 (versionCode 570, from 185)
 Slide-in of the new rows also when the list holds only 1-2 rows before the add (empty slots below), e.g. album added or next album queued by itself.
+
+## Build 188 (versionCode 571)
+Slide-in condition = songs still waiting after the playing one <= 2 (not the list size); QUEUE_ENTER diagnostic line.

@@ -4977,7 +4977,10 @@ class MainActivity : Activity() {
         // simplified 184: only when the queue was EMPTY (adding to a filled queue has the toast and no motion); a second render right after (play starts) repeats the motion, else it would be lost
         val nowMs = System.currentTimeMillis()
         // simplified 187: also while only 1-2 rows are in the list (empty slots below): the NEW rows (the last ones) slide in, e.g. an album added or the next album queued by itself
-        val firstAdd = prevQ != null && queue.size > prevQ.size && prevQ.size <= 2
+        // simplified 188: what counts is how many songs are still WAITING after the playing one (the list keeps the whole album): 0-2 left = empty slots below the preview
+        val waiting = if (prevQ == null) 99 else (prevQ.size - 1 - prevQ.lastIndexOf(currentIndex)).coerceAtLeast(0).let { if (prevQ.lastIndexOf(currentIndex) < 0) 0 else it }
+        val firstAdd = prevQ != null && queue.size > prevQ.size && waiting <= 2
+        if (prevQ != null && queue.size != prevQ.size) recordDiagnostic("QUEUE_ENTER prev=" + prevQ.size + " now=" + queue.size + " waiting=" + waiting + " anim=" + firstAdd)
         if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900 }
         if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
             // simplified 185: the motion starts from a pre-draw hook on the list (the rows are really laid out and on the screen then); it was started inside the render before and got lost
