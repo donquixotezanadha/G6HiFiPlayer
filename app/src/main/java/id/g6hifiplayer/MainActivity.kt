@@ -1470,9 +1470,13 @@ class MainActivity : Activity() {
         addOnLayoutChangeListener { v, l, t, r, b, ol, ot, orr, ob -> if ((r - l) != (orr - ol) || (b - t) != (ob - ot)) make() }
         return this
     }
-    private fun View.rowRipple(radiusDp: Int = 0, alpha: Int = 0x1A, insetDp: Int = 0): View {
+    private fun View.rowRipple(radiusDp: Int = 0, alpha: Int = 0x1A, insetDp: Int = 0, fade: Boolean = false): View {
         // simplified 141: list rows: the ripple is as short as the highlight (insetDp on each side)
-        themed { foreground = if (insetDp > 0) android.graphics.drawable.InsetDrawable(RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)), dp(insetDp), 0, dp(insetDp), 0) else RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)) }
+        // simplified 169: fade = the ripple is masked by the same left / right fade as the selected-track highlight
+        themed {
+            foreground = if (fade) android.graphics.drawable.InsetDrawable(RippleDrawable(rippleTint(alpha), null, EdgeFadeHighlightDrawable(Color.WHITE)), dp(insetDp), 0, dp(insetDp), 0)
+            else if (insetDp > 0) android.graphics.drawable.InsetDrawable(RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)), dp(insetDp), 0, dp(insetDp), 0) else RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp))
+        }
         return this
     }
 
@@ -1866,6 +1870,7 @@ class MainActivity : Activity() {
         private var inited = false
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rect = android.graphics.RectF()
+        private val boxPath = android.graphics.Path()
         fun setPlaying(playing: Boolean) {
             if (inited && playing == target) { invalidate(); return }
             target = playing
@@ -1884,20 +1889,19 @@ class MainActivity : Activity() {
             val h = height.toFloat(); val w = width.toFloat()
             if (h <= 0f || w <= 0f) return
             val rightEdge = w - SEEK_SIDE_PAD_DP * d
-            val maxLen = rightEdge - SEEK_SIDE_PAD_DP * d   // simplified 168: the box may reach all the way to the left gap (it passes under "Clear queue list"); the fade is long enough that no left corner shows
+            val maxLen = minOf(w * 0.56f, rightEdge - SEEK_SIDE_PAD_DP * d)   // simplified 169: back to the earlier length
             val len = h + (maxLen - h).coerceAtLeast(0f) * progress
             val left = rightEdge - len
             val a = accentOf()
             val full = a or (0xFF shl 24)   // simplified 157: solid accent of the cover (no transparency)
             rect.set(left, 0f, rightEdge, h)
             // the square at the right end stays solid; the extension fades from solid (near the square) to transparent (left end)
-            // the fade: transparent at the left end, rising slowly at first (so the rounded left corner is never seen), solid just before the square at the right; paused = solid all over
-            val k = progress
-            fun al(v: Float) = (0xFF * (1f - k * (1f - v))).toInt().coerceIn(0, 255)
-            val rgb = a and 0x00FFFFFF
-            val cols = intArrayOf(rgb or (al(0f) shl 24), rgb or (al(0.04f) shl 24), rgb or (al(0.35f) shl 24), rgb or (al(1f) shl 24))
-            paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, cols, floatArrayOf(0f, 0.3f, 0.72f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(rect, 16f * d, 16f * d, paint)
+            val startCol = (a and 0x00FFFFFF) or (((0xFF * (1f - progress)).toInt()) shl 24)
+            paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, startCol, a or (0xFF shl 24), android.graphics.Shader.TileMode.CLAMP)
+            // simplified 169: the right corners stay round; the left corners flatten while the box grows (paused = round on every side), so the fade has no rounded end
+            val rl = 16f * d * (1f - progress); val rr = 16f * d
+            boxPath.reset(); boxPath.addRoundRect(rect, floatArrayOf(rl, rl, rr, rr, rr, rr, rl, rl), android.graphics.Path.Direction.CW)
+            canvas.drawPath(boxPath, paint)
         }
     }
 
@@ -4800,7 +4804,7 @@ class MainActivity : Activity() {
                 setPadding(dp(22), dp(5), dp(22), dp(5))   // simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
                 isClickable = true
                 isFocusable = true
-                rowRipple(insetDp = 22)
+                rowRipple(insetDp = 22, fade = true)   // simplified 169: the ripple fades left and right like the highlight
                 setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position); queueDialog?.dismiss(); if (currentPage != "player" && currentPage != "library") showPlayerAnimated() }   // Hifi 1.37: back to Now Playing at once (simplified 48: not from the Album tab, its queue plays in place)
             }
             val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }   // simplified 146: the number starts at the left gap
