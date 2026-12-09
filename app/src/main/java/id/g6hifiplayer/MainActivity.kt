@@ -300,6 +300,7 @@ class MainActivity : Activity() {
     private val MINI_H_DP = 89                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
     private var lastQueueCurrent = -1
     private var albumBackBtn: View? = null          // simplified 52: the album tab's button back to Now Playing (floats above the queue, NOT part of it)
+    private var emptyAreaView: FrameLayout? = null   // simplified 176: the rounded empty-queue marker on the front layer
     private var frontClearBtn: View? = null          // simplified 113: Clear on the front queue (Now Playing), right of the swipe handler
     /** simplified 48: height of the Album tab's queue host = the Now Playing queue section from its top to the screen bottom (the section itself reaches 4dp below, like on Now Playing). */
     /** simplified 58: from the old section top to the top of the LIST (pad 10 + handle row 11 + gap 10): the universal queue is only the list now; handlers belong to the pages. */
@@ -344,6 +345,7 @@ class MainActivity : Activity() {
         (host?.layoutParams as? FrameLayout.LayoutParams)?.let { hl -> if (hl.bottomMargin != queueHostBottomPx) { hl.bottomMargin = queueHostBottomPx; host?.layoutParams = hl } }
         frontZoneTopPx = queueHostBottomPx + hostH   // simplified 145: the whole queue area (from the top of the old handle down to its fade) is the drop zone
         syncFrontClear()
+        syncEmptyArea()
         for (bar in listOfNotNull<View>(albumStrip)) (bar.layoutParams as? FrameLayout.LayoutParams)?.let { bl -> if (bl.bottomMargin != bottomInsetPx) { bl.bottomMargin = bottomInsetPx; bar.layoutParams = bl } }   // simplified 95
         val sig = (hostH + queueHostBottomPx) * 1000
         if (sig != liftSig) {
@@ -404,11 +406,31 @@ class MainActivity : Activity() {
     /** simplified 113: the front Clear shows on Now Playing when something waits after the playing track. */
     private fun syncFrontClear() {
         val b = frontClearBtn ?: return
-        b.visibility = if (playbackOrder.size > 1) View.VISIBLE else View.GONE
+        b.visibility = if (playbackOrder.size > 1) View.VISIBLE else View.INVISIBLE   // simplified 176: INVISIBLE keeps previous / next where they are
+    }
+
+    /** simplified 176: the empty-queue marker lives on its own layer behind the controls (outside the list, so no fade cuts it): from the top of the list window down to the bottom of the play box. */
+    private fun syncEmptyArea() {
+        val ov = emptyAreaView ?: return
+        val onPlayer = currentPage == "player"
+        val empty = playbackQueue.none { it in tracks.indices }
+        ov.visibility = if (empty && onPlayer) View.VISIBLE else View.GONE
+        if (::queueRows.isInitialized) for (i in 0 until queueRows.childCount) queueRows.getChildAt(i).let { if (it.tag == "emptyHint") it.visibility = if (onPlayer) View.GONE else View.VISIBLE }
+        if (ov.visibility != View.VISIBLE) return
+        val stg = queueContentStageRef; val pb = playBoxView; val lst = queueScrollHost
+        if (stg == null || pb == null || lst == null || stg.height <= 0 || pb.height <= 0 || lst.height <= 0) return
+        val a = IntArray(2); val b = IntArray(2); val c = IntArray(2)
+        pb.getLocationOnScreen(a); stg.getLocationOnScreen(b); lst.getLocationOnScreen(c)
+        val top = c[1] - b[1]; val h = (a[1] - b[1] + pb.height) - top
+        if (h <= 0) return
+        val lp = ov.layoutParams as FrameLayout.LayoutParams
+        if (lp.topMargin != top || lp.height != h) { lp.topMargin = top; lp.height = h; ov.layoutParams = lp }
     }
 
     private fun restyleClearButtons() {
-        for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30), shape(LINE, 14), null)
+        for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30),
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(LINE) },
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK) })   // simplified 176: round box, plain round ripple
     }
 
     private fun clearQueueNow() {
@@ -802,6 +824,13 @@ class MainActivity : Activity() {
         val fadeHost = EdgeCutLayout(this)
         fadeHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         scrollFadeHost = fadeHost
+        // simplified 176: the empty-queue marker: behind the page (so the controls draw over it), outside the list (no fade cuts it)
+        emptyAreaView = FrameLayout(this).apply {
+            visibility = View.GONE
+            themed { background = shape(LINE, 16) }
+            addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, dp(QUEUE_ABOVE_BAR_DP)).apply { gravity = Gravity.TOP })
+        }
+        contentStage.addView(emptyAreaView, FrameLayout.LayoutParams(-1, dp(100), Gravity.TOP).apply { leftMargin = dp(22); rightMargin = dp(22) })
         contentStage.addView(fadeHost, FrameLayout.LayoutParams(-1, -1))
         queueContentStageRef = contentStage
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBarBackdrop() }
@@ -1271,6 +1300,19 @@ class MainActivity : Activity() {
             minimumHeight = dp(TRANSPORT_PLAY_DP) + dp(12)
             addView(playBoxView, FrameLayout.LayoutParams(-1, dp(PLAY_BOX_DP), Gravity.CENTER_VERTICAL))
             addView(playView, FrameLayout.LayoutParams(dp(PLAY_BOX_DP), dp(PLAY_BOX_DP), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
+            // simplified 176: left of the play box: Clear queue (round x), previous, next (the icons of the older builds)
+            clearButtons.clear()
+            val clearBtn = text("×", 22f, WHITE, false).apply {
+                gravity = Gravity.CENTER; isClickable = true; isFocusable = true; contentDescription = "Clear queue list"
+                setPadding(0, 0, 0, dp(2))
+                setOnClickListener { if (playbackOrder.size > 1) clearQueueNow() }
+            }
+            clearButtons.add(clearBtn); frontClearBtn = clearBtn
+            restyleClearButtons()
+            val leftRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; clipChildren = false }
+            leftRow.addView(clearBtn, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(4) })
+            for (v in listOf(prevView, nextView)) { (v.parent as? ViewGroup)?.removeView(v); leftRow.addView(v, LinearLayout.LayoutParams(dp(44), dp(44))) }
+            addView(leftRow, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = dp(SEEK_SIDE_PAD_DP) })
         }
         // simplified 141b: the controls moved BELOW the queue list (added after the queue placeholder, see below)   // simplified 51: 8dp higher than 50 (middle between info and Clear); simplified 50: controls 10dp lower (same as the queue content); simplified 47: counters -> controls 18dp (46: 16); simplified 46: counters -> controls 16dp (45: 14); simplified 45: counters -> controls 12 -> 14dp (controls 2dp lower, title group stays)   // simplified 26: counters -> controls = 12dp (22: 14dp)   // the bar has a 1dp bottom margin: the gap under the bar = G
         // simplified 82: the albums box of Now Playing: the same round outline box as the mini player of the Albums tab, in the same place (right above the queue handler)
@@ -1279,9 +1321,6 @@ class MainActivity : Activity() {
         // header "Queue" (left), "Clear" and the album button (right), under it the same rows as the song list; top = plain cut under the header, bottom = soft fade like the Album tab.
         // simplified 49: there is ONE queue section for the whole app (see makeAlbumQueueHost): it lives above both pages, so no page effect (fade, slide) touches it. Here only an empty
         // placeholder of the same size keeps the title group and the controls exactly where they were.
-        clearButtons.clear()
-        // simplified 148: "Clear queue list" lives at the left of the controls row (it left the queue area)
-        frontClearBtn = action("Clear queue list", false) { if (playbackOrder.size > 1) clearQueueNow() }.also { clearButtons.add(it) }.apply { setPadding(dp(14), 0, dp(14), 0) }
         // simplified 171: the pill now sits at the very end of the queue list (added in renderQueueRows), no longer in the controls row
         // simplified 58: the pill (the handler of Now Playing) lives in the page, in the old place: 10dp from the section top; the universal list is drawn above the rest of this area
         queueSectionView = LinearLayout(this).apply {
@@ -1889,7 +1928,7 @@ class MainActivity : Activity() {
             val h = height.toFloat(); val w = width.toFloat()
             if (h <= 0f || w <= 0f) return
             val rightEdge = w - SEEK_SIDE_PAD_DP * d
-            val maxLen = minOf(w * 0.56f, rightEdge - SEEK_SIDE_PAD_DP * d)   // simplified 169: back to the earlier length
+            val maxLen = minOf(w * 0.56f, rightEdge - (SEEK_SIDE_PAD_DP + 36 + 4 + 88 + 8) * d)   // simplified 176: stops right of the clear / previous / next icons   // simplified 169: back to the earlier length
             val len = h + (maxLen - h).coerceAtLeast(0f) * progress
             val left = rightEdge - len
             val a = accentOf()
@@ -4794,7 +4833,7 @@ class MainActivity : Activity() {
         if (queue.isEmpty()) {
             // simplified 147: empty queue = one centred hint in the middle of the queue area (the drop zone)
             // simplified 171: the empty list is marked by a rounded area (theme background like the other cards) with the hint in its middle; it goes away when the list is filled
-            for (c in targets) c.addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER; themed { background = shape(LINE, 16) } }, LinearLayout.LayoutParams(-1, queueHostHeight() - dp(36)).apply { leftMargin = dp(22); rightMargin = dp(22) })   // simplified 172: the area ends above the bottom fade of the list (36dp), so its bottom corners are whole, not cut
+            for (c in targets) c.addView(text("Drag an album here", 13f, MUTED, false).apply { tag = "emptyHint"; visibility = if (currentPage == "player") View.GONE else View.VISIBLE; gravity = Gravity.CENTER; themed { background = shape(LINE, 16) } }, LinearLayout.LayoutParams(-1, queueHostHeight() - dp(36)).apply { leftMargin = dp(22); rightMargin = dp(22) })   // simplified 172: the area ends above the bottom fade of the list (36dp), so its bottom corners are whole, not cut
             return
         }
         for (container in targets) queue.forEachIndexed { position, trackIndex ->
@@ -4836,12 +4875,8 @@ class MainActivity : Activity() {
             container.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
-        // simplified 171: "Clear queue list" is the last item of the queue list (it scrolls with it)
-        frontClearBtn?.let { b ->
-            (b.parent as? ViewGroup)?.removeView(b)
-            queueRows.addView(b, LinearLayout.LayoutParams(-2, dp(30)).apply { leftMargin = dp(22); topMargin = dp(10) })
-        }
         syncFrontClear()
+        syncEmptyArea()
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         // simplified 16: a short queue (a single chosen track) always starts at the top, and the render is written to the log (long press on the info lines) to find out why a single track did not show
         queueScrollKey = 0; queueScrollView?.post { if (queue.size <= 3) queueScrollView?.scrollTo(0, 0) }

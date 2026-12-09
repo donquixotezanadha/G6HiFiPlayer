@@ -1669,3 +1669,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 175
 - 174 (controls above the list, fade lowered) looked wrong: dropped, back to 173. Only change: the Hi-Res logo on the next (second / third) cover is drawn before the dim layer, so it is dimmed like the cover.
+
+## Build 176 (versionCode 559)
+Empty-queue rounded area on its own front layer, extended down to the play box bottom; Clear queue returns as a round x at the left of the control row, with previous / next (old icons, round ripple); play box extension shortened so it stops right of them.
