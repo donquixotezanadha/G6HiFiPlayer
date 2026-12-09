@@ -434,7 +434,20 @@ class MainActivity : Activity() {
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK) })   // simplified 176: round box, plain round ripple
     }
 
+    private var rowRemoving = false
+    private var clearAnimating = false
+    /** simplified 179: Clear queue = every row slides out to the right one after the other (like "clear all" of the notifications), then the list is emptied. */
     private fun clearQueueNow() {
+        if (clearAnimating) return
+        val rows = if (::queueRows.isInitialized) (0 until queueRows.childCount).map { queueRows.getChildAt(it) }.filter { it.tag != "emptyHint" } else emptyList()
+        if (rows.isEmpty()) { clearQueueDone(); return }
+        clearAnimating = true
+        val step = minOf(45L, 450L / rows.size)
+        rows.forEachIndexed { i, r -> r.animate().translationX(queueRows.width.toFloat()).alpha(0f).setStartDelay(i * step).setDuration(220).setInterpolator(android.view.animation.AccelerateInterpolator()).start() }
+        handler.postDelayed({ clearAnimating = false; clearQueueDone() }, (rows.size - 1) * step + 240)
+    }
+
+    private fun clearQueueDone() {
         playbackQueue = emptyList()
         playbackOrder = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
         persistQueueState()
@@ -4866,7 +4879,22 @@ class MainActivity : Activity() {
             row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
             val remove = iconAction("×") {
                 if (trackIndex == currentIndex && queue.indexOf(currentIndex) == position) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
-                else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows() }   // Hifi 2.73 classic 63: only this row
+                else if (!rowRemoving) {   // Hifi 2.73 classic 63: only this row
+                    // simplified 179: like a notification: the row slides out to the right, then the rows below move up
+                    rowRemoving = true
+                    row.animate().translationX(row.width.toFloat()).alpha(0f).setDuration(200).setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+                        val h0 = row.height
+                        android.animation.ValueAnimator.ofInt(h0, 0).apply {
+                            duration = 180
+                            addUpdateListener { va -> row.layoutParams = row.layoutParams.also { it.height = va.animatedValue as Int } }
+                            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(an: android.animation.Animator) {
+                                rowRemoving = false
+                                playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows()
+                            } })
+                            start()
+                        }
+                    }.start()
+                }
             }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }   // simplified 156: the x is flush right again (right end at the gap edge); its ripple is only as big as the x itself (never cut)
             row.addView(remove, LinearLayout.LayoutParams(dp(32), dp(36)))
             container.addView(row, LinearLayout.LayoutParams(-1, -2))
@@ -5517,7 +5545,7 @@ class MainActivity : Activity() {
         val cv = playerCoverView
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             coverSwipeTaken = false
-            coverSwipeCandidate = cv != null && currentPage == "player" && cv.isShown && cv.alpha >= 0.99f && cv.hitScreen(ev.rawX, ev.rawY)
+            coverSwipeCandidate = false && cv != null && currentPage == "player" && cv.isShown && cv.alpha >= 0.99f && cv.hitScreen(ev.rawX, ev.rawY)
             coverSwipeX = ev.rawX; coverSwipeY = ev.rawY
         }
         if (cv != null && coverSwipeTaken) {

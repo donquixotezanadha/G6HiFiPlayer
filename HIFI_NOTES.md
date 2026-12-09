@@ -1678,3 +1678,6 @@ Empty-queue area ends above the play box with the same gap as control-to-mini-ba
 
 ## Build 178 (versionCode 561)
 Empty-queue area ends 17dp above the play box (= gap play box to mini bar); hint centred in the whole area.
+
+## Build 179 (versionCode 562)
+Cover swipe gesture off (the change animation stays); queue x slides the row out to the right then the rows below move up; Clear queue slides all rows out one after the other.
