@@ -125,11 +125,7 @@ object G6Widgets {
     private fun iconSoftNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.65f, 3.0)
     /** simplified 163: the play box of the widgets = the most vivid colour of the cover (grey cover: the normal accent); its icon is dark on a light box, white on a dark one. */
     private fun playBoxNow(): Int = (progressEndNow ?: accentNow) or 0xFF000000.toInt()
-    private fun playInkNow(): Int {
-        val a = playBoxNow()
-        val lum = (0.299 * Color.red(a) + 0.587 * Color.green(a) + 0.114 * Color.blue(a)) / 255.0
-        return if (lum > 0.6) 0xFF101014.toInt() else Color.WHITE
-    }
+    private fun playInkNow(): Int = accentNow   // simplified 164: the icon keeps the theme accent (the old way): dark on a light theme, light on a dark one
     private fun softCardNow(light: Boolean) = BackdropBlur.softWindow(bgNow(light), accentNow, 0.14f)
 
     private fun syncAccent(context: Context, light: Boolean) {

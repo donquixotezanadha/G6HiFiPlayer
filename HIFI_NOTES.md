@@ -1636,3 +1636,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 163
 - Widgets: play box (2x2 and blur 4x1) = vivid cover colour, icon dark/white by luminance. Progress bars (app and all widgets): played part is a gradient from the accent to the vivid cover colour at its right end (like Classic).
+
+## Hifi 3.0 simplified 164
+- Play / pause icon (Now Playing and widgets) follows the theme accent again (dark in a light theme, light in a dark one), no luminance switching; the box keeps the vivid cover colour.
