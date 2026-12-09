@@ -1648,3 +1648,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 167
 - Widget 2x2: the cover is a circle again (157 had flattened it by mistake); the play box uses the same rounded square as the other widgets (radius 0.28 of its side) instead of the 20dp card (0.36).
+
+## Hifi 3.0 simplified 168
+- Play box while playing reaches the left gap (under the Clear queue list pill) with a long, eased fade (alpha 0 / 4% / 35% / 100% at 0 / 30% / 72% / 100%), so the left rounded corner is invisible. Row click ripple (queue + album lists) has no rounded corners (radius 0), filling its full width up to the gap.

@@ -1470,7 +1470,7 @@ class MainActivity : Activity() {
         addOnLayoutChangeListener { v, l, t, r, b, ol, ot, orr, ob -> if ((r - l) != (orr - ol) || (b - t) != (ob - ot)) make() }
         return this
     }
-    private fun View.rowRipple(radiusDp: Int = 8, alpha: Int = 0x1A, insetDp: Int = 0): View {
+    private fun View.rowRipple(radiusDp: Int = 0, alpha: Int = 0x1A, insetDp: Int = 0): View {
         // simplified 141: list rows: the ripple is as short as the highlight (insetDp on each side)
         themed { foreground = if (insetDp > 0) android.graphics.drawable.InsetDrawable(RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)), dp(insetDp), 0, dp(insetDp), 0) else RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)) }
         return this
@@ -1884,15 +1884,19 @@ class MainActivity : Activity() {
             val h = height.toFloat(); val w = width.toFloat()
             if (h <= 0f || w <= 0f) return
             val rightEdge = w - SEEK_SIDE_PAD_DP * d
-            val maxLen = minOf(w * 0.56f, rightEdge - SEEK_SIDE_PAD_DP * d)
+            val maxLen = rightEdge - SEEK_SIDE_PAD_DP * d   // simplified 168: the box may reach all the way to the left gap (it passes under "Clear queue list"); the fade is long enough that no left corner shows
             val len = h + (maxLen - h).coerceAtLeast(0f) * progress
             val left = rightEdge - len
             val a = accentOf()
             val full = a or (0xFF shl 24)   // simplified 157: solid accent of the cover (no transparency)
             rect.set(left, 0f, rightEdge, h)
             // the square at the right end stays solid; the extension fades from solid (near the square) to transparent (left end)
-            val startCol = (a and 0x00FFFFFF) or (((0xFF * (1f - progress)).toInt()) shl 24)
-            paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, startCol, full, android.graphics.Shader.TileMode.CLAMP)
+            // the fade: transparent at the left end, rising slowly at first (so the rounded left corner is never seen), solid just before the square at the right; paused = solid all over
+            val k = progress
+            fun al(v: Float) = (0xFF * (1f - k * (1f - v))).toInt().coerceIn(0, 255)
+            val rgb = a and 0x00FFFFFF
+            val cols = intArrayOf(rgb or (al(0f) shl 24), rgb or (al(0.04f) shl 24), rgb or (al(0.35f) shl 24), rgb or (al(1f) shl 24))
+            paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, cols, floatArrayOf(0f, 0.3f, 0.72f, 1f), android.graphics.Shader.TileMode.CLAMP)
             canvas.drawRoundRect(rect, 16f * d, 16f * d, paint)
         }
     }
