@@ -1639,3 +1639,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 164
 - Play / pause icon (Now Playing and widgets) follows the theme accent again (dark in a light theme, light in a dark one), no luminance switching; the box keeps the vivid cover colour.
+
+## Hifi 3.0 simplified 165
+- Vivid cover colour (play box, progress end gradient, widgets): saturation 0.88 -> 0.6 (closer to the real cover colour). Lightness unchanged (0.62 dark / 0.45 light).
