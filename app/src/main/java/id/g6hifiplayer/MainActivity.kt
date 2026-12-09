@@ -438,6 +438,7 @@ class MainActivity : Activity() {
     private var rowRemoving = false
     private var enterUntil = 0L
     private var enterPending = false
+    private var enterFresh = 0
     private val enterPreDraw = object : android.view.ViewTreeObserver.OnPreDrawListener {
         override fun onPreDraw(): Boolean {
             if (!enterPending) { queueRows.viewTreeObserver.removeOnPreDrawListener(this); return true }
@@ -445,8 +446,11 @@ class MainActivity : Activity() {
             enterPending = false
             queueRows.viewTreeObserver.removeOnPreDrawListener(this)
             val w = resources.displayMetrics.widthPixels.toFloat()
-            val step = minOf(45L, 450L / queuePlayingMarks.take(14).size.coerceAtLeast(1))
-            queuePlayingMarks.forEachIndexed { i, m ->
+            val from = (queuePlayingMarks.size - enterFresh).coerceAtLeast(0)
+            val step = minOf(45L, 450L / queuePlayingMarks.drop(from).take(14).size.coerceAtLeast(1))
+            queuePlayingMarks.forEachIndexed { i0, m ->
+                if (i0 < from) return@forEachIndexed
+                val i = i0 - from
                 val d = minOf(i, 14) * step
                 if (i < 14) m.row.translationX = w
                 m.row.alpha = 0f
@@ -4972,8 +4976,9 @@ class MainActivity : Activity() {
         // simplified 183: added songs / album slide in from the right (the reverse of the delete), one after the other
         // simplified 184: only when the queue was EMPTY (adding to a filled queue has the toast and no motion); a second render right after (play starts) repeats the motion, else it would be lost
         val nowMs = System.currentTimeMillis()
-        val firstAdd = prevQ != null && prevQ.isEmpty() && queue.isNotEmpty()
-        if (firstAdd) enterUntil = nowMs + 900
+        // simplified 187: also while only 1-2 rows are in the list (empty slots below): the NEW rows (the last ones) slide in, e.g. an album added or the next album queued by itself
+        val firstAdd = prevQ != null && queue.size > prevQ.size && prevQ.size <= 2
+        if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900 }
         if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
             // simplified 185: the motion starts from a pre-draw hook on the list (the rows are really laid out and on the screen then); it was started inside the render before and got lost
             enterPending = true

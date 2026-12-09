@@ -1699,3 +1699,6 @@ Slide-in only when the queue was empty (repeated by a 2nd render within 0.9 s, w
 
 ## Build 185 (versionCode 568)
 Queue slide-in (into an empty queue) is started from a pre-draw hook on the list, once rows are laid out and shown.
+
+## Build 187 (versionCode 570, from 185)
+Slide-in of the new rows also when the list holds only 1-2 rows before the add (empty slots below), e.g. album added or next album queued by itself.
