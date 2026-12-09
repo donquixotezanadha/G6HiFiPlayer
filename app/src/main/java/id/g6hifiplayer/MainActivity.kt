@@ -4794,7 +4794,7 @@ class MainActivity : Activity() {
         if (queue.isEmpty()) {
             // simplified 147: empty queue = one centred hint in the middle of the queue area (the drop zone)
             // simplified 171: the empty list is marked by a rounded area (theme background like the other cards) with the hint in its middle; it goes away when the list is filled
-            for (c in targets) c.addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER; themed { background = shape(LINE, 16) } }, LinearLayout.LayoutParams(-1, queueHostHeight() - dp(20)).apply { bottomMargin = -dp(16); leftMargin = dp(22); rightMargin = dp(22) })
+            for (c in targets) c.addView(text("Drag an album here", 13f, MUTED, false).apply { gravity = Gravity.CENTER; themed { background = shape(LINE, 16) } }, LinearLayout.LayoutParams(-1, queueHostHeight() - dp(36)).apply { leftMargin = dp(22); rightMargin = dp(22) })   // simplified 172: the area ends above the bottom fade of the list (36dp), so its bottom corners are whole, not cut
             return
         }
         for (container in targets) queue.forEachIndexed { position, trackIndex ->

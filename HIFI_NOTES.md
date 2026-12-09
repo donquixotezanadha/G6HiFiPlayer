@@ -1660,3 +1660,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 171
 - Queue number-to-title gap 34 -> 27dp. "Clear queue list" is the last item of the queue list (scrolls with it, left gap 22dp) instead of the controls row. Empty queue: the hint sits in a rounded area (theme LINE background, 16dp) that disappears when the list is filled.
+
+## Hifi 3.0 simplified 172
+- Empty queue area was 16dp taller than the list window and ran into its bottom fade (flat cut bottom): now host height - 36dp, ending above the fade, rounded on all corners.
