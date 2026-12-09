@@ -431,7 +431,7 @@ class MainActivity : Activity() {
     private fun restyleClearButtons() {
         for (b in clearButtons) (b as? TextView)?.setTextColor(accentColor)   // simplified 181: the x has the accent colour like previous / next
         for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30),
-            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(LINE) },
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(selectedHighlight()) },   // simplified 182: the see-through colour of the playing track
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK) })   // simplified 176: round box, plain round ripple
     }
 
@@ -3472,7 +3472,7 @@ class MainActivity : Activity() {
         val want = queueScrollTarget(row)
         val t = if (want <= contentBottom + base - vp) want else row.top
         val needPad = (vp - (contentBottom - t)).coerceAtLeast(base)
-        if (rows.paddingBottom != needPad) { rows.setPadding(0, 0, 0, needPad); queueScrollView?.post { queueScrollView?.smoothScrollTo(0, t) } }
+        if (rows.paddingBottom != needPad) rows.setPadding(0, 0, 0, needPad)   // simplified 182: the caller waits for the layout before it scrolls (no second glide)
         return t
     }
 
@@ -3482,7 +3482,19 @@ class MainActivity : Activity() {
         val key = queuePlayingMarks.size * 31 + queuePlayingMarks.indexOf(m) * 1009 + currentIndex
         if (key == queueScrollKey) return
         queueScrollKey = key
-        sv.post { try { smoothQueueScroll(sv, queueScrollTargetFit(m.row)) } catch (_: Throwable) {} }   // simplified 56: the small queue starts at the NEXT song (the list itself is complete; the end / a single track just show what is there)
+        sv.post {
+            try {
+                val rows = m.row.parent as? LinearLayout
+                val padBefore = rows?.paddingBottom ?: 0
+                val t = queueScrollTargetFit(m.row)
+                if (rows != null && rows.paddingBottom != padBefore) {
+                    // simplified 182: the bottom room grew: scroll only after the layout knows it (one glide, not up to the end and then again)
+                    sv.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                        override fun onPreDraw(): Boolean { sv.viewTreeObserver.removeOnPreDrawListener(this); smoothQueueScroll(sv, queueScrollTargetFit(m.row)); return true }
+                    })
+                } else smoothQueueScroll(sv, t)
+            } catch (_: Throwable) {}
+        }   // simplified 56: the small queue starts at the NEXT song (the list itself is complete; the end / a single track just show what is there)
     }
 
     /** simplified 48: when the Album tab shows, its queue is laid out first, then the playing track is put at the top at once (before the first frame). */
@@ -4932,9 +4944,10 @@ class MainActivity : Activity() {
         }
         syncFrontClear()
         syncEmptyArea()
+        queueScrollKey = 0   // simplified 182: reset BEFORE the marks update, so that update glides once (it used to run twice)
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         // simplified 16: a short queue (a single chosen track) always starts at the top, and the render is written to the log (long press on the info lines) to find out why a single track did not show
-        queueScrollKey = 0; queueScrollView?.post { if (queue.size <= 3) queueScrollView?.scrollTo(0, 0) }
+        queueScrollView?.post { if (queue.size <= 3 && queueScrollAnim?.isRunning != true) queueScrollView?.scrollTo(0, 0) }   // simplified 182: never jump to the top while the glide to the playing track runs
         recordDiagnostic("QUEUE_RENDER rows=" + queue.size + " current=" + currentIndex + " host=" + (queueScrollHost?.width ?: -1) + "x" + (queueScrollHost?.height ?: -1) + " list=" + queueRows.childCount)
     }
     /**

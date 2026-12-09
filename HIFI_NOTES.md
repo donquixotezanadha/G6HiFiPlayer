@@ -1687,3 +1687,6 @@ Queue row: swipe right removes it (same animation as the x; the playing track ca
 
 ## Build 181 (versionCode 564)
 Clear queue x uses the accent colour like previous / next.
+
+## Build 182 (versionCode 565)
+Clear x box = see-through selected-track colour; queue auto-scroll to the playing track glides once (no jump to the top / second glide).
