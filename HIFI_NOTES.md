@@ -1684,3 +1684,6 @@ Cover swipe gesture off (the change animation stays); queue x slides the row out
 
 ## Build 180 (versionCode 563)
 Queue row: swipe right removes it (same animation as the x; the playing track cannot be removed).
+
+## Build 181 (versionCode 564)
+Clear queue x uses the accent colour like previous / next.

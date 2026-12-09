@@ -429,6 +429,7 @@ class MainActivity : Activity() {
     }
 
     private fun restyleClearButtons() {
+        for (b in clearButtons) (b as? TextView)?.setTextColor(accentColor)   // simplified 181: the x has the accent colour like previous / next
         for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30),
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(LINE) },
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK) })   // simplified 176: round box, plain round ripple
@@ -1316,7 +1317,7 @@ class MainActivity : Activity() {
             addView(playView, FrameLayout.LayoutParams(dp(PLAY_BOX_DP), dp(PLAY_BOX_DP), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
             // simplified 176: left of the play box: Clear queue (round x), previous, next (the icons of the older builds)
             clearButtons.clear()
-            val clearBtn = iconAction("×") { if (playbackOrder.size > 1) clearQueueNow() }.apply { textSize = 26f; contentDescription = "Clear queue list"; setPadding(0, 0, 0, dp(2)) }   // the same x as the queue rows, a little bigger
+            val clearBtn = text("×", 26f, accentColor, true).apply { gravity = Gravity.CENTER; isClickable = true; isFocusable = true; setOnClickListener { if (playbackOrder.size > 1) clearQueueNow() }; contentDescription = "Clear queue list"; setPadding(0, 0, 0, dp(2)) }   // the same x as the queue rows, a little bigger
             clearButtons.add(clearBtn); frontClearBtn = clearBtn
             restyleClearButtons()
             val leftRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; clipChildren = false }
