@@ -1705,3 +1705,6 @@ Slide-in of the new rows also when the list holds only 1-2 rows before the add (
 
 ## Build 188 (versionCode 571)
 Slide-in condition = songs still waiting after the playing one <= 2 (not the list size); QUEUE_ENTER diagnostic line.
+
+## Build 189 (versionCode 572)
+QUEUE_ENTER diagnostic line removed (slide-in confirmed working in 188).

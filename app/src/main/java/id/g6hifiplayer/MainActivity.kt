@@ -4980,7 +4980,6 @@ class MainActivity : Activity() {
         // simplified 188: what counts is how many songs are still WAITING after the playing one (the list keeps the whole album): 0-2 left = empty slots below the preview
         val waiting = if (prevQ == null) 99 else (prevQ.size - 1 - prevQ.lastIndexOf(currentIndex)).coerceAtLeast(0).let { if (prevQ.lastIndexOf(currentIndex) < 0) 0 else it }
         val firstAdd = prevQ != null && queue.size > prevQ.size && waiting <= 2
-        if (prevQ != null && queue.size != prevQ.size) recordDiagnostic("QUEUE_ENTER prev=" + prevQ.size + " now=" + queue.size + " waiting=" + waiting + " anim=" + firstAdd)
         if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900 }
         if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
             // simplified 185: the motion starts from a pre-draw hook on the list (the rows are really laid out and on the screen then); it was started inside the render before and got lost
