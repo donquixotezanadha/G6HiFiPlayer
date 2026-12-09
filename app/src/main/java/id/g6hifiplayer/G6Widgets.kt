@@ -123,6 +123,13 @@ object G6Widgets {
     private fun bgNow(light: Boolean) = if (veilNow == 0) (if (light) Color.WHITE else Color.BLACK) else veilNow
     private fun mutedNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.75f, 4.5)
     private fun iconSoftNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.65f, 3.0)
+    /** simplified 163: the play box of the widgets = the most vivid colour of the cover (grey cover: the normal accent); its icon is dark on a light box, white on a dark one. */
+    private fun playBoxNow(): Int = (progressEndNow ?: accentNow) or 0xFF000000.toInt()
+    private fun playInkNow(): Int {
+        val a = playBoxNow()
+        val lum = (0.299 * Color.red(a) + 0.587 * Color.green(a) + 0.114 * Color.blue(a)) / 255.0
+        return if (lum > 0.6) 0xFF101014.toInt() else Color.WHITE
+    }
     private fun softCardNow(light: Boolean) = BackdropBlur.softWindow(bgNow(light), accentNow, 0.14f)
 
     private fun syncAccent(context: Context, light: Boolean) {
@@ -137,6 +144,7 @@ object G6Widgets {
             } else AlbumAccent.NEUTRAL
             storeAccent(prefs, result)
         }
+        progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)   // simplified 163: vivid cover colour = end of the progress gradient and the colour of the play box
         if (light) {
             val tint = prefs.getInt(K_TINT_LIGHT, AlbumAccent.DEFAULT_LIGHT_TINT)
             accentNow = prefs.getInt(K_ACCENT_LIGHT, AlbumAccent.DEFAULT_LIGHT_ACCENT)
@@ -465,8 +473,8 @@ object G6Widgets {
         RemoteViews(context.packageName, R.layout.g6_widget_2x2).apply {
             setImageViewBitmap(R.id.w_art, cover)
             setImageViewResource(R.id.w_play, if (playing) UiIcons.pick(R.drawable.g6_w_ic_pause_2x2) else UiIcons.pick(R.drawable.g6_w_ic_play_2x2))
-            setInt(R.id.w_play_bg, "setColorFilter", softCardNow(light))   // Hifi 2.1: button box = darkened accent colour of the cover
-            setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 2.31: every widget control uses the accent like the mini player
+            setInt(R.id.w_play_bg, "setColorFilter", playBoxNow())   // simplified 163: button box = the vivid colour of the cover
+            setInt(R.id.w_play, "setColorFilter", playInkNow())
             setInt(R.id.w_play, "setBackgroundResource", if (light) R.drawable.g6_w_rip_round14_l else R.drawable.g6_w_rip_round14_d)   // Hifi 2.73 classic 70: ripple instead of the pressed pill
             setOnClickPendingIntent(R.id.w_play, actionIntent(context, G6Widget2x2Provider::class.java, 2202, "toggle"))
             setOnClickPendingIntent(R.id.w_root, openAppIntent(context, 2204))
@@ -684,9 +692,9 @@ object G6Widgets {
         setViewPadding(R.id.w_play_box, 0, pad, 0, pad)
         setViewPadding(R.id.w_left, 0, pad, 0, pad)   // Hifi 1.77: title top = square top, progress bottom = square bottom
         setViewPadding(R.id.w_play, iconPad, iconPad, iconPad, iconPad)
-        setImageViewBitmap(R.id.w_play_bg, playSquare(softCardNow(light)))
+        setImageViewBitmap(R.id.w_play_bg, playSquare(playBoxNow()))   // simplified 163: vivid cover colour
         setImageViewResource(R.id.w_play, if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
-        setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 2.31: every widget control uses the accent like the mini player
+        setInt(R.id.w_play, "setColorFilter", playInkNow())   // Hifi 2.31: every widget control uses the accent like the mini player
         setImageViewBitmap(R.id.w_progress, progressBitmap(
             if (duration > 0) ((position.coerceAtLeast(0).toLong() * 100L) / duration.toLong()).toInt().coerceIn(0, 100) else 0,
             light

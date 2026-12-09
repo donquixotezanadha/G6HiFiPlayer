@@ -116,7 +116,7 @@ class MainActivity : Activity() {
     private var albumDark = AlbumAccent.DEFAULT_DARK
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
-    private val progressEnd: Int? get() = null   // Hifi 3.0 blur 3: Blur has no gradient on the progress
+    private val progressEnd: Int? get() = AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
     private val accentColor get() = if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the

@@ -1633,3 +1633,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 162
 - Play box colour = AlbumAccent.vivid (hue of the cover, saturation 0.88, lightness 0.62 dark / 0.45 light, like the Classic progress bar); grey cover = normal accent. Icon dark/white by luminance.
+
+## Hifi 3.0 simplified 163
+- Widgets: play box (2x2 and blur 4x1) = vivid cover colour, icon dark/white by luminance. Progress bars (app and all widgets): played part is a gradient from the accent to the vivid cover colour at its right end (like Classic).
