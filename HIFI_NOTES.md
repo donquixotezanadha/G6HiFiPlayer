@@ -1654,3 +1654,6 @@ Return point before the next changes: branch hifi-v3-simplified-40, artifact Hif
 
 ## Hifi 3.0 simplified 169
 - Queue row ripple is masked by the same left/right fade as the highlight. Play box fade back to the earlier length (56% of the width); while playing its left corners flatten (radius 16dp -> 0 with the growth), right corners stay round; paused = round on all sides.
+
+## Hifi 3.0 simplified 170
+- Bug (not the launcher): the play / pause partial update of the 2x2 and blur 4x1 widgets (refreshPlayback, also when the player closes) set the icon colour to the plain accent, replacing the grey-cover contrast icon that the full refresh had set. It now uses the same playInkNow().

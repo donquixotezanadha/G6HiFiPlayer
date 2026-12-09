@@ -736,7 +736,7 @@ object G6Widgets {
         if (ids2.isNotEmpty()) {
             val views = RemoteViews(context.packageName, R.layout.g6_widget_2x2).apply {
                 setImageViewResource(R.id.w_play, widget2x2Icon)
-                setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 2.31: every widget control uses the accent like the mini player
+                setInt(R.id.w_play, "setColorFilter", playInkNow())   // simplified 170: this partial update (play / pause, player closed) used to put the plain accent back, losing the contrast icon on a grey cover
             }
             try { manager.partiallyUpdateAppWidget(ids2, views) } catch (e: Exception) { Log.w(TAG, "2x2 playback update failed", e) }
         }
@@ -744,7 +744,7 @@ object G6Widgets {
         if (idsBlur.isNotEmpty()) {
             val views = RemoteViews(context.packageName, R.layout.g6_widget_blur_4x1).apply {
                 setImageViewResource(R.id.w_play, icon)
-                setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 2.31: every widget control uses the accent like the mini player
+                setInt(R.id.w_play, "setColorFilter", playInkNow())   // simplified 170: same as the 2x2 (the box widgets keep the contrast icon)
             }
             try { manager.partiallyUpdateAppWidget(idsBlur, views) } catch (e: Exception) { Log.w(TAG, "blur 4x1 playback update failed", e) }
         }
