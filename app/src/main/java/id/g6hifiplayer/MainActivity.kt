@@ -1928,10 +1928,15 @@ class MainActivity : Activity() {
             val loc = IntArray(2); getLocationOnScreen(loc)
             return hasNext && !holdActive && animT == 0f && hitRect.contains(rawX - loc[0], rawY - loc[1])
         }
+        // what the eye saw in the last normal frame: the animation starts from THAT (the data may already be the next song's)
+        private var seenMain: android.graphics.Bitmap? = null
+        private var seenNext: android.graphics.Bitmap? = null
+        private var seenMainHi = false
+        private var seenNextHi = false
         private fun snapshot(): Boolean {
-            val o = bitmap?.takeIf { !it.isRecycled } ?: return false
-            val i = nextBitmap?.takeIf { !it.isRecycled } ?: return false
-            snapOut = o; snapIn = i; snapOutHi = hiRes; snapInHi = nextHiRes
+            val o = seenMain?.takeIf { !it.isRecycled } ?: return false
+            val i = seenNext?.takeIf { !it.isRecycled } ?: return false
+            snapOut = o; snapIn = i; snapOutHi = seenMainHi; snapInHi = seenNextHi
             return true
         }
         private fun finishRun() {
@@ -1959,14 +1964,16 @@ class MainActivity : Activity() {
         fun beginAdvance() {
             if (!isShown || animT > 0f || holdActive || dragging) return
             if (!snapshot()) return
+            animT = 0.001f
             runTo(1f, 340L) { finishRun() }
         }
+        fun swipeBegin(rawX: Float) { downX = rawX; dragging = false; runAnim?.cancel() }
         fun swipeEvent(ev: android.view.MotionEvent) {
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> { downX = ev.rawX; dragging = false; runAnim?.cancel() }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     val dx = minOf(0f, ev.rawX - downX)
-                    if (!dragging && -dx > 8f * resources.displayMetrics.density) { if (snapshot()) dragging = true }
+                    if (!dragging && -dx > 4f * resources.displayMetrics.density) { if (snapshot()) dragging = true }
                     if (dragging) { animT = (-dx / travelPx).coerceIn(0f, 1f); invalidate() }
                 }
                 android.view.MotionEvent.ACTION_UP -> {
@@ -2035,7 +2042,7 @@ class MainActivity : Activity() {
                 // outgoing (the old main cover): slides out to the left and fades
                 if (so != null && !so.isRecycled && !holdActive) {
                     val oq = minOf(so.width, so.height); tmpSrc.set((so.width - oq) / 2, (so.height - oq) / 2, (so.width - oq) / 2 + oq, (so.height - oq) / 2 + oq)
-                    val dxo = -(left + side) * t
+                    val dxo = -travelPx * t
                     tmpRect.set(left + dxo, top, left + side + dxo, top + side)
                     animPaint.alpha = (255 * (1f - t)).toInt()
                     canvas.drawBitmap(so, tmpSrc, tmpRect, animPaint); animPaint.alpha = 255
@@ -2043,6 +2050,7 @@ class MainActivity : Activity() {
                 }
                 return
             }
+            seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes
             nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { nb ->
                 val ns = side * 0.9f
                 val nRight = left + 1.27f * side
@@ -4309,6 +4317,7 @@ class MainActivity : Activity() {
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
     private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
     private var lastNextIndex = -1
+    private var shownCoverIndex = -1
     private fun updateNextCover() {
         val at = playbackOrder.indexOf(currentIndex)
         val nextTrack = if (at >= 0) playbackOrder.getOrNull(at + 1)?.let { tracks.getOrNull(it) } else null
@@ -4324,7 +4333,8 @@ class MainActivity : Activity() {
     }
 
     private fun loadArtwork(t: Track) {
-        if (lastNextIndex >= 0 && currentIndex == lastNextIndex) playerCoverView?.beginAdvance()   // simplified 159: the song that follows starts: the covers move
+        if (shownCoverIndex >= 0 && currentIndex != shownCoverIndex && currentIndex == playbackOrder.getOrNull(playbackOrder.indexOf(shownCoverIndex) + 1)) playerCoverView?.beginAdvance()   // the song that follows starts: the covers move (simplified 160: judged against the cover that is shown)
+        shownCoverIndex = currentIndex
         updateNextCover()
         val token = ++artToken
         val key = t.uri.toString()
@@ -5405,24 +5415,7 @@ class MainActivity : Activity() {
         // progress bar flash a grey circle at its left end. The panel no longer hands its pressed state down (the buttons keep their own).
         override fun dispatchSetPressed(pressed: Boolean) { }
 
-        private var coverSwipe = false
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-            // simplified 159: a finger that starts on the cover pair (not on the three dots) can swipe it to the left = next song
-            val cv = playerCoverView
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                coverSwipe = false
-                if (cv != null && cv.isShown && cv.hitScreen(event.rawX, event.rawY)) {
-                    val dots = pendingLogDots
-                    val onDots = dots != null && dots.isShown && run { val l = IntArray(2); dots.getLocationOnScreen(l); event.rawX >= l[0] && event.rawX <= l[0] + dots.width && event.rawY >= l[1] && event.rawY <= l[1] + dots.height }
-                    if (!onDots) coverSwipe = true
-                }
-            }
-            if (coverSwipe && cv != null) {
-                parent?.requestDisallowInterceptTouchEvent(true)
-                cv.swipeEvent(event)
-                if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) { coverSwipe = false; parent?.requestDisallowInterceptTouchEvent(false) }
-                return true
-            }
             if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
             val handled = super.dispatchTouchEvent(event)
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
@@ -5433,6 +5426,37 @@ class MainActivity : Activity() {
     }
 
     // simplified 84: the page swipes (left / right) are gone: the box, the mini player and Back handle the page changes by touch
+
+    // simplified 160: a finger that starts on the cover pair and moves to the left takes the gesture (Now Playing cover swipe = next song); a tap still goes to whatever is under it
+    private var coverSwipeCandidate = false
+    private var coverSwipeTaken = false
+    private var coverSwipeX = 0f
+    private var coverSwipeY = 0f
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val cv = playerCoverView
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            coverSwipeTaken = false
+            coverSwipeCandidate = cv != null && currentPage == "player" && cv.isShown && cv.alpha >= 0.99f && cv.hitScreen(ev.rawX, ev.rawY)
+            coverSwipeX = ev.rawX; coverSwipeY = ev.rawY
+        }
+        if (cv != null && coverSwipeTaken) {
+            cv.swipeEvent(ev)
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) { coverSwipeTaken = false; coverSwipeCandidate = false }
+            return true
+        }
+        if (cv != null && coverSwipeCandidate && ev.actionMasked == MotionEvent.ACTION_MOVE) {
+            val dx = ev.rawX - coverSwipeX; val dy = ev.rawY - coverSwipeY
+            if (-dx > dp(10) && -dx > Math.abs(dy) * 1.2f) {
+                coverSwipeTaken = true
+                val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
+                super.dispatchTouchEvent(c); c.recycle()   // whatever was under the finger lets go
+                cv.swipeBegin(coverSwipeX)
+                cv.swipeEvent(ev)
+                return true
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
 
     override fun onStop() {
         persistPlaybackState(force = true)
