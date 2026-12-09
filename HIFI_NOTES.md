@@ -1690,3 +1690,6 @@ Clear queue x uses the accent colour like previous / next.
 
 ## Build 182 (versionCode 565)
 Clear x box = see-through selected-track colour; queue auto-scroll to the playing track glides once (no jump to the top / second glide).
+
+## Build 183 (versionCode 566)
+Songs / album added to the queue slide in from the right one after the other (reverse of delete).
