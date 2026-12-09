@@ -5545,7 +5545,7 @@ class MainActivity : Activity() {
         val cv = playerCoverView
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             coverSwipeTaken = false
-            coverSwipeCandidate = false && cv != null && currentPage == "player" && cv.isShown && cv.alpha >= 0.99f && cv.hitScreen(ev.rawX, ev.rawY)
+            coverSwipeCandidate = false   // simplified 179: the finger swipe on the cover is off (the change animation stays)
             coverSwipeX = ev.rawX; coverSwipeY = ev.rawY
         }
         if (cv != null && coverSwipeTaken) {
