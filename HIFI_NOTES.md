@@ -1729,3 +1729,6 @@ Play box colour = vivid cover colour lightened (Light) / darkened (Dark), icon =
 
 ## Hifi Simplified Classic 7 (versionCode 579)
 Progress gradient end = the play box colour; notification close x = the Classic x (ic_x_notif, 58% of the canvas); album window + bar panel backdrop = plain Light / Dark (the 2nd cover layer made the album view slow); widgets = Classic background (cover on the right half fading left), Classic text / icon greys, play box + progress end = the app colour, icon = theme colour.
+
+## Hifi Simplified Classic 8 (versionCode 580)
+Notification x 30% smaller (41% of the canvas); widget cover band on the LEFT fading out to the right (user typo corrected); widget play box = circle.

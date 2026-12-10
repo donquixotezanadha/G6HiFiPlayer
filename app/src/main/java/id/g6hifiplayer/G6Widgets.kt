@@ -92,7 +92,7 @@ object G6Widgets {
     private const val K_TINT_LIGHT = "tint_light"      // Hifi 2.6: Light pastel of the cover colour (cards, buttons, veil)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 258
+    private const val WIDGET_RENDER_VERSION = 259
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -569,18 +569,18 @@ object G6Widgets {
                 val file = File(context.filesDir, ART_FILE)
                 val raw = if (file.exists()) try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null } else null
                 if (raw != null) {
-                    val left = (w * 0.20f); val rw = w - left
+                    val right = (w * 0.80f); val rw = right   // classic 8: the cover is on the LEFT and fades out towards the right
                     val k = maxOf(rw / raw.width.toFloat(), h / raw.height.toFloat())
                     val sw = (rw / k).toInt().coerceIn(1, raw.width); val sh = (h / k).toInt().coerceIn(1, raw.height)
                     val sx = (raw.width - sw) / 2; val sy = (raw.height - sh) / 2
-                    val layer = canvas.saveLayer(left, 0f, w.toFloat(), h.toFloat(), null)
+                    val layer = canvas.saveLayer(0f, 0f, right, h.toFloat(), null)
                     val tone = Paint(Paint.FILTER_BITMAP_FLAG)
                     tone.colorFilter = BackdropBlur.classicTone(light, 0.80f, 1.0f, 0.0f, 0.20f)
-                    canvas.drawBitmap(raw, android.graphics.Rect(sx, sy, sx + sw, sy + sh), RectF(left, 0f, w.toFloat(), h.toFloat()), tone)
+                    canvas.drawBitmap(raw, android.graphics.Rect(sx, sy, sx + sw, sy + sh), RectF(0f, 0f, right, h.toFloat()), tone)
                     val mask = Paint()
                     mask.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
-                    mask.shader = android.graphics.LinearGradient(left, 0f, w.toFloat(), 0f, 0x00FFFFFF, -0x1, Shader.TileMode.CLAMP)
-                    canvas.drawRect(left, 0f, w.toFloat(), h.toFloat(), mask)
+                    mask.shader = android.graphics.LinearGradient(0f, 0f, right, 0f, -0x1, 0x00FFFFFF, Shader.TileMode.CLAMP)
+                    canvas.drawRect(0f, 0f, right, h.toFloat(), mask)
                     canvas.restoreToCount(layer)
                     raw.recycle()
                 }
@@ -702,7 +702,7 @@ object G6Widgets {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = color
-        Canvas(bmp).drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), size * 0.28f, size * 0.28f, paint)
+        Canvas(bmp).drawOval(RectF(0f, 0f, size.toFloat(), size.toFloat()), paint)   // classic 8: a circle
         return bmp
     }
 
