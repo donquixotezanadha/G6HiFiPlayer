@@ -1750,3 +1750,6 @@ Progress bars flat (no round ends) in player and widgets; player progress 4 -> 3
 
 ## Hifi Simplified Classic 14 (versionCode 586)
 Now Playing cover as his mockup: playing cover flush at the left edge (side = min(free height, 72% of width)), remaining width split into 2 equal slots for the next two songs (next 0.9 size, third 0.8 size behind it, both dimmed); swipe/advance animation adapted. Queue (log) icon level with the title line, theme icon right under it (translationY follows the title).
+
+## Hifi Simplified Classic 15 (versionCode 587)
+Next covers 2 and 3 side by side (equal size, no stacking between them); only the playing cover lies over the first (15% tucked under). Animation: 2->1 grows into the main place, 3->2 and 4->3 slide in to the left (4th cover loaded as next3Bitmap).
