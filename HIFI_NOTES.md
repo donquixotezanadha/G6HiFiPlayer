@@ -1732,3 +1732,6 @@ Progress gradient end = the play box colour; notification close x = the Classic 
 
 ## Hifi Simplified Classic 8 (versionCode 580)
 Notification x 30% smaller (41% of the canvas); widget cover band on the LEFT fading out to the right (user typo corrected); widget play box = circle.
+
+## Hifi Simplified Classic 9 (versionCode 581)
+Floating window colour = exactly Classic (Dark windowDark 1E1E1E, Light white mixed 12% black); clear x ripple radius 60dp so the wave fills the whole square box. Page colours already equal Classic (pure black / white).

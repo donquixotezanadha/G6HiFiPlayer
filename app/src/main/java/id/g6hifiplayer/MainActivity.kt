@@ -433,8 +433,8 @@ class MainActivity : Activity() {
     private fun restyleClearButtons() {
         for (b in clearButtons) { (b as? TextView)?.setTextColor(accentColor); (b as? ImageView)?.setColorFilter(accentColor) }   // simplified 181: the x has the accent colour like previous / next
         for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30),
-            GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(selectedHighlight()) },   // classic 6: square, no rounding   // simplified 182: the see-through colour of the playing track
-            GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(Color.BLACK) })   // simplified 176: round box, plain round ripple
+            GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(selectedHighlight()) },   // classic 6: square, no rounding
+            GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(Color.BLACK) }).also { it.radius = dp(60) }   // classic 9: the wave covers the whole square box from any touch point
     }
 
     private var rowRemoving = false
@@ -5311,7 +5311,7 @@ class MainActivity : Activity() {
      * accent colour mixed in, opaque. A soft step away from the background in both themes (was: Dark = darkened cover colour, Light = pastel / grey mix, which was
      * sometimes much stronger than the page and sometimes the same as it).
      */
-    private fun floatingColor(): Int = mixColors(veilSurface(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
+    private fun floatingColor(): Int = if (CLASSIC_LOOK) (if (lightTheme) mixColors(Color.WHITE, Color.BLACK, 0.12f) or 0xFF000000.toInt() else BackdropBlur.windowDark()) else mixColors(veilSurface(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()   // classic 9: exactly the Classic window colours
     private fun floatingBackground() = shape(floatingColor(), 16)
 
     /** Hifi 1.23: floating windows (Setting, long-press on an album) are as wide as the mini player card: screen minus 16dp on each side. */
