@@ -1762,3 +1762,6 @@ Bug of 15/16: during the change animation the fourth cover moved from +pitch to 
 
 ## Hifi Simplified Classic 18 (versionCode 590)
 Cover change animation: 2->1 unchanged; 3->2 progress t*(0.6+0.4t), 4->3 t*(0.5+0.5t) (slower, staggered); 2dp gap between next covers.
+
+## Hifi Simplified Classic 19 (versionCode 591)
+Gap between the next covers 2dp -> 1dp.
