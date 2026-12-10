@@ -1741,3 +1741,6 @@ Launcher foreground logo pure black (alpha kept), launcher background pure white
 
 ## Hifi Simplified Classic 11 (versionCode 583)
 All corners 2dp (about 5%): shape(), floating windows, queue cut-out, mini bar, outline, widget cards (9-piece corners, card_bg, buttons, ripple masks). Circles (play box) and square clear box unchanged. Widget render version 260. Widget cover band values checked: identical to Classic (0.80/0.20), no alpha anywhere.
+
+## Hifi Simplified Classic 12 (versionCode 584)
+Fix of 11: blur widget corner pieces in g6_blur_bg.xml were still 20dp boxes showing a tiny 2dp bitmap (stretched into a black blotch). All pieces are now 2dp boxes. Widget render version 261.
