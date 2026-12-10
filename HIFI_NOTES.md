@@ -1726,3 +1726,6 @@ Play box = Simplified colour again (vivid cover colour; theme colour + contrast 
 
 ## Hifi Simplified Classic 6 (versionCode 578)
 Play box colour = vivid cover colour lightened (Light) / darkened (Dark), icon = theme colour, grey exception removed; play box is a circle at rest (left end flattens when it grows); clear x background square without rounding.
+
+## Hifi Simplified Classic 7 (versionCode 579)
+Progress gradient end = the play box colour; notification close x = the Classic x (ic_x_notif, 58% of the canvas); album window + bar panel backdrop = plain Light / Dark (the 2nd cover layer made the album view slow); widgets = Classic background (cover on the right half fading left), Classic text / icon greys, play box + progress end = the app colour, icon = theme colour.

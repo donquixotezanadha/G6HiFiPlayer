@@ -116,7 +116,7 @@ class MainActivity : Activity() {
     private var albumDark = AlbumAccent.DEFAULT_DARK
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
-    private val progressEnd: Int? get() = if (CLASSIC_LOOK) null else AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
+    private val progressEnd: Int? get() = if (CLASSIC_LOOK) playBoxColor() else AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
     private val accentColor get() = if (CLASSIC_LOOK) (if (lightTheme) Color.BLACK else Color.WHITE) else if (lightTheme) albumAccentLight else albumAccent   // classic 2: pure theme colour like Classic
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the
@@ -876,14 +876,14 @@ class MainActivity : Activity() {
         queueContentStageRef = contentStage
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBarBackdrop() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, queueHostHeight(), Gravity.BOTTOM)) }
-        barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable(); visibility = View.GONE }   // simplified 96
+        barBackdrop = BarBackdropView(this).apply { background = newPlainDrawable(); visibility = View.GONE }   // simplified 96
         // simplified 104: the mini player is not on the screen any more (hidden since 98); the bar and its panel live in the stage, above the full queue page (see below)
         // simplified 98: the album window (above the queue, under the bar): scrim (a tap outside closes), the window: backdrop fill + scroll with the album page + the 1.5dp outline
         run {
             val scrim = View(this).apply { visibility = View.GONE; isClickable = true; setOnClickListener { slideToPage("player", slideX = -1) } }
             albumScrim = scrim
             val popup = AlbumPopupView(this).apply { visibility = View.GONE; isClickable = true }
-            val bg = View(this).apply { background = newDarkDrawable() }
+            val bg = View(this).apply { background = newPlainDrawable() }
             albumPopupBg = bg
             popup.addView(bg, FrameLayout.LayoutParams(dp(100), dp(100)))
             val ps = ScrollView(this).apply { clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
@@ -1897,6 +1897,8 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    /** classic 7: the album window and the bar panel are plain Light / Dark (no second cover layer, nothing to redraw). */
+    private fun newPlainDrawable(): DarkBackdropDrawable = if (CLASSIC_LOOK) DarkBackdropDrawable(lightTheme) else newDarkDrawable()
     private fun newDarkDrawable(): DarkBackdropDrawable =
         DarkBackdropDrawable(lightTheme).also { it.bitmap = darkBackdropBitmap; it.classicBitmap = playerCoverBitmap; it.veil = backdropVeil(); darkDrawables.add(it) }
 
