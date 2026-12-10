@@ -2208,7 +2208,7 @@ class MainActivity : Activity() {
             if (animT > 0f && si != null && !si.isRecycled) {
                 val t = animT
                 // 4 -> 3: the fourth song slides in from the right; 3 -> 2: the third slides left into the second place (same size)
-                slot(2, pitch * (1f - t), snapIn3, snapIn3Hi, nextBadge)
+                slot(2, -pitch * t, snapIn3, snapIn3Hi, nextBadge)   // classic 17: the fourth cover moves left with the others (16 moved it the wrong way: it ended off-screen)
                 slot(1, -pitch * t, snapIn2, snapIn2Hi, outBadge)
                 // 2 -> 1: the second cover grows into the main place
                 val sl = c2L; val sr = c2L + cn

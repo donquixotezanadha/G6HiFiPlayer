@@ -1756,3 +1756,6 @@ Next covers 2 and 3 side by side (equal size, no stacking between them); only th
 
 ## Hifi Simplified Classic 16 (versionCode 588)
 Next covers keep the old second-cover size (0.9 of main) for 2, 3, 4; cover 2 half under the playing cover, cover 3 right after it (clipped by the screen edge), cover 4 starts off-screen so it slides in from the right.
+
+## Hifi Simplified Classic 17 (versionCode 589)
+Bug of 15/16: during the change animation the fourth cover moved from +pitch to 0 (its off-screen rest place), so it was never seen sliding. Now every next cover shifts left by pitch*t (4 -> 3 enters from the right edge).
