@@ -1747,3 +1747,6 @@ Fix of 11: blur widget corner pieces in g6_blur_bg.xml were still 20dp boxes sho
 
 ## Hifi Simplified Classic 13 (versionCode 585)
 Progress bars flat (no round ends) in player and widgets; player progress 4 -> 3dp (widgets thickness unchanged); launcher foreground, splash wave, status/notification silhouettes (ic_stat_music, _wide) taken from the real Classic (hifi-v2-73-classic-133). Widget render version 262.
+
+## Hifi Simplified Classic 14 (versionCode 586)
+Now Playing cover as his mockup: playing cover flush at the left edge (side = min(free height, 72% of width)), remaining width split into 2 equal slots for the next two songs (next 0.9 size, third 0.8 size behind it, both dimmed); swipe/advance animation adapted. Queue (log) icon level with the title line, theme icon right under it (translationY follows the title).
