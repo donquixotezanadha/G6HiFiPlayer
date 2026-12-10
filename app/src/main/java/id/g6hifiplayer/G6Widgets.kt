@@ -146,7 +146,7 @@ object G6Widgets {
             } else AlbumAccent.NEUTRAL
             storeAccent(prefs, result)
         }
-        progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)   // simplified 163: vivid cover colour = end of the progress gradient and the colour of the play box
+        progressEndNow = if (MainActivity.CLASSIC_LOOK) null else AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)   // simplified 163: vivid cover colour = end of the progress gradient and the colour of the play box
         if (light) {
             val tint = prefs.getInt(K_TINT_LIGHT, AlbumAccent.DEFAULT_LIGHT_TINT)
             accentNow = if (MainActivity.CLASSIC_LOOK) Color.BLACK else prefs.getInt(K_ACCENT_LIGHT, AlbumAccent.DEFAULT_LIGHT_ACCENT)

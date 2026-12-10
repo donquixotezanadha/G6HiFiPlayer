@@ -116,7 +116,7 @@ class MainActivity : Activity() {
     private var albumDark = AlbumAccent.DEFAULT_DARK
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
-    private val progressEnd: Int? get() = AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
+    private val progressEnd: Int? get() = if (CLASSIC_LOOK) null else AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
     private val accentColor get() = if (CLASSIC_LOOK) (if (lightTheme) Color.BLACK else Color.WHITE) else if (lightTheme) albumAccentLight else albumAccent   // classic 2: pure theme colour like Classic
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the
@@ -431,7 +431,7 @@ class MainActivity : Activity() {
     }
 
     private fun restyleClearButtons() {
-        for (b in clearButtons) (b as? TextView)?.setTextColor(accentColor)   // simplified 181: the x has the accent colour like previous / next
+        for (b in clearButtons) { (b as? TextView)?.setTextColor(accentColor); (b as? ImageView)?.setColorFilter(accentColor) }   // simplified 181: the x has the accent colour like previous / next
         for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30),
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(selectedHighlight()) },   // simplified 182: the see-through colour of the playing track
             GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK) })   // simplified 176: round box, plain round ripple
@@ -1356,7 +1356,7 @@ class MainActivity : Activity() {
             addView(playView, FrameLayout.LayoutParams(dp(PLAY_BOX_DP), dp(PLAY_BOX_DP), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
             // simplified 176: left of the play box: Clear queue (round x), previous, next (the icons of the older builds)
             clearButtons.clear()
-            val clearBtn = text("×", 26f, accentColor, true).apply { gravity = Gravity.CENTER; isClickable = true; isFocusable = true; setOnClickListener { if (playbackOrder.size > 1) clearQueueNow() }; contentDescription = "Clear queue list"; setPadding(0, 0, 0, dp(2)) }   // the same x as the queue rows, a little bigger
+            val clearBtn = iconImageAction(R.drawable.ic_x, dp(13)) { if (playbackOrder.size > 1) clearQueueNow() }.apply { setColorFilter(accentColor); contentDescription = "Clear queue list" }   // classic 3: the Classic x
             clearButtons.add(clearBtn); frontClearBtn = clearBtn
             restyleClearButtons()
             val leftRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; clipChildren = false }
@@ -3448,7 +3448,7 @@ class MainActivity : Activity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
         row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-        val addQueue = iconAction("+") { addToQueue(entry.index) }.apply { textSize = 22f; setTextColor(ACTION_GREY); contentDescription = "Add ${t.title} to queue" }
+        val addQueue = iconImageAction(R.drawable.ic_plus) { addToQueue(entry.index) }.apply { contentDescription = "Add ${t.title} to queue" }
         row.addView(addQueue, LinearLayout.LayoutParams(dp(40), dp(44)))
         row.setOnClickListener {
             val albumOrder = tracks.withIndex().filter { it.value.folder == t.folder }.map { it.index }
@@ -3459,7 +3459,7 @@ class MainActivity : Activity() {
         loadArtworkInto(cover, t)
     }
     /** Build 2.3/2.4: one song of the opened album: number, title, a grey line with file type + year (+ artist when it differs), playing bars on the right. */
-    private class AlbumRowMark(val index: Int, val row: View, val number: TextView, val title: TextView, val bars: EqualizerView, val action: TextView? = null, val occurrence: Int = -1)
+    private class AlbumRowMark(val index: Int, val row: View, val number: TextView, val title: TextView, val bars: EqualizerView, val action: View? = null, val occurrence: Int = -1)
     private val albumPlayingMarks = ArrayList<AlbumRowMark>()
     /** Build 2.5: the queue list uses the same row design as the album list, so it has its own playing marks. */
     private val queuePlayingMarks = ArrayList<AlbumRowMark>()
@@ -3483,7 +3483,8 @@ class MainActivity : Activity() {
             m.title.setTextColor(if (current) accentColor else WHITE)
             m.number.setTextColor(if (current) accentColor else MUTED)
             // Build 2.10: the queue's "x" is grey except on the selected track, where it keeps the accent.
-            m.action?.setTextColor(if (current) accentColor else ACTION_GREY)
+            (m.action as? ImageView)?.setColorFilter(if (current) accentColor else ACTION_GREY)
+            (m.action as? TextView)?.setTextColor(if (current) accentColor else ACTION_GREY)
             if (queuePlayingMarks.contains(m)) {
                 val pl = m.row.paddingLeft; val pt = m.row.paddingTop; val pr = m.row.paddingRight; val pb = m.row.paddingBottom
                 m.row.background = android.graphics.drawable.InsetDrawable(EdgeFadeHighlightDrawable(if (current) selectedHighlight() else Color.TRANSPARENT), dp(22), 0, dp(22), 0)
@@ -3603,7 +3604,7 @@ class MainActivity : Activity() {
         row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
         val bars = EqualizerView(this, accentColor).apply { visibility = View.INVISIBLE }
         row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
-        val addQueue = iconAction("+") { addToQueue(entry.index) }.apply { textSize = 22f; setTextColor(ACTION_GREY); contentDescription = "Add ${t.title} to queue" }
+        val addQueue = iconImageAction(R.drawable.ic_plus) { addToQueue(entry.index) }.apply { contentDescription = "Add ${t.title} to queue" }
         row.addView(addQueue, LinearLayout.LayoutParams(dp(40), dp(36)))
         val rowHook = trackRowHook
         row.setOnClickListener {
@@ -4874,6 +4875,15 @@ class MainActivity : Activity() {
     }
 
     /** Hifi 3.0 blur 5: Blur's own text glyph buttons ("+" and "x") in the lists. */
+    /** classic 3: the Classic "+" / "x" (own PNG icons, tinted) instead of text glyphs. */
+    private fun iconImageAction(icon: Int, padH: Int = dp(14) + halfDp(), click: () -> Unit) = ImageView(this).apply {
+        setImageResource(icon)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        setPadding(padH, dp(10), padH, dp(10))
+        circleRipple()
+        setColorFilter(ACTION_GREY)
+        isClickable = true; isFocusable = true; setOnClickListener { click() }
+    }
     private fun iconAction(label: String, click: () -> Unit) = text(label, 20f, WHITE, true).apply {
         gravity = Gravity.CENTER
         circleRipple()
@@ -4930,7 +4940,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(22), dp(5), dp(22), dp(5))   // simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
+                setPadding(dp(22), dp(5), dp(14), dp(5))   // classic 3: the x box is 8dp wider than its picture, so the row gap is 8dp less on the right; simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
                 isClickable = true
                 isFocusable = true
                 rowRipple(insetDp = 22, fade = true)   // simplified 169: the ripple fades left and right like the highlight
@@ -4974,8 +4984,8 @@ class MainActivity : Activity() {
                     }.start()
                 }
             }
-            val remove = iconAction("×") { doRemove() }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }   // simplified 156: the x is flush right again (right end at the gap edge); its ripple is only as big as the x itself (never cut)
-            row.addView(remove, LinearLayout.LayoutParams(dp(32), dp(36)))
+            val remove = iconImageAction(R.drawable.ic_x, dp(8)) { doRemove() }.apply { setColorFilter(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
+            row.addView(remove, LinearLayout.LayoutParams(dp(28), dp(36)))
             // simplified 180: swipe a row to the right = remove it (same as the x); the row follows the finger, past 35% of the width (or a quick flick) it goes
             run {
                 var dx0 = 0f; var dy0 = 0f; var drag = false; var t0 = 0L
@@ -5129,10 +5139,11 @@ class MainActivity : Activity() {
                 setPadding(dp(14), 0, dp(10), 0)
                 // simplified 42: the same rounded icon family as the player (filled rounded triangle like the play button; "+" = the "x" turned 45 degrees, same stroke)
                 addView(ImageView(this@MainActivity).apply {
-                    setImageResource(if (icon == R.drawable.ic_play_outline) R.drawable.ic_play_s else R.drawable.ic_plus_24)
+                    setImageResource(icon)   // classic 3: the Classic icons (outline play, plus)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setColorFilter(WHITE); themed { setColorFilter(WHITE) }
-                }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(10) })   // simplified 44: 22 -> 16dp (close to the old text glyph)
+                    if (icon == R.drawable.ic_plus) setPadding(halfDp(), halfDp(), halfDp(), halfDp())
+                }, LinearLayout.LayoutParams(dp(14), dp(14)).apply { rightMargin = dp(12) })   // simplified 44: 22 -> 16dp (close to the old text glyph)
                 addView(text(label, 14f, WHITE, true))
                 background = RippleDrawable(rippleTint(0x30), shape(LINE, 14), null)   // 2.3: same colour as the unselected buttons in Setting
                 isClickable = true; isFocusable = true
@@ -5148,7 +5159,7 @@ class MainActivity : Activity() {
         if (allIndices != null && allIndices.isNotEmpty()) {
             option(R.drawable.ic_play_outline, "Play entire album") { playTrackAt(allIndices.first(), true, allIndices, true); showPlayerAnimated() }
         }
-        option(R.drawable.ic_plus_24, "Add to queue") { if (onAddToQueue != null) onAddToQueue() else addAlbumToQueue(indices, album) }
+        option(R.drawable.ic_plus, "Add to queue") { if (onAddToQueue != null) onAddToQueue() else addAlbumToQueue(indices, album) }
         // Hifi 2.42: the artist's other albums as mini covers, 3 per row with the same left/right edges as the buttons; more
         // than 3 simply add rows (the window grows, it never scrolls). Tapping one opens that album directly, so Back goes
         // straight to the grid.

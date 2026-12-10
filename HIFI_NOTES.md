@@ -1714,3 +1714,6 @@ New app id id.hifi.player.simplified.classic, label "Hifi Simplified Classic", b
 
 ## Hifi Simplified Classic 2 (versionCode 574)
 Classic look: two themes (pure black / white, user switch), Classic sharp icons, Classic backdrop (solid + faded cover band, no blur), accent = theme colour (white / black), widgets too. Top right of Now Playing: queue icon (opens the audio / MD5 log) with the sun / moon theme icon under it (the three dots are gone).
+
+## Hifi Simplified Classic 3 (versionCode 575)
+Classic "+" and "x" icons (ic_plus / ic_x PNG) in track rows, queue rows, clear button and the album options window (outline play + plus, 14dp); progress gradient end removed (no cover colour adaptation left in the player).
