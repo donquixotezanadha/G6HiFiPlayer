@@ -1735,3 +1735,6 @@ Notification x 30% smaller (41% of the canvas); widget cover band on the LEFT fa
 
 ## Hifi Simplified Classic 9 (versionCode 581)
 Floating window colour = exactly Classic (Dark windowDark 1E1E1E, Light white mixed 12% black); clear x ripple radius 60dp so the wave fills the whole square box. Page colours already equal Classic (pure black / white).
+
+## Hifi Simplified Classic 10 (versionCode 582)
+Launcher foreground logo pure black (alpha kept), launcher background pure white, launcher label "Hifi" (widgets keep their names).

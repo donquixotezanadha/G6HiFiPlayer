@@ -21,8 +21,8 @@ android {
         applicationId = "id.hifi.player.simplified.classic"
         minSdk = 28
         targetSdk = 35
-        versionCode = 581
-        versionName = "simplified classic 9"
+        versionCode = 582
+        versionName = "simplified classic 10"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
