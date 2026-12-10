@@ -1765,3 +1765,6 @@ Cover change animation: 2->1 unchanged; 3->2 progress t*(0.6+0.4t), 4->3 t*(0.5+
 
 ## Hifi Simplified Classic 19 (versionCode 591)
 Gap between the next covers 2dp -> 1dp.
+
+## Hifi Simplified Classic 20 (versionCode 592)
+When songs are added with 0-2 still waiting (e.g. next album queued by itself), the new next covers slide in from the right edge (700 ms, stagger 0.18 per slot), same trigger as the queue list slide-in (firstAdd).

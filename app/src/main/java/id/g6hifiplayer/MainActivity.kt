@@ -2058,6 +2058,27 @@ class MainActivity : Activity() {
             set(value) { field = value; invalidate() }
         var next3HiRes = false
             set(value) { field = value; invalidate() }
+        // classic 20: songs added to the end when only 0-2 are waiting (the next album queued by itself): their covers slide in from the right edge one after the other
+        private var entrySlot = 99
+        private var entryT = 1f
+        private var entryAnim: android.animation.ValueAnimator? = null
+        fun slideInNew(fromSlot: Int) {
+            entrySlot = fromSlot; entryT = 0f
+            entryAnim?.cancel()
+            entryAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 700
+                addUpdateListener { entryT = it.animatedValue as Float; invalidate() }
+                start()
+            }
+            invalidate()
+        }
+        private fun entryShift(i: Int, base: Float, w: Float): Float {
+            if (i < entrySlot || entryT >= 1f || base >= w) return 0f
+            val lag = (i - entrySlot) * 0.18f
+            val p = ((entryT - lag) / (1f - lag)).coerceIn(0f, 1f)
+            val e = 1f - (1f - p) * (1f - p)
+            return (w - base) * (1f - e)
+        }
         private var snapIn3: android.graphics.Bitmap? = null
         private var snapIn3Hi = false
         private var seenNext3: android.graphics.Bitmap? = null
@@ -2229,9 +2250,9 @@ class MainActivity : Activity() {
                 return
             }
             seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes; seenNext2 = next2Bitmap; seenNext2Hi = next2HiRes; seenNext3 = next3Bitmap; seenNext3Hi = next3HiRes
-            slot(2, 0f, next3Bitmap, next3HiRes, inBadge)
-            slot(1, 0f, next2Bitmap, next2HiRes, outBadge)
-            slot(0, 0f, nextBitmap, nextHiRes, nextBadge)
+            slot(2, entryShift(2, c2L + pitch * 2, w), next3Bitmap, next3HiRes, inBadge)
+            slot(1, entryShift(1, c2L + pitch, w), next2Bitmap, next2HiRes, outBadge)
+            slot(0, entryShift(0, c2L, w), nextBitmap, nextHiRes, nextBadge)
             val sq = minOf(bmp.width, bmp.height)
             val sx = (bmp.width - sq) / 2; val sy = (bmp.height - sq) / 2
             srcSquare.set(sx, sy, sx + sq, sy + sq)
@@ -5062,7 +5083,7 @@ class MainActivity : Activity() {
         // simplified 188: what counts is how many songs are still WAITING after the playing one (the list keeps the whole album): 0-2 left = empty slots below the preview
         val waiting = if (prevQ == null) 99 else (prevQ.size - 1 - prevQ.lastIndexOf(currentIndex)).coerceAtLeast(0).let { if (prevQ.lastIndexOf(currentIndex) < 0) 0 else it }
         val firstAdd = prevQ != null && queue.size > prevQ.size && waiting <= 2
-        if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900 }
+        if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900; playerCoverView?.slideInNew(waiting) }   // classic 20: the cover strip slides the new songs in too
         if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
             // simplified 185: the motion starts from a pre-draw hook on the list (the rows are really laid out and on the screen then); it was started inside the render before and got lost
             enterPending = true
