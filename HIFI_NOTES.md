@@ -1711,3 +1711,6 @@ QUEUE_ENTER diagnostic line removed (slide-in confirmed working in 188).
 
 ## Hifi Simplified Classic 1 (new project, versionCode 573, from simplified 189)
 New app id id.hifi.player.simplified.classic, label "Hifi Simplified Classic", branch hifi-simplified-classic-1, artifact Hifi-simplified-classic-1-apk. Same code as simplified 189 (starting point of the next project).
+
+## Hifi Simplified Classic 2 (versionCode 574)
+Classic look: two themes (pure black / white, user switch), Classic sharp icons, Classic backdrop (solid + faded cover band, no blur), accent = theme colour (white / black), widgets too. Top right of Now Playing: queue icon (opens the audio / MD5 log) with the sun / moon theme icon under it (the three dots are gone).

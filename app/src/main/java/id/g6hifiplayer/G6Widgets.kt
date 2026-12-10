@@ -124,11 +124,12 @@ object G6Widgets {
     private fun mutedNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.75f, 4.5)
     private fun iconSoftNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.65f, 3.0)
     /** simplified 163: the play box of the widgets = the most vivid colour of the cover (grey cover: the normal accent); its icon is dark on a light box, white on a dark one. */
-    private fun playBoxNow(): Int = (progressEndNow ?: accentNow) or 0xFF000000.toInt()
+    private fun playBoxNow(): Int = (if (MainActivity.CLASSIC_LOOK) accentNow else (progressEndNow ?: accentNow)) or 0xFF000000.toInt()
     /** simplified 166: the icon follows the theme accent; only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon (dark on a light box, white on a dark one). */
     private fun playInkNow(): Int {
         val box = playBoxNow(); val ink = accentNow
         fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
+        if (MainActivity.CLASSIC_LOOK) return if (box == (0xFF000000.toInt() or Color.WHITE)) 0xFF000000.toInt() else Color.WHITE   // classic 2: the icon is the opposite of the theme-colour box
         return if (progressEndNow == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
     }
     private fun softCardNow(light: Boolean) = BackdropBlur.softWindow(bgNow(light), accentNow, 0.14f)
@@ -148,16 +149,16 @@ object G6Widgets {
         progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)   // simplified 163: vivid cover colour = end of the progress gradient and the colour of the play box
         if (light) {
             val tint = prefs.getInt(K_TINT_LIGHT, AlbumAccent.DEFAULT_LIGHT_TINT)
-            accentNow = prefs.getInt(K_ACCENT_LIGHT, AlbumAccent.DEFAULT_LIGHT_ACCENT)
+            accentNow = if (MainActivity.CLASSIC_LOOK) Color.BLACK else prefs.getInt(K_ACCENT_LIGHT, AlbumAccent.DEFAULT_LIGHT_ACCENT)
             tintNow = tint
-            cardColorNow = if (tint == AlbumAccent.DEFAULT_LIGHT_TINT) LIGHT_CARD else {
+            cardColorNow = if (MainActivity.CLASSIC_LOOK || tint == AlbumAccent.DEFAULT_LIGHT_TINT) LIGHT_CARD else {
                 fun ch(a: Int) = (a * 0.95f).toInt().coerceIn(0, 255)
                 Color.rgb(ch(Color.red(tint)), ch(Color.green(tint)), ch(Color.blue(tint)))
             }
             return
         }
-        accentNow = prefs.getInt(K_ACCENT, AlbumAccent.DEFAULT_ACCENT)
-        cardColorNow = prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK)
+        accentNow = if (MainActivity.CLASSIC_LOOK) Color.WHITE else prefs.getInt(K_ACCENT, AlbumAccent.DEFAULT_ACCENT)
+        cardColorNow = if (MainActivity.CLASSIC_LOOK) AlbumAccent.DEFAULT_DARK else prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK)
     }
 
     private fun storeAccent(prefs: android.content.SharedPreferences, result: AlbumAccent.Result) {

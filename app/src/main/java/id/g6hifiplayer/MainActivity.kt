@@ -117,7 +117,7 @@ class MainActivity : Activity() {
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
     private val progressEnd: Int? get() = AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
-    private val accentColor get() = if (lightTheme) albumAccentLight else albumAccent
+    private val accentColor get() = if (CLASSIC_LOOK) (if (lightTheme) Color.BLACK else Color.WHITE) else if (lightTheme) albumAccentLight else albumAccent   // classic 2: pure theme colour like Classic
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the
     // text/button colour with the best contrast on it. This is the default ("Adaptive" in Setting).
@@ -138,28 +138,29 @@ class MainActivity : Activity() {
     private var firstCoverRevealDone = false
     private val BG get() = if (lightTheme) LIGHT_SURFACE else playerSurface
     // Hifi 2.2: the dark greys follow the darkened accent of the cover (the old greys stay for covers without colour / no cover).
-    private val hasAlbumTint get() = if (lightTheme) albumTint != AlbumAccent.DEFAULT_LIGHT_TINT else albumDark != AlbumAccent.DEFAULT_DARK
+    private val hasAlbumTint get() = !CLASSIC_LOOK && if (lightTheme) albumTint != AlbumAccent.DEFAULT_LIGHT_TINT else albumDark != AlbumAccent.DEFAULT_DARK
     private val CARD get() = if (lightTheme) (if (hasAlbumTint) withAlpha(albumTint, 0xCC) else 0xCCFFFFFF.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.BLACK, 0.35f), 0xCC) else 0xCC101014.toInt()
     private val ART get() = if (lightTheme) (if (hasAlbumTint) mixColors(albumTint, Color.BLACK, 0.06f) or 0xFF000000.toInt() else 0xFFE9E9F0.toInt()) else if (hasAlbumTint) mixColors(albumDark, Color.BLACK, 0.20f) or 0xFF000000.toInt() else 0xFF181820.toInt()
-    private val LINE get() = if (lightTheme) (if (hasAlbumTint) 0x1F000000 else 0xCCE1E1EC.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.WHITE, 0.10f), 0xCC) else 0xCC292932.toInt()
+    private val LINE get() = if (lightTheme) (if (hasAlbumTint) 0x1F000000 else 0x1A000000) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.WHITE, 0.10f), 0xCC) else 0xCC292929.toInt()
     /**
      * Veil over the blurred cover. Hifi 2.22: neutral in both themes (black 70% in Dark, white in Light; Light adds [BackdropBlur.lightVeilAlpha] over a black cover),
      * never the accent colour: the cover colour shows only in the blur itself, the accent only in surfaces, buttons and progress.
      */
     private fun backdropVeil(): Int = if (lightTheme) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()
-    private val WHITE get() = if (lightTheme) 0xFF171720.toInt() else playerInk
+    private val WHITE get() = if (CLASSIC_LOOK) (if (lightTheme) Color.BLACK else playerInk) else if (lightTheme) 0xFF171720.toInt() else playerInk
     // Hifi 1.22: Light grey text 0xFF686875 -> 0xFF484855 (darker). Dark is unchanged (0xFFA4A4B2).
     // Hifi 3.0 simplified 9: secondary text and icons are no longer fixed greys (they were made for a neutral surface and turned unreadable on a coloured veil).
     // They are the main ink (white / near-black) mixed into the veil colour: text 75%, icons 65%, pushed towards the full ink until the WCAG contrast against
     // the veil colour reaches 4.5 (text) / 3.0 (icons).
-    private val ICON_SOFT get() = readableInk(0.65f, 3.0)
-    private val MUTED get() = readableInk(0.75f, 4.5)
+    private val ICON_SOFT get() = if (CLASSIC_LOOK) (if (lightTheme) Color.BLACK else Color.WHITE) else readableInk(0.65f, 3.0)
+    private val MUTED get() = if (CLASSIC_LOOK) (if (lightTheme) 0xFF484848.toInt() else 0xFFA5A5A5.toInt()) else readableInk(0.75f, 4.5)
     /** Hifi 3.0 simplified 10: the "+" / "x" buttons in the lists have no background, so they are treated exactly like the icons (was a fixed grey 8E8E98). */
     private val ACTION_GREY get() = ICON_SOFT
     private var veilCacheFor: android.graphics.Bitmap? = null
     private var veilCache = 0
     /** The colour behind the text = the dominant cover colour (the veil, 75% over the blur); white / black when there is no cover. */
     private fun veilSurface(): Int {
+        if (CLASSIC_LOOK) return if (lightTheme) Color.WHITE else Color.BLACK
         val b = darkBackdropBitmap
         if (b !== veilCacheFor) { veilCacheFor = b; veilCache = BackdropBlur.dominantColor(b) ?: 0 }
         return if (veilCache == 0) (if (lightTheme) Color.WHITE else Color.BLACK) else veilCache
@@ -262,6 +263,7 @@ class MainActivity : Activity() {
     private lateinit var albumView: TextView
     private lateinit var playView: ImageView
     private var pendingLogDots: View? = null
+    private var pendingThemeIcon: View? = null
     private var playBoxView: PlayBoxView? = null
     private lateinit var statusView: TextView
     private lateinit var seek: SeekBar
@@ -1212,15 +1214,28 @@ class MainActivity : Activity() {
         metaFrame.addView(metadata, FrameLayout.LayoutParams(-1, -2))
         // simplified 20: the log button (three dots, same design as the Album tab) sits UNDER the Hi-Res logo layer, at the same place: hidden while the logo shows, visible without it.
         val logDots = ImageView(this).apply {
-            setImageResource(R.drawable.ic_more_vert)
+            setImageResource(UiIcons.pick(R.drawable.ic_row_queue))   // classic 2: the Classic queue icon replaces the three dots (it opens the audio / MD5 log)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(18), dp(14), dp(19), dp(15))   // simplified 23: like the Album tab: the 3 x 15dp dots are CENTRED in the 40 x 44dp box (touch area + ripple centred on the icon)
-            themed { setColorFilter(MUTED) }
+            setPadding(dp(9), dp(11), dp(10), dp(12))   // a 21dp icon centred in the 40 x 44dp touch box
+            themed { imageTintList = ColorStateList.valueOf(ICON_SOFT) }
             circleRipple()
             contentDescription = "Audio path log"
             isClickable = true; isFocusable = true
             setOnClickListener { openSettingsWindow(audioInfoInline) }
         }
+        // classic 2: under it the Classic theme icon (moon in Dark, sun in Light): a tap switches Dark / Light
+        val themeIcon = ImageView(this).apply {
+            setImageResource(if (lightTheme) UiIcons.pick(R.drawable.ic_row_sun) else UiIcons.pick(R.drawable.ic_row_moon))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(9), dp(11), dp(10), dp(12))
+            themed { imageTintList = ColorStateList.valueOf(ICON_SOFT) }
+            circleRipple()
+            contentDescription = if (lightTheme) "Light theme (tap for Dark)" else "Dark theme (tap for Light)"
+            isClickable = true; isFocusable = true
+            setOnClickListener { switchThemeAnimated(!lightTheme, themeIconView) }
+        }
+        themeIconView = themeIcon
+        pendingThemeIcon = themeIcon
         pendingLogDots = logDots   // simplified 148: the three dots sit at the top right corner of the Now Playing page (added to the panel below)
         metaFrame.clipChildren = false; metaFrame.clipToPadding = false
         metaFrame.addView(hiResLogo, FrameLayout.LayoutParams(logoSide, logoSide, Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) + dp(LOGO_DROP_DP) })   // simplified 41: lowered so its top meets the top of the title letters; Hifi 1.49: top level with the title
@@ -1386,6 +1401,7 @@ class MainActivity : Activity() {
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         pendingLogDots?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) }) }
+        pendingThemeIcon?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) + dp(44) }) }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
         val classicCover = ClassicCoverView(this).apply {
@@ -1875,14 +1891,14 @@ class MainActivity : Activity() {
     }
 
     private fun newDarkDrawable(): DarkBackdropDrawable =
-        DarkBackdropDrawable(lightTheme).also { it.bitmap = darkBackdropBitmap; it.veil = backdropVeil(); darkDrawables.add(it) }
+        DarkBackdropDrawable(lightTheme).also { it.bitmap = darkBackdropBitmap; it.classicBitmap = playerCoverBitmap; it.veil = backdropVeil(); darkDrawables.add(it) }
 
     /** Called with the cover that is on screen (or null when the track has none); repaints every Classic backdrop. */
     private fun updateDarkBackdrop(source: android.graphics.Bitmap?) {
         if (source != null && source === darkBackdropSource?.get() && darkBackdropBitmap != null) return
         darkBackdropSource = source?.let { java.lang.ref.WeakReference(it) }
         darkBackdropBitmap = source?.let { softCoverForBackdrop(it) }
-        darkDrawables.forEach { it.bitmap = darkBackdropBitmap }
+        darkDrawables.forEach { it.bitmap = darkBackdropBitmap; it.classicBitmap = source }
         saveBackdropToDisk(darkBackdropBitmap)
     }
 
@@ -1891,6 +1907,9 @@ class MainActivity : Activity() {
      * page reads as "semi black".
      */
     private class DarkBackdropDrawable(private val light: Boolean) : android.graphics.drawable.Drawable() {
+        var classicBitmap: android.graphics.Bitmap? = null   // classic 2: the sharp cover band of the Classic backdrop
+            set(value) { field = value; invalidateSelf() }
+        private val classicMask = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
         var bitmap: android.graphics.Bitmap? = null
             set(value) { field = value; tintedVeil = BackdropBlur.veilColor(value, light); invalidateSelf() }
         private var tintedVeil = if (light) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()   // Hifi 2.50: neutral, tinted by the cover only when it is colourful   // Hifi 2.8: Light veil is stronger over a mostly black cover
@@ -1904,6 +1923,25 @@ class MainActivity : Activity() {
         override fun draw(canvas: android.graphics.Canvas) {
             val b = bounds
             if (b.width() <= 0 || b.height() <= 0) return
+            if (CLASSIC_LOOK) {   // classic 2: solid theme colour; the colourless cover with a fade at the top of every page (as Classic)
+                canvas.drawColor(if (light) 0xFFFFFFFF.toInt() else 0xFF000000.toInt())
+                classicBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { bmp ->
+                    val w = b.width().toFloat(); val top = b.top.toFloat()
+                    val bandH = (b.height() * CLASSIC_BAND_FRACTION).coerceAtLeast(w)
+                    val bottom = top + bandH
+                    val k = maxOf(w / bmp.width, bandH / bmp.height)
+                    val sw = (w / k).toInt().coerceIn(1, bmp.width); val sh = (bandH / k).toInt().coerceIn(1, bmp.height)
+                    val sx = (bmp.width - sw) / 2; val sy = (bmp.height - sh) / 2
+                    val save = canvas.saveLayer(b.left.toFloat(), top, b.left + w, bottom, null)
+                    bitmapPaint.colorFilter = BackdropBlur.classicTone(light, 0.75f, 1.0f, 0.0f, 0.24f)
+                    canvas.drawBitmap(bmp, android.graphics.Rect(sx, sy, sx + sw, sy + sh), android.graphics.RectF(b.left.toFloat(), top, b.left + w, bottom), bitmapPaint)
+                    bitmapPaint.colorFilter = null
+                    classicMask.shader = BackdropBlur.fadeShader(top, bottom, NowPlayingCoverView.BOTTOM_FADE)
+                    canvas.drawRect(b.left.toFloat(), top, b.left + w, bottom, classicMask)
+                    canvas.restoreToCount(save)
+                }
+                return
+            }
             canvas.drawColor(if (light) LIGHT_SURFACE else DARK_SURFACE)
             bitmap?.takeIf { !it.isRecycled }?.let { bmp ->
                 val scale = maxOf(b.width() / bmp.width.toFloat(), b.height() / bmp.height.toFloat())
@@ -3890,9 +3928,10 @@ class MainActivity : Activity() {
     }
     /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
     /** simplified 162: the play box takes the most vivid colour of the cover (the same vivid colour as the Classic progress bar: saturation 0.88, lightness 0.62 dark / 0.45 light); a grey cover keeps the normal accent. */
-    private fun playBoxColor(): Int = (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()
+    private fun playBoxColor(): Int = (if (CLASSIC_LOOK) accentColor else (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor)) or 0xFF000000.toInt()
     /** simplified 166: the icon follows the theme (dark in a light theme, light in a dark one); only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon. */
     private fun playBoxInk(): Int {
+        if (CLASSIC_LOOK) return if (lightTheme) Color.WHITE else Color.BLACK   // classic 2: the box is the theme colour, the icon the opposite
         val box = playBoxColor(); val ink = accentColor
         fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
         return if (AlbumAccent.vivid(albumDark, lightTheme) == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
@@ -5767,8 +5806,9 @@ class MainActivity : Activity() {
         /** Classic theme page colour (the original black). */
         private val DARK_SURFACE get() = 0xFF000000.toInt()   // Hifi 2.73 classic 14: Classic Dark base with the thin tint of the cover
         /** Hifi 2.58: Classic UI = no blur anywhere (plain theme surface behind the pages, flat Blur widgets). Adaptive (default) = blurred cover backdrop. */
+        const val CLASSIC_LOOK = true   // Hifi Simplified Classic: the two Classic themes (pure black / white), Classic icons and backdrop, no blur
         @Volatile private var classicUi = false
-        private val LIGHT_SURFACE get() = 0xFFF8F8FC.toInt()   // Hifi 2.73 classic 14: Light base with the thin tint of the cover
+        private val LIGHT_SURFACE get() = if (CLASSIC_LOOK) 0xFFFFFFFF.toInt() else 0xFFF8F8FC.toInt()   // Hifi 2.73 classic 14: Light base with the thin tint of the cover
         private val AUDIO_EXTENSIONS = setOf("mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "aiff", "aif", "ape", "dsf", "dff", "wma", "3gp", "amr")
     }
 }
