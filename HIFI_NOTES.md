@@ -1759,3 +1759,6 @@ Next covers keep the old second-cover size (0.9 of main) for 2, 3, 4; cover 2 ha
 
 ## Hifi Simplified Classic 17 (versionCode 589)
 Bug of 15/16: during the change animation the fourth cover moved from +pitch to 0 (its off-screen rest place), so it was never seen sliding. Now every next cover shifts left by pitch*t (4 -> 3 enters from the right edge).
+
+## Hifi Simplified Classic 18 (versionCode 590)
+Cover change animation: 2->1 unchanged; 3->2 progress t*(0.6+0.4t), 4->3 t*(0.5+0.5t) (slower, staggered); 2dp gap between next covers.

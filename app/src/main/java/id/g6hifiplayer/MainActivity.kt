@@ -2195,7 +2195,7 @@ class MainActivity : Activity() {
             // classic 15: the next songs sit SIDE BY SIDE (equal size, no stacking among them); only the playing cover lies on top of the first of them
             val cn = side * 0.9f   // classic 16: every next cover keeps the size of the old second cover (0.9 of the main one)
             val cTop = top + (side - cn) / 2f
-            val c2L = side + (w - side) / 2f - cn; val pitch = cn   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
+            val c2L = side + (w - side) / 2f - cn; val pitch = cn + 2f * d   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
             fun slot(i: Int, shift: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable) {
                 val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
                 val l = c2L + pitch * i + shift
@@ -2208,8 +2208,8 @@ class MainActivity : Activity() {
             if (animT > 0f && si != null && !si.isRecycled) {
                 val t = animT
                 // 4 -> 3: the fourth song slides in from the right; 3 -> 2: the third slides left into the second place (same size)
-                slot(2, -pitch * t, snapIn3, snapIn3Hi, nextBadge)   // classic 17: the fourth cover moves left with the others (16 moved it the wrong way: it ended off-screen)
-                slot(1, -pitch * t, snapIn2, snapIn2Hi, outBadge)
+                slot(2, -pitch * (t * (0.5f + 0.5f * t)), snapIn3, snapIn3Hi, nextBadge)   // classic 17: the fourth cover moves left with the others (16 moved it the wrong way: it ended off-screen)
+                slot(1, -pitch * (t * (0.6f + 0.4f * t)), snapIn2, snapIn2Hi, outBadge)   // classic 18: 3 -> 2 a little slower than 2 -> 1, 4 -> 3 slower still (a real sliding feel)
                 // 2 -> 1: the second cover grows into the main place
                 val sl = c2L; val sr = c2L + cn
                 tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
