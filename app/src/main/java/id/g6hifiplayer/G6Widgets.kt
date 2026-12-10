@@ -92,7 +92,7 @@ object G6Widgets {
     private const val K_TINT_LIGHT = "tint_light"      // Hifi 2.6: Light pastel of the cover colour (cards, buttons, veil)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 259
+    private const val WIDGET_RENDER_VERSION = 260
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -628,7 +628,7 @@ object G6Widgets {
     private fun RemoteViews.setBlurBackground(flat: Bitmap) {
         val w = flat.width; val h = flat.height
         val scale = flat.density / 1000f
-        val c = (20f * scale).toInt().coerceIn(4, minOf(w, h) / 2 - 1)
+        val c = (2f * scale).toInt().coerceIn(4, minOf(w, h) / 2 - 1)
         fun crop(x: Int, y: Int, cw: Int, ch: Int) = Bitmap.createBitmap(flat, x, y, cw.coerceAtLeast(1), ch.coerceAtLeast(1))
         fun corner(x: Int, y: Int, rect: RectF): Bitmap {
             val src = crop(x, y, c, c)

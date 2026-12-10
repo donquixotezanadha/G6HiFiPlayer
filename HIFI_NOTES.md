@@ -1738,3 +1738,6 @@ Floating window colour = exactly Classic (Dark windowDark 1E1E1E, Light white mi
 
 ## Hifi Simplified Classic 10 (versionCode 582)
 Launcher foreground logo pure black (alpha kept), launcher background pure white, launcher label "Hifi" (widgets keep their names).
+
+## Hifi Simplified Classic 11 (versionCode 583)
+All corners 2dp (about 5%): shape(), floating windows, queue cut-out, mini bar, outline, widget cards (9-piece corners, card_bg, buttons, ripple masks). Circles (play box) and square clear box unchanged. Widget render version 260. Widget cover band values checked: identical to Classic (0.80/0.20), no alpha anywhere.

@@ -506,7 +506,7 @@ class MainActivity : Activity() {
             rect.set(dp(18).toFloat(), barTop, w - dp(18), barBottom)
             outside.reset(); outside.fillType = android.graphics.Path.FillType.EVEN_ODD
             outside.addRect(0f, 0f, w, h, android.graphics.Path.Direction.CW)
-            outside.addRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
+            outside.addRoundRect(rect, cr(16), cr(16), android.graphics.Path.Direction.CW)
             canvas.drawPath(outside, erase)   // everything outside the bar's rounded shape is erased
             canvas.restoreToCount(save)
         }
@@ -530,7 +530,7 @@ class MainActivity : Activity() {
         }
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
             r.set(dp(18).toFloat(), dp(8).toFloat(), width - dp(18).toFloat(), height - dp(8).toFloat())
-            shape.reset(); shape.addRoundRect(r, dp(16).toFloat(), dp(16).toFloat(), android.graphics.Path.Direction.CW)
+            shape.reset(); shape.addRoundRect(r, cr(16), cr(16), android.graphics.Path.Direction.CW)
             val n = canvas.save()
             canvas.clipPath(shape)
             super.dispatchDraw(canvas)
@@ -2291,7 +2291,7 @@ class MainActivity : Activity() {
             val b = bounds
             val h = strokePx / 2f
             rect.set(b.left + dp(18) + h, b.top + dp(8) + h, b.right - dp(18) - h, b.bottom - dp(8) - h)
-            canvas.drawRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), paint)   // simplified 95: the full outline (no fade out at an end any more)
+            canvas.drawRoundRect(rect, cr(16), cr(16), paint)   // simplified 95: the full outline (no fade out at an end any more)
         }
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
@@ -4867,7 +4867,7 @@ class MainActivity : Activity() {
             paint.shader = android.graphics.LinearGradient(b.left.toFloat(), 0f, b.right.toFloat(), 0f,
                 intArrayOf(c(0f), c(0.3f), c(1f), c(1f), c(0.3f), c(0f)), floatArrayOf(0f, 0.08f, 0.24f, 0.76f, 0.92f, 1f), android.graphics.Shader.TileMode.CLAMP)
             rect.set(b)
-            canvas.drawRoundRect(rect, dp(10).toFloat(), dp(10).toFloat(), paint)
+            canvas.drawRoundRect(rect, cr(10), cr(10), paint)
         }
         override fun setAlpha(alpha: Int) { }
         override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { }
@@ -5269,7 +5269,8 @@ class MainActivity : Activity() {
         c.drawPath(path, paint)
         return android.graphics.drawable.BitmapDrawable(resources, bmp)
     }
-    private fun shape(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+    private fun cr(radiusDp: Int): Float = if (CLASSIC_LOOK && radiusDp > 0) dp(2).toFloat() else dp(radiusDp).toFloat()   // classic 11: every corner is 2dp (about 5%)
+    private fun shape(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = cr(radius) }
 
     /** Build 2.4: clips a view (an album cover) to rounded corners, whatever its background is. */
     /** Hifi 2.68: covers are square in Classic only. */
@@ -5277,7 +5278,7 @@ class MainActivity : Activity() {
         clipToOutline = true
         outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(view: View, outline: android.graphics.Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, dp(radiusDp).toFloat())
+                outline.setRoundRect(0, 0, view.width, view.height, cr(radiusDp))
             }
         }
     }
@@ -5614,7 +5615,7 @@ class MainActivity : Activity() {
                 // simplified 81: the cut goes INWARD: the list is cut by the shape of the mini player outline grown by its 6dp gap (rounded rectangle, 10dp from the sides, radius 16+6dp),
                 // so the cut edge follows the outline's top corners (concentric) instead of bulging outward (80)
                 // simplified 90: the cut lies ON the outline itself (the middle of its 1.5dp line: gap = -0.75dp), not 6dp outside it; the outline top is 6dp under the top of the card
-                val gap = -0.75f * resources.displayMetrics.density; val side = dp(16).toFloat() - gap; val r = dp(16).toFloat() + gap
+                val gap = -0.75f * resources.displayMetrics.density; val side = dp(16).toFloat() - gap; val r = cr(16) + gap
                 val top = (h - cutPx + dp(6).toFloat() - gap).coerceAtLeast(0f)
                 // simplified 92: NOT a clip path any more (clipPath with a path difference left a band where the text of one row was not drawn, on this phone); the list is drawn into a layer and the
                 // rounded hole is erased from it (DST_OUT), which also gives a smooth (anti-aliased) edge
