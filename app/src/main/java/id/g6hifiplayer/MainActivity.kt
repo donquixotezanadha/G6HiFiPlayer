@@ -1356,7 +1356,13 @@ class MainActivity : Activity() {
             addView(playView, FrameLayout.LayoutParams(dp(PLAY_BOX_DP), dp(PLAY_BOX_DP), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
             // simplified 176: left of the play box: Clear queue (round x), previous, next (the icons of the older builds)
             clearButtons.clear()
-            val clearBtn = iconImageAction(R.drawable.ic_x, dp(13)) { if (playbackOrder.size > 1) clearQueueNow() }.apply { setColorFilter(accentColor); contentDescription = "Clear queue list" }   // classic 3: the Classic x
+            val clearBtn = ImageView(this@MainActivity).apply {   // classic 4: no circleRipple() here: its theme hook put the plain ripple over the box background again (the box vanished at times)
+                setImageResource(R.drawable.ic_x); scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(15), dp(15), dp(15), dp(15))
+                setColorFilter(accentColor)
+                isClickable = true; isFocusable = true; contentDescription = "Clear queue list"
+                setOnClickListener { if (playbackOrder.size > 1) clearQueueNow() }
+            }
             clearButtons.add(clearBtn); frontClearBtn = clearBtn
             restyleClearButtons()
             val leftRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; clipChildren = false }
@@ -1823,6 +1829,7 @@ class MainActivity : Activity() {
     }
 
     private fun adaptThemeToCover() {
+        if (CLASSIC_LOOK) return   // classic 4: the theme is only what the user chose (no switching by the cover)
         val want = coverWantsLight() ?: return
         if (want == lightTheme || themeSwitchPending) return
         themeSwitchPending = true
@@ -4940,7 +4947,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(22), dp(5), dp(14), dp(5))   // classic 3: the x box is 8dp wider than its picture, so the row gap is 8dp less on the right; simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
+                setPadding(dp(22), dp(5), dp(13), dp(5))   // classic 3: the x box is 8dp wider than its picture, so the row gap is 8dp less on the right; simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
                 isClickable = true
                 isFocusable = true
                 rowRipple(insetDp = 22, fade = true)   // simplified 169: the ripple fades left and right like the highlight
@@ -4984,7 +4991,7 @@ class MainActivity : Activity() {
                     }.start()
                 }
             }
-            val remove = iconImageAction(R.drawable.ic_x, dp(8)) { doRemove() }.apply { setColorFilter(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
+            val remove = iconImageAction(R.drawable.ic_x, dp(9)) { doRemove() }.apply { setColorFilter(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
             row.addView(remove, LinearLayout.LayoutParams(dp(28), dp(36)))
             // simplified 180: swipe a row to the right = remove it (same as the x); the row follows the finger, past 35% of the width (or a quick flick) it goes
             run {

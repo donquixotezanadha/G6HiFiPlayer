@@ -1717,3 +1717,6 @@ Classic look: two themes (pure black / white, user switch), Classic sharp icons,
 
 ## Hifi Simplified Classic 3 (versionCode 575)
 Classic "+" and "x" icons (ic_plus / ic_x PNG) in track rows, queue rows, clear button and the album options window (outline play + plus, 14dp); progress gradient end removed (no cover colour adaptation left in the player).
+
+## Hifi Simplified Classic 4 (versionCode 576)
+Auto Light/Dark switching by the cover is off (adaptThemeToCover) - the theme is only the user choice; x icons smaller (queue 10dp, clear 12dp); clear box no longer vanishes (no circleRipple theme hook on it).
