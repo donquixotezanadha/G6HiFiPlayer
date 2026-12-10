@@ -1720,3 +1720,6 @@ Classic "+" and "x" icons (ic_plus / ic_x PNG) in track rows, queue rows, clear 
 
 ## Hifi Simplified Classic 4 (versionCode 576)
 Auto Light/Dark switching by the cover is off (adaptThemeToCover) - the theme is only the user choice; x icons smaller (queue 10dp, clear 12dp); clear box no longer vanishes (no circleRipple theme hook on it).
+
+## Hifi Simplified Classic 5 (versionCode 577)
+Play box = Simplified colour again (vivid cover colour; theme colour + contrast icon for a colourless cover), rest stays Classic; queue / theme icons at the top right 20dp (1dp smaller), their right edge on the 22dp side gap.

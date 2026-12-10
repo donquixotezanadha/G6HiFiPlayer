@@ -1216,7 +1216,7 @@ class MainActivity : Activity() {
         val logDots = ImageView(this).apply {
             setImageResource(UiIcons.pick(R.drawable.ic_row_queue))   // classic 2: the Classic queue icon replaces the three dots (it opens the audio / MD5 log)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(9), dp(11), dp(10), dp(12))   // a 21dp icon centred in the 40 x 44dp touch box
+            setPadding(dp(10), dp(12), dp(10), dp(12))   // classic 5: a 20dp icon (1dp smaller) centred in the 40 x 44dp touch box
             themed { imageTintList = ColorStateList.valueOf(ICON_SOFT) }
             circleRipple()
             contentDescription = "Audio path log"
@@ -1227,7 +1227,7 @@ class MainActivity : Activity() {
         val themeIcon = ImageView(this).apply {
             setImageResource(if (lightTheme) UiIcons.pick(R.drawable.ic_row_sun) else UiIcons.pick(R.drawable.ic_row_moon))
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(9), dp(11), dp(10), dp(12))
+            setPadding(dp(10), dp(12), dp(10), dp(12))
             themed { imageTintList = ColorStateList.valueOf(ICON_SOFT) }
             circleRipple()
             contentDescription = if (lightTheme) "Light theme (tap for Dark)" else "Dark theme (tap for Light)"
@@ -1406,8 +1406,8 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        pendingLogDots?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) }) }
-        pendingThemeIcon?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) + dp(44) }) }
+        pendingLogDots?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(10); topMargin = dp(2) }) }
+        pendingThemeIcon?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(10); topMargin = dp(2) + dp(44) }) }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
         val classicCover = ClassicCoverView(this).apply {
@@ -3936,10 +3936,9 @@ class MainActivity : Activity() {
     }
     /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
     /** simplified 162: the play box takes the most vivid colour of the cover (the same vivid colour as the Classic progress bar: saturation 0.88, lightness 0.62 dark / 0.45 light); a grey cover keeps the normal accent. */
-    private fun playBoxColor(): Int = (if (CLASSIC_LOOK) accentColor else (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor)) or 0xFF000000.toInt()
+    private fun playBoxColor(): Int = (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()   // classic 5: the play box keeps the Simplified colour (vivid cover colour; theme colour for a colourless cover)
     /** simplified 166: the icon follows the theme (dark in a light theme, light in a dark one); only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon. */
     private fun playBoxInk(): Int {
-        if (CLASSIC_LOOK) return if (lightTheme) Color.WHITE else Color.BLACK   // classic 2: the box is the theme colour, the icon the opposite
         val box = playBoxColor(); val ink = accentColor
         fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
         return if (AlbumAccent.vivid(albumDark, lightTheme) == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
