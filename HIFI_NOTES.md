@@ -1753,3 +1753,6 @@ Now Playing cover as his mockup: playing cover flush at the left edge (side = mi
 
 ## Hifi Simplified Classic 15 (versionCode 587)
 Next covers 2 and 3 side by side (equal size, no stacking between them); only the playing cover lies over the first (15% tucked under). Animation: 2->1 grows into the main place, 3->2 and 4->3 slide in to the left (4th cover loaded as next3Bitmap).
+
+## Hifi Simplified Classic 16 (versionCode 588)
+Next covers keep the old second-cover size (0.9 of main) for 2, 3, 4; cover 2 half under the playing cover, cover 3 right after it (clipped by the screen edge), cover 4 starts off-screen so it slides in from the right.

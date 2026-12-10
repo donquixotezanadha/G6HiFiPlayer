@@ -2193,9 +2193,9 @@ class MainActivity : Activity() {
             travelPx = side
             val so = snapOut; val si = snapIn
             // classic 15: the next songs sit SIDE BY SIDE (equal size, no stacking among them); only the playing cover lies on top of the first of them
-            val cn = minOf((w - side) / 1.85f, side * 0.9f)
+            val cn = side * 0.9f   // classic 16: every next cover keeps the size of the old second cover (0.9 of the main one)
             val cTop = top + (side - cn) / 2f
-            val c2L = side - 0.15f * cn; val pitch = cn
+            val c2L = side + (w - side) / 2f - cn; val pitch = cn   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
             fun slot(i: Int, shift: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable) {
                 val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
                 val l = c2L + pitch * i + shift
