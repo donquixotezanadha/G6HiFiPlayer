@@ -1086,7 +1086,7 @@ class MainActivity : Activity() {
             val thickness = thicknessPx.coerceAtLeast(1).coerceAtMost(b.height())
             val top = b.top + (b.height() - thickness) / 2f
             val bottom = top + thickness
-            val radius = if (classicUi) 0f else thickness / 2f   // Hifi 2.72: flat square progress bar in Classic
+            val radius = if (classicUi || CLASSIC_LOOK) 0f else thickness / 2f   // Hifi 2.72: flat square progress bar in Classic
             rect.set(b.left.toFloat(), top, b.right.toFloat(), bottom)
             paint.color = trackColor
             paint.alpha = android.graphics.Color.alpha(trackColor)
@@ -5807,7 +5807,7 @@ class MainActivity : Activity() {
         /** Build 3.01: unplayed progress track for the Light theme only. */
         private const val LIGHT_PROGRESS_TRACK_GREY = 0x2E000000   // Hifi 2.6: mirror of the Dark track (white 18%): black 18%
         /** Hifi 1.43: progress track thickness (2dp before; 4dp = bolder). */
-        private const val PROGRESS_THICKNESS_DP = 4
+        private const val PROGRESS_THICKNESS_DP = 3
         /** Build 2.10: grey of the "+" / "x" buttons in the lists. Build 2.11: the gap above the progress times and the transport hit areas are back to the Build 2.8 values. */
         private const val PROGRESS_TOP_GAP_DP = DOCK_GAP_DP
         private const val TRANSPORT_SIDE_DP = 56   // Hifi 1.52: 52 -> 56 (icon 32 -> 36dp)

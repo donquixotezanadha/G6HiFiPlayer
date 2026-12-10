@@ -1744,3 +1744,6 @@ All corners 2dp (about 5%): shape(), floating windows, queue cut-out, mini bar, 
 
 ## Hifi Simplified Classic 12 (versionCode 584)
 Fix of 11: blur widget corner pieces in g6_blur_bg.xml were still 20dp boxes showing a tiny 2dp bitmap (stretched into a black blotch). All pieces are now 2dp boxes. Widget render version 261.
+
+## Hifi Simplified Classic 13 (versionCode 585)
+Progress bars flat (no round ends) in player and widgets; player progress 4 -> 3dp (widgets thickness unchanged); launcher foreground, splash wave, status/notification silhouettes (ic_stat_music, _wide) taken from the real Classic (hifi-v2-73-classic-133). Widget render version 262.
