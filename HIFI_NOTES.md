@@ -1723,3 +1723,6 @@ Auto Light/Dark switching by the cover is off (adaptThemeToCover) - the theme is
 
 ## Hifi Simplified Classic 5 (versionCode 577)
 Play box = Simplified colour again (vivid cover colour; theme colour + contrast icon for a colourless cover), rest stays Classic; queue / theme icons at the top right 20dp (1dp smaller), their right edge on the 22dp side gap.
+
+## Hifi Simplified Classic 6 (versionCode 578)
+Play box colour = vivid cover colour lightened (Light) / darkened (Dark), icon = theme colour, grey exception removed; play box is a circle at rest (left end flattens when it grows); clear x background square without rounding.

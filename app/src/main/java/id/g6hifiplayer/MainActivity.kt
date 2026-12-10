@@ -433,8 +433,8 @@ class MainActivity : Activity() {
     private fun restyleClearButtons() {
         for (b in clearButtons) { (b as? TextView)?.setTextColor(accentColor); (b as? ImageView)?.setColorFilter(accentColor) }   // simplified 181: the x has the accent colour like previous / next
         for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30),
-            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(selectedHighlight()) },   // simplified 182: the see-through colour of the playing track
-            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK) })   // simplified 176: round box, plain round ripple
+            GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(selectedHighlight()) },   // classic 6: square, no rounding   // simplified 182: the see-through colour of the playing track
+            GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; setColor(Color.BLACK) })   // simplified 176: round box, plain round ripple
     }
 
     private var rowRemoving = false
@@ -2018,7 +2018,7 @@ class MainActivity : Activity() {
             val startCol = (a and 0x00FFFFFF) or (((0xFF * (1f - progress)).toInt()) shl 24)
             paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, startCol, a or (0xFF shl 24), android.graphics.Shader.TileMode.CLAMP)
             // simplified 169: the right corners stay round; the left corners flatten while the box grows (paused = round on every side), so the fade has no rounded end
-            val rl = 16f * d * (1f - progress); val rr = 16f * d
+            val rr = h / 2f; val rl = rr * (1f - progress)   // classic 6: a circle at rest (radius = half the height); the left end flattens while the box grows
             boxPath.reset(); boxPath.addRoundRect(rect, floatArrayOf(rl, rl, rr, rr, rr, rr, rl, rl), android.graphics.Path.Direction.CW)
             canvas.drawPath(boxPath, paint)
         }
@@ -3936,13 +3936,12 @@ class MainActivity : Activity() {
     }
     /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
     /** simplified 162: the play box takes the most vivid colour of the cover (the same vivid colour as the Classic progress bar: saturation 0.88, lightness 0.62 dark / 0.45 light); a grey cover keeps the normal accent. */
-    private fun playBoxColor(): Int = (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()   // classic 5: the play box keeps the Simplified colour (vivid cover colour; theme colour for a colourless cover)
-    /** simplified 166: the icon follows the theme (dark in a light theme, light in a dark one); only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon. */
-    private fun playBoxInk(): Int {
-        val box = playBoxColor(); val ink = accentColor
-        fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
-        return if (AlbumAccent.vivid(albumDark, lightTheme) == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
+    private fun playBoxColor(): Int {   // classic 6: the vivid cover colour, LIGHTENED in the Light theme and DARKENED in the Dark theme, so it never clashes with the icon (black in Light, white in Dark); a colourless cover uses a neutral grey the same way
+        val base = AlbumAccent.vivid(albumDark, lightTheme) ?: 0xFF808080.toInt()
+        return mixColors(base, if (lightTheme) Color.WHITE else Color.BLACK, if (lightTheme) 0.5f else 0.45f) or 0xFF000000.toInt()
     }
+    /** simplified 166: the icon follows the theme (dark in a light theme, light in a dark one); only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon. */
+    private fun playBoxInk(): Int = accentColor   // classic 6: always the theme colour (the grey-cover exception is gone)
 
     private fun syncPlaybackIcon(isPlaying: Boolean? = null) {
         if (!::playView.isInitialized) return
