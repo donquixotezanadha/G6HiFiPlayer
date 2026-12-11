@@ -1120,7 +1120,7 @@ class MainActivity : Activity() {
         // Build 2.0: Dark theme only. The page backdrop is shared (see DarkBackdropDrawable); Now Playing shows the cover in a small box.
         playerPanel.setBackgroundColor(Color.TRANSPARENT)
 
-        artPlaceholder = text("NO MUSIC PLAYING", 22f, WHITE, true).apply {
+        artPlaceholder = text("", 22f, WHITE, true).apply {   // classic 26: the big "NO MUSIC PLAYING" is gone, only "Nothing playing" (title) is left
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(20), dp(20), dp(220))
             themed { background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT) }

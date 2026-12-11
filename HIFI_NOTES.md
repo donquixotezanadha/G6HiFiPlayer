@@ -1783,3 +1783,6 @@ Mini bar album gap 11 -> 6dp (pitch 63dp, cover 57dp).
 
 ## Hifi Simplified Classic 25 (versionCode 597)
 Point 2: row height -4dp: queue rows vertical padding 5 -> 3dp (row ~46 -> ~42dp), album window rows 8 -> 6dp (cover 54dp + 12dp). Highlight / ripple shrink with the row. Classic 24 = point 1 checkpoint.
+
+## Hifi Simplified Classic 26 (versionCode 601)
+The big "NO MUSIC PLAYING" placeholder text is empty; only "Nothing playing" stays. Classic 25 = final before this.
