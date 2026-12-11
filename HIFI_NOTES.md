@@ -1711,3 +1711,6 @@ QUEUE_ENTER diagnostic line removed (slide-in confirmed working in 188).
 
 ## Hifi 3.0 Simplified 190 (versionCode 598)
 Ported from Simplified Classic 14-25 (his points 1 and 2): Now Playing cover row at 22dp from the left with next covers 2/3/4 side by side (0.9 size, 1dp gap), staggered slide-left change animation, new covers slide in when 0-2 songs wait; mini bar: no right fade, first album 22dp from the left, album gap 6dp; rows tighter (queue padding 5 -> 3dp, album window rows 8 -> 6dp). NOT ported: Classic look, icons, corners, progress, header icon alignment.
+
+## Hifi 3.0 Simplified 191 (versionCode 599)
+Three dots (log) level with the title line (translationY follows the title view; no theme icon in this line).

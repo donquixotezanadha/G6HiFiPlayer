@@ -1386,6 +1386,18 @@ class MainActivity : Activity() {
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         pendingLogDots?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) }) }
+        // simplified 191: the three dots sit level with the title line (they followed the top of the page before)
+        run {
+            val logI = pendingLogDots; val tv = titleView
+            fun align() {
+                if (logI == null || tv.height <= 0 || playerPanel.height <= 0) return
+                val a = IntArray(2); val c = IntArray(2); tv.getLocationInWindow(a); playerPanel.getLocationInWindow(c)
+                logI.translationY = (a[1] - c[1]) + tv.height / 2f - dp(22) - dp(2)
+            }
+            tv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
+            playerPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
+            playerPanel.post { align() }
+        }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
         val classicCover = ClassicCoverView(this).apply {
