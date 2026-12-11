@@ -1717,3 +1717,6 @@ Three dots (log) level with the title line (translationY follows the title view;
 
 ## Hifi 3.0 Simplified 192 (versionCode 600)
 The big "NO MUSIC PLAYING" placeholder text on an empty Now Playing is empty now; only the title "Nothing playing" stays.
+
+## Hifi 3.0 Simplified 193 - smoother animation timing (versionCode 602)
+Animation timing pass (floating windows untouched). One curve SOFT_LAND (0.2,0.8,0.2,1). Cover change: 2->1 480ms, 3->2 600ms, 4->3 700ms; queue glide 480ms; queue slide-in 360ms/row, step 30; new covers 600ms; splash ~1.2s; clear/remove/play box/mini bar/press/theme shorter; auto theme change waits for the cover to land.
