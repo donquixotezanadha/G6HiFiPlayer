@@ -2206,17 +2206,17 @@ class MainActivity : Activity() {
             // simplified 144: always a SQUARE (the picture is cropped in the middle, like every other cover), as big as the room allows
             // simplified 148: the main cover sits at the left; the next cover (0.9 size, centred on the same line) shows 0.27 of a cover width at its right
             val side = minOf(availH, availW * 0.72f)   // classic 14: the rest of the width (>= 28%) is split in two slots for the next two songs
-            val left = 0f; val top = areaTop + (availH - side) / 2f
+            val left = 22f * d; val top = areaTop + (availH - side) / 2f   // classic 23: the whole row sits 22dp from the left edge again (level with the title)
 
             dstRect.set(left, top, left + side, top + side)
             val r = 0f   // simplified 157: flat cover (square corners)
             hitRect.set(left, top, w, top + side)
-            travelPx = side
+            travelPx = side + left
             val so = snapOut; val si = snapIn
             // classic 15: the next songs sit SIDE BY SIDE (equal size, no stacking among them); only the playing cover lies on top of the first of them
             val cn = side * 0.9f   // classic 16: every next cover keeps the size of the old second cover (0.9 of the main one)
             val cTop = top + (side - cn) / 2f
-            val c2L = side + (w - side) / 2f - cn; val pitch = cn + 1f * d   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
+            val c2L = left + side + (w - left - side) / 2f - cn; val pitch = cn + 1f * d   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
             fun slot(i: Int, shift: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable) {
                 val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
                 val l = c2L + pitch * i + shift
@@ -2399,7 +2399,8 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(69)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
+        private val pitch = dp(68)        // classic 23: gap between the albums 12 -> 11dp (was 69)
+        private val pitchOld = dp(69)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
         private val coverW = dp(57)   // simplified 113: mini bar +10% again (covers 52 -> 57dp, bar 81 -> 89dp)
         private val fadeLen = 0   // classic 22: NO fade at the right any more, the covers run to the screen edge and leave it like the cover on top. (was dp(20)) // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
         private var count = 0
@@ -2618,7 +2619,7 @@ class MainActivity : Activity() {
             // simplified 101: the background and the padding are set ONCE; the palette retint (~0.9s after an album change) only recolours the outline (before, it replaced the background and the padding of the
             // box, and the covers vanished visually until a finger moved the row)
             background = RippleDrawable(rippleTint(0x0E), null, shape(0xFFFFFFFF.toInt(), 16))   // simplified 109: the bar has no outline (0dp)
-            setPadding(dp(18), dp(16), 0, dp(16))   // classic 22: no right padding, the row reaches the screen edge. after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
+            setPadding(dp(22), dp(16), 0, dp(16))   // classic 23: first album 22dp from the left (level with the title, symmetric with the gaps); classic 22: no right padding, the row reaches the screen edge. after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
