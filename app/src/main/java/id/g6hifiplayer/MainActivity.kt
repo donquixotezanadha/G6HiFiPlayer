@@ -1835,7 +1835,7 @@ class MainActivity : Activity() {
             themeSwitchPending = false
             val now = coverWantsLight() ?: return@postDelayed
             if (!isFinishing && !themeAnimating && now != lightTheme) crossfadeTheme(now)
-        }, COVER_RUN_MS + 20L)
+        }, maxOf(60L, playerCoverView?.msUntilMainLanded() ?: 0L))   // simplified 201: only waits while the main cover is still moving
     }
 
     /** Hifi 3.0 simplified 2: the old screen stays on top as a picture while the new theme is built underneath, then fades out (260 ms). */
@@ -1856,7 +1856,7 @@ class MainActivity : Activity() {
             decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     decor.viewTreeObserver.removeOnPreDrawListener(this)
-                    overlay.animate().alpha(0f).setStartDelay(30L).setDuration(260L).setInterpolator(SOFT_LAND)
+                    overlay.animate().alpha(0f).setStartDelay(20L).setDuration(220L).setInterpolator(SOFT_LAND)
                         .withEndAction { decor.removeView(overlay); shot.recycle(); themeAnimating = false }
                         .start()
                     return true
@@ -2116,10 +2116,13 @@ class MainActivity : Activity() {
             }
         }
         /** The song changed by itself (or by a button): same movement without a finger. */
+        private var advanceStartedAt = 0L
+        fun msUntilMainLanded(): Long = if (runAnim?.isRunning == true) (COVER_MAIN_MS - (android.os.SystemClock.uptimeMillis() - advanceStartedAt)).coerceIn(0L, COVER_MAIN_MS) else 0L
         fun beginAdvance() {
             if (!isShown || animT > 0f || holdActive || dragging) return
             if (!snapshot()) return
             animT = 0.001f
+            advanceStartedAt = android.os.SystemClock.uptimeMillis()
             runTo(1f, COVER_RUN_MS) { finishRun() }
         }
         fun swipeBegin(rawX: Float) { downX = rawX; dragging = false; runAnim?.cancel() }
@@ -5446,7 +5449,7 @@ class MainActivity : Activity() {
             minimumHeight = windowH
             background = floatingBackground()
         }
-        // simplified 196: background choice above the log; a change reloads the whole screen (music keeps playing)
+        // simplified 196: background choice above the log; simplified 201: a change restarts the app, playback stays paused at the same spot
         panel.addView(text("BACKGROUND", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
         fun choose(color: Boolean) {
@@ -5454,8 +5457,7 @@ class MainActivity : Activity() {
             getPreferences(MODE_PRIVATE).edit().putBoolean("color_mode", color).commit()
             BackdropBlur.colorMode = color
             dialog.dismiss()
-            G6Widgets.renderAll(this)
-            recreate()
+            restartApp()
         }
         val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         modes.addView(action("BLUR", !BackdropBlur.colorMode) { choose(false) }, LinearLayout.LayoutParams(0, dp(40), 1f))
@@ -5473,6 +5475,29 @@ class MainActivity : Activity() {
         dialog.window?.setLayout(floatingWindowWidth(), windowH)
         dialog.window?.setDimAmount(0.55f)
         popIn(panel, anchor)
+    }
+
+    /** simplified 201: full restart: save the track, position and queue, release the player, then start a new process (it comes back paused). */
+    private fun restartApp() {
+        try { player?.pause() } catch (_: Exception) { }
+        persistPlaybackState(force = true)
+        persistQueueState()
+        handler.removeCallbacks(ticker)
+        try { queueStateExecutor.shutdown(); queueStateExecutor.awaitTermination(1, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Exception) { }
+        getPreferences(MODE_PRIVATE).edit().commit()
+        getSharedPreferences("g6_widgets", MODE_PRIVATE).edit().remove("widget_render_version").commit()   // the widgets are drawn anew in the new look
+        playerListener?.let { l -> try { player?.removeListener(l) } catch (_: Exception) { } }
+        playerListener = null
+        player = null
+        currentIndex = -1   // nothing may be saved again from here on (the player is gone, its position would read 0)
+        PlaybackKeepAliveService.setPlaybackStoppedCallback { }   // the normal "closed" path would close the window instead of restarting it
+        try { startService(Intent(this, PlaybackKeepAliveService::class.java).setAction(PlaybackKeepAliveService.ACTION_EXIT)) } catch (_: Exception) { }
+        try { G6Widgets.renderAll(this) } catch (_: Exception) { }
+        val app = applicationContext
+        handler.postDelayed({
+            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            Runtime.getRuntime().exit(0)
+        }, 800L)
     }
 
     /** Album -> Now Playing (tapping the mini player, Back, play actions): a quick fade (Hifi 2.15; the sideways slide and the swipe gesture are gone). */

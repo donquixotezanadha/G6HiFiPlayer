@@ -1741,3 +1741,6 @@ Color background calmer again: chroma kept 40% (light) / 37% (dark).
 
 ## Hifi 3.0 Simplified 200 (versionCode 613)
 Color background: chroma kept 50% (light) / 46% (dark), the middle of 198 and 199.
+
+## Hifi 3.0 Simplified 201 (versionCode 614)
+Auto light/dark waits only while the main cover moves (else 60 ms), fade 220 ms. Blur/Color change = restartApp(): state saved, player released, new process, comes back paused.
