@@ -1795,3 +1795,6 @@ Auto next album: slideInNew now waits for the cover change to land and the pictu
 
 ## Hifi Simplified Classic 29 (versionCode 605)
 Strict auto close ported from Classic 133 (AlarmManager exact alarm + Handler).
+
+## Hifi Simplified Classic 30 - no auto close log line (versionCode 607)
+AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
