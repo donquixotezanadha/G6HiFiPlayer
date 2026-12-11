@@ -2335,6 +2335,7 @@ class MainActivity : Activity() {
     private class DragAlbum(val indices: List<Int>, val key: String, val name: String, val artist: String)
     private var dragAlbum: DragAlbum? = null
     private var dropAccepted = false
+    private var pendingDrop: (() -> Unit)? = null
 
     /** simplified 109: the drop zone of a lifted album cover: the full queue window when it is open, else the queue box of Now Playing (from its outline top down to the mini bar). */
     private fun queueDropZone(y: Float): Boolean {
@@ -2359,12 +2360,12 @@ class MainActivity : Activity() {
                     if (d != null && queueDropZone(ev.y)) {
                         dropAccepted = true
                         // simplified 110: nothing waits in the queue: the album plays at once; otherwise it is added at the end
-                        if (playbackQueue.isEmpty() || playbackOrder.size <= 1) playTrackAt(d.indices.first(), true, d.indices, true)   // simplified 151: only the playing track in the list (no Clear shown) = it is replaced by the dropped album, which starts at once
+                        if (playbackQueue.isEmpty() || playbackOrder.size <= 1) pendingDrop = { playTrackAt(d.indices.first(), true, d.indices, true) }   // simplified 203: played when the drag has ended (the lifted cover is back first), so the colour sweep and all other motion run on a still screen // simplified 151: only the playing track in the list (no Clear shown) = it is replaced by the dropped album, which starts at once
                         else addAlbumToQueue(d.indices, d.key, "", d.name, d.artist)
                         true
                     } else false
                 }
-                android.view.DragEvent.ACTION_DRAG_ENDED -> { queueMiniHost?.alpha = 1f; dragAlbum = null; albumStripCovers?.putBack(); true }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> { queueMiniHost?.alpha = 1f; dragAlbum = null; albumStripCovers?.putBack(); pendingDrop?.let { pendingDrop = null; handler.post(it) }; true }
                 else -> true
             }
         }
@@ -3759,6 +3760,7 @@ class MainActivity : Activity() {
                     updateAlbumPlayingMarks(try { exo.isPlaying } catch (_: Exception) { false })
                     val activeTrack = tracks.getOrNull(currentIndex) ?: return
                     notificationDismissed = false
+                    earlyCoverSweep(activeTrack)
                     titleView.text = activeTrack.title
                     artistView.text = activeTrack.artist
                     albumView.text = activeTrack.album
@@ -3890,6 +3892,7 @@ class MainActivity : Activity() {
         persistQueueState()
         currentIndex = index
         notificationDismissed = false
+        earlyCoverSweep(tracks[index])
         if (::queueRows.isInitialized) renderQueueRows()
         val track = tracks[index]
         pendingAutoplay = autoplay
@@ -4360,6 +4363,14 @@ class MainActivity : Activity() {
      * [provisional] = a low-resolution stand-in (library thumbnail) shown while the full cover decodes.
      * It must not trigger a notification/widget refresh; the real cover does that when it arrives.
      */
+    /** simplified 203: called at the very start of a track change, from a cover that is already cached: colour + Light/Dark switch first, so queue, covers and sweep all start on the same frame. */
+    private fun earlyCoverSweep(t: Track) {
+        if (currentPage != "player") return
+        val key = t.uri.toString()
+        val bmp = playerArtworkCache.get(key)?.takeIf { !it.isRecycled } ?: return
+        wipeToCover(bmp) { applyPlayerArtwork(bmp, false, key) }
+    }
+
     private fun showPlayerArtwork(bitmap: android.graphics.Bitmap?, provisional: Boolean = false, key: String? = null) {
         if (bitmap != null && !isFinishing && wipeToCover(bitmap) { applyPlayerArtwork(bitmap, provisional, key) }) return
         applyPlayerArtwork(bitmap, provisional, key)
@@ -4370,7 +4381,7 @@ class MainActivity : Activity() {
      * left with a soft edge. The sweep takes the place of the cover slide. False = no colour change (or not a moment for it): the normal path runs.
      */
     private fun wipeToCover(bitmap: android.graphics.Bitmap, show: () -> Unit): Boolean {
-        if (themeAnimating || isDestroyed || startupSplashView?.parent != null || dragAlbum != null || darkBackdropBitmap == null) return false
+        if (themeAnimating || isDestroyed || startupSplashView?.parent != null || darkBackdropBitmap == null) return false
         if (darkBackdropSource?.get() === bitmap) return false
         val decor = window.decorView as? android.view.ViewGroup ?: return false
         val w = decor.width; val h = decor.height
@@ -4398,10 +4409,10 @@ class MainActivity : Activity() {
             themeAnimating = false
             adaptThemeToCover()   // another song may have arrived during the sweep
         }
-        // posted: the screen is not rebuilt in the middle of the player callback that brought the cover
-        handler.post {
-            if (isFinishing || isDestroyed) { endSweep(); return@post }
+        // simplified 203: everything that changes colour happens now, at the start of the event (before the queue / covers are drawn); the rest of the event then runs on the new screen
+        run {
             if (newLight != lightTheme) setLightTheme(newLight)
+            else if (tabsPaletteDirty && currentPage == "player") retintPages(1)
             decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     decor.viewTreeObserver.removeOnPreDrawListener(this)
@@ -4409,7 +4420,7 @@ class MainActivity : Activity() {
                     started = true
                     overlay.postOnAnimation {
                         android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                            duration = 380L
+                            duration = 420L
                             interpolator = COVER_EASE
                             addUpdateListener { overlay.progress = it.animatedValue as Float; overlay.invalidate() }
                             addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { endSweep() } })

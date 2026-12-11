@@ -1747,3 +1747,5 @@ Auto light/dark waits only while the main cover moves (else 60 ms), fade 220 ms.
 
 ## Hifi 3.0 Simplified 202 (versionCode 615)
 Page colour or light/dark change = old screen picture swept right to left (380 ms, soft edge 56dp Color / 120dp Blur), replaces the cover slide; same colour = cover slide as before. wipeToCover/WipeView.
+
+- Hifi 3.0 simplified 203 (vc 616): colour/Light-Dark change + sweep decided at the START of a track change (earlyCoverSweep, from cached cover) before queue/covers render; rebuild is synchronous; drag-drop album plays after DRAG_ENDED; retint no longer waits 900 ms.
