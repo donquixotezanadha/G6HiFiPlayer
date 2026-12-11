@@ -3472,7 +3472,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(if (nested) 18 else 8), dp(8), dp(8), dp(8))
+            setPadding(dp(if (nested) 18 else 8), dp(6), dp(8), dp(6))   // classic 25: album list rows -4dp (padding 8 -> 6dp)
             themed { setRowHighlight(this, if (entry.index == currentIndex) selectedHighlight() else Color.TRANSPARENT) }
             isClickable = true
             isFocusable = true
@@ -4995,7 +4995,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(22), dp(5), dp(13), dp(5))   // classic 3: the x box is 8dp wider than its picture, so the row gap is 8dp less on the right; simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
+                setPadding(dp(22), dp(3), dp(13), dp(3))   // classic 25: row height -4dp (padding 5 -> 3dp), highlight and ripple shrink with it; classic 3: the x box is 8dp wider than its picture, so the row gap is 8dp less on the right; simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
                 isClickable = true
                 isFocusable = true
                 rowRipple(insetDp = 22, fade = true)   // simplified 169: the ripple fades left and right like the highlight
