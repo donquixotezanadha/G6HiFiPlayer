@@ -1738,3 +1738,6 @@ Color background calmer: chroma kept 60% (light) / 55% (dark), same brightness. 
 
 ## Hifi 3.0 Simplified 199 (versionCode 612)
 Color background calmer again: chroma kept 40% (light) / 37% (dark).
+
+## Hifi 3.0 Simplified 200 (versionCode 613)
+Color background: chroma kept 50% (light) / 46% (dark), the middle of 198 and 199.
