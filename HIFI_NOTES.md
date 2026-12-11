@@ -1729,3 +1729,6 @@ AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
 
 ## Hifi 3.0 Simplified 196 (versionCode 609)
 Background choice BLUR / COLOR in the three-dots window (pref color_mode, default Blur). Color: BackdropBlur.surfaceColor = accent hue, soft (light) / dark (dark), neutral for grey covers; no blur, no top ease; mini bar + album window = floatingColor; play box/progress stand-out guard; widgets follow. Switching = recreate() (playback keeps running).
+
+## Hifi 3.0 Simplified 197 (versionCode 610)
+Queue list redrawn when a reloaded screen re-attaches to the running player; Color mode: mini bar fill = page colour again (looks transparent).

@@ -883,7 +883,7 @@ class MainActivity : Activity() {
         queueContentStageRef = contentStage
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBarBackdrop() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, queueHostHeight(), Gravity.BOTTOM)) }
-        barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable().also { it.windowColor = { floatingColor() } }; visibility = View.GONE }   // simplified 96
+        barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable(); visibility = View.GONE }   // simplified 96
         // simplified 104: the mini player is not on the screen any more (hidden since 98); the bar and its panel live in the stage, above the full queue page (see below)
         // simplified 98: the album window (above the queue, under the bar): scrim (a tap outside closes), the window: backdrop fill + scroll with the album page + the 1.5dp outline
         run {
@@ -2880,6 +2880,8 @@ class MainActivity : Activity() {
                 attachPlaybackListener(live, activeTrack)
                 showMetadata(activeTrack.uri, activeTrack)
                 loadArtwork(activeTrack)
+                if (::queueRows.isInitialized) renderQueueRows()   // simplified 197: a reloaded screen takes over the running player: the queue list has to be drawn again
+                updateAlbumStrip()
                 syncPlaybackIcon(live.isPlaying)
                 if (prepared) {
                     durationMs = live.duration.takeIf { it > 0L && it <= Int.MAX_VALUE }?.toInt() ?: 0
