@@ -1744,3 +1744,6 @@ Color background: chroma kept 50% (light) / 46% (dark), the middle of 198 and 19
 
 ## Hifi 3.0 Simplified 201 (versionCode 614)
 Auto light/dark waits only while the main cover moves (else 60 ms), fade 220 ms. Blur/Color change = restartApp(): state saved, player released, new process, comes back paused.
+
+## Hifi 3.0 Simplified 202 (versionCode 615)
+Page colour or light/dark change = old screen picture swept right to left (380 ms, soft edge 56dp Color / 120dp Blur), replaces the cover slide; same colour = cover slide as before. wipeToCover/WipeView.
