@@ -1789,3 +1789,6 @@ The big "NO MUSIC PLAYING" placeholder text is empty; only "Nothing playing" sta
 
 ## Hifi Simplified Classic 27 - smoother animation timing (versionCode 603)
 Animation timing pass (floating windows untouched). One curve SOFT_LAND (0.2,0.8,0.2,1). Cover change: 2->1 480ms, 3->2 600ms, 4->3 700ms; queue glide 480ms; queue slide-in 360ms/row, step 30; new covers 600ms; splash ~1.2s; clear/remove/play box/mini bar/press/theme shorter; auto theme change waits for the cover to land.
+
+## Hifi Simplified Classic 28 (versionCode 604)
+Auto next album: slideInNew now waits for the cover change to land and the picture to load (before it ran hidden behind it). Cover change calmer: COVER_EASE (0.3,0.4,0.2,1), main 700ms, third 820, fourth 940; leaving cover fades by 1-t*t; queue glide = same 700ms/curve. Not in Simplified yet (port after Classic is confirmed).
