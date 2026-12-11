@@ -1735,3 +1735,6 @@ Queue list redrawn when a reloaded screen re-attaches to the running player; Col
 
 ## Hifi 3.0 Simplified 198 (versionCode 611)
 Color background calmer: chroma kept 60% (light) / 55% (dark), same brightness. Accent of buttons / progress and the Blur mode unchanged.
+
+## Hifi 3.0 Simplified 199 (versionCode 612)
+Color background calmer again: chroma kept 40% (light) / 37% (dark).

@@ -28,7 +28,7 @@ internal object BackdropBlur {
         val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
         // simplified 198: calmer: pulled towards the grey of the same brightness (without the blurred cover the plain colour looked too vivid)
         val grey = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
-        val keep = if (light) 0.60f else 0.55f
+        val keep = if (light) 0.40f else 0.37f
         fun soft(v: Int) = (grey + (v - grey) * keep).toInt().coerceIn(0, 255)
         return android.graphics.Color.rgb(soft(android.graphics.Color.red(c)), soft(android.graphics.Color.green(c)), soft(android.graphics.Color.blue(c)))
     }
