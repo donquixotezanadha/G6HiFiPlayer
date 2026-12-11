@@ -1990,7 +1990,38 @@ class MainActivity : Activity() {
         // simplified 159: the cover moves when the song changes (swipe left with a finger, or the next song starts by itself): the main cover leaves to the left, the next cover grows into its place
         var hasNext = false
         var next2Bitmap: android.graphics.Bitmap? = null   // simplified 161: the song after the next one: it slides in while the second cover takes the main place
+            set(value) { field = value; invalidate() }
         var next2HiRes = false
+            set(value) { field = value; invalidate() }
+        var next3Bitmap: android.graphics.Bitmap? = null   // classic 15: the fourth song (slides in from the right when the song changes)
+            set(value) { field = value; invalidate() }
+        var next3HiRes = false
+            set(value) { field = value; invalidate() }
+        // classic 20: songs added to the end when only 0-2 are waiting (the next album queued by itself): their covers slide in from the right edge one after the other
+        private var entrySlot = 99
+        private var entryT = 1f
+        private var entryAnim: android.animation.ValueAnimator? = null
+        fun slideInNew(fromSlot: Int) {
+            entrySlot = fromSlot; entryT = 0f
+            entryAnim?.cancel()
+            entryAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 700
+                addUpdateListener { entryT = it.animatedValue as Float; invalidate() }
+                start()
+            }
+            invalidate()
+        }
+        private fun entryShift(i: Int, base: Float, w: Float): Float {
+            if (i < entrySlot || entryT >= 1f || base >= w) return 0f
+            val lag = (i - entrySlot) * 0.18f
+            val p = ((entryT - lag) / (1f - lag)).coerceIn(0f, 1f)
+            val e = 1f - (1f - p) * (1f - p)
+            return (w - base) * (1f - e)
+        }
+        private var snapIn3: android.graphics.Bitmap? = null
+        private var snapIn3Hi = false
+        private var seenNext3: android.graphics.Bitmap? = null
+        private var seenNext3Hi = false
         private var snapIn2: android.graphics.Bitmap? = null
         private var snapIn2Hi = false
         private var seenNext2: android.graphics.Bitmap? = null
@@ -2026,6 +2057,7 @@ class MainActivity : Activity() {
             val i = seenNext?.takeIf { !it.isRecycled } ?: return false
             snapOut = o; snapIn = i; snapOutHi = seenMainHi; snapInHi = seenNextHi
             snapIn2 = seenNext2?.takeIf { !it.isRecycled }; snapIn2Hi = seenNext2Hi
+            snapIn3 = seenNext3?.takeIf { !it.isRecycled }; snapIn3Hi = seenNext3Hi
             return true
         }
         private fun finishRun() {
@@ -2108,33 +2140,39 @@ class MainActivity : Activity() {
             val areaTop = limitTop + 12f * d
             val areaBottom = titleTop - 12f * d
             val availH = areaBottom - areaTop
-            val availW = w - 2f * 22f * d
+            val availW = w   // classic 14: the playing cover sits at the very left edge
             if (availH < 40f * d || availW <= 0f) return
             // simplified 144: always a SQUARE (the picture is cropped in the middle, like every other cover), as big as the room allows
             // simplified 148: the main cover sits at the left; the next cover (0.9 size, centred on the same line) shows 0.27 of a cover width at its right
-            val side = minOf(availW / 1.27f, availH)
-            val left = 22f * d; val top = areaTop + (availH - side) / 2f
+            val side = minOf(availH, availW * 0.72f)   // classic 14: the rest of the width (>= 28%) is split in two slots for the next two songs
+            val left = 22f * d; val top = areaTop + (availH - side) / 2f   // classic 23: the whole row sits 22dp from the left edge again (level with the title)
+
             dstRect.set(left, top, left + side, top + side)
             val r = 0f   // simplified 157: flat cover (square corners)
-            hitRect.set(left, top, left + 1.27f * side, top + side)
-            travelPx = side * 0.8f
+            hitRect.set(left, top, w, top + side)
+            travelPx = side + left
             val so = snapOut; val si = snapIn
+            // classic 15: the next songs sit SIDE BY SIDE (equal size, no stacking among them); only the playing cover lies on top of the first of them
+            val cn = side * 0.9f   // classic 16: every next cover keeps the size of the old second cover (0.9 of the main one)
+            val cTop = top + (side - cn) / 2f
+            val c2L = left + side + (w - left - side) / 2f - cn; val pitch = cn + 1f * d   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
+            fun slot(i: Int, shift: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable) {
+                val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
+                val l = c2L + pitch * i + shift
+                tmpRect.set(l, cTop, l + cn, cTop + cn)
+                val q = minOf(b.width, b.height); tmpSrc.set((b.width - q) / 2, (b.height - q) / 2, (b.width - q) / 2 + q, (b.height - q) / 2 + q)
+                canvas.drawBitmap(b, tmpSrc, tmpRect, bitmapPaint)
+                if (hi) { badge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); badge.draw(canvas) }
+                canvas.drawRect(tmpRect, scrimPaint)
+            }
             if (animT > 0f && si != null && !si.isRecycled) {
                 val t = animT
-                val nsz = side * 0.9f; val nR = left + 1.27f * side; val nT = top + (side - nsz) / 2f
-                // the third song comes in behind the second: from the right (small, faint) to the next place
-                snapIn2?.takeIf { !it.isRecycled }?.let { b3 ->
-                    val s3 = side * (0.8f + 0.1f * t); val r3 = nR + 0.12f * side * (1f - t)
-                    val t3 = top + (side - s3) / 2f
-                    tmpRect.set(r3 - s3, t3, r3, t3 + s3)
-                    val q3 = minOf(b3.width, b3.height); tmpSrc.set((b3.width - q3) / 2, (b3.height - q3) / 2, (b3.width - q3) / 2 + q3, (b3.height - q3) / 2 + q3)
-                    animPaint.alpha = (255 * t).toInt()
-                    canvas.drawBitmap(b3, tmpSrc, tmpRect, animPaint); animPaint.alpha = 255
-                    if (snapIn2Hi) { inBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); inBadge.setAlpha((255 * t).toInt()); inBadge.draw(canvas); inBadge.setAlpha(255) }
-                    scrimPaint.alpha = (0x66 * t).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
-                }
-                // incoming (the old next cover): from its small place to the main place
-                tmpRect.set(nR - nsz + (left - (nR - nsz)) * t, nT + (top - nT) * t, nR + ((left + side) - nR) * t, nT + nsz + ((top + side) - (nT + nsz)) * t)
+                // 4 -> 3: the fourth song slides in from the right; 3 -> 2: the third slides left into the second place (same size)
+                slot(2, -pitch * (t * (0.5f + 0.5f * t)), snapIn3, snapIn3Hi, nextBadge)   // classic 17: the fourth cover moves left with the others (16 moved it the wrong way: it ended off-screen)
+                slot(1, -pitch * (t * (0.6f + 0.4f * t)), snapIn2, snapIn2Hi, outBadge)   // classic 18: 3 -> 2 a little slower than 2 -> 1, 4 -> 3 slower still (a real sliding feel)
+                // 2 -> 1: the second cover grows into the main place
+                val sl = c2L; val sr = c2L + cn
+                tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
                 val iq = minOf(si.width, si.height); tmpSrc.set((si.width - iq) / 2, (si.height - iq) / 2, (si.width - iq) / 2 + iq, (si.height - iq) / 2 + iq)
                 canvas.drawBitmap(si, tmpSrc, tmpRect, animPaint)
                 if (snapInHi) { inBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); inBadge.draw(canvas) }
@@ -2146,30 +2184,14 @@ class MainActivity : Activity() {
                     tmpRect.set(left + dxo, top, left + side + dxo, top + side)
                     animPaint.alpha = (255 * (1f - t)).toInt()
                     canvas.drawBitmap(so, tmpSrc, tmpRect, animPaint); animPaint.alpha = 255
-                    if (snapOutHi) { outBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); outBadge.setAlpha((255 * (1f - t)).toInt()); outBadge.draw(canvas) }
+                    if (snapOutHi) { outBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); outBadge.setAlpha((255 * (1f - t)).toInt()); outBadge.draw(canvas); outBadge.setAlpha(255) }
                 }
                 return
             }
-            seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes; seenNext2 = next2Bitmap; seenNext2Hi = next2HiRes
-            nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { nb ->
-                val ns = side * 0.9f
-                val nRight = left + 1.27f * side
-                val nTop = top + (side - ns) / 2f
-                nextRect.set(nRight - ns, nTop, nRight, nTop + ns)
-                val nq = minOf(nb.width, nb.height)
-                val nsx = (nb.width - nq) / 2; val nsy = (nb.height - nq) / 2
-                nextSrc.set(nsx, nsy, nsx + nq, nsy + nq)
-                val sv = canvas.save()
-                clipPath.reset(); clipPath.addRoundRect(nextRect, r, r, android.graphics.Path.Direction.CW)
-                canvas.clipPath(clipPath)
-                canvas.drawBitmap(nb, nextSrc, nextRect, bitmapPaint)
-                if (nextHiRes) {   // simplified 175: the Hi-Res logo is drawn BEFORE the dim, so it is dimmed like the cover
-                    nextBadge.setBounds(nextRect.left.toInt(), nextRect.top.toInt(), nextRect.right.toInt(), nextRect.bottom.toInt())
-                    nextBadge.draw(canvas)
-                }
-                canvas.drawRect(nextRect, scrimPaint)
-                canvas.restoreToCount(sv)
-            }
+            seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes; seenNext2 = next2Bitmap; seenNext2Hi = next2HiRes; seenNext3 = next3Bitmap; seenNext3Hi = next3HiRes
+            slot(2, entryShift(2, c2L + pitch * 2, w), next3Bitmap, next3HiRes, inBadge)
+            slot(1, entryShift(1, c2L + pitch, w), next2Bitmap, next2HiRes, outBadge)
+            slot(0, entryShift(0, c2L, w), nextBitmap, nextHiRes, nextBadge)
             val sq = minOf(bmp.width, bmp.height)
             val sx = (bmp.width - sq) / 2; val sy = (bmp.height - sq) / 2
             srcSquare.set(sx, sy, sx + sq, sy + sq)
@@ -2316,9 +2338,10 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(69)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
+        private val pitch = dp(63)        // classic 24: gap between the albums 6dp (cover 57 + 6)
+        private val pitchOld = dp(69)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
         private val coverW = dp(57)   // simplified 113: mini bar +10% again (covers 52 -> 57dp, bar 81 -> 89dp)
-        private val fadeLen = dp(20)   // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
+        private val fadeLen = 0   // classic 22: NO fade at the right any more, the covers run to the screen edge and leave it like the cover on top. (was dp(20)) // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
         private var count = 0
         private var factory: ((Int) -> View)? = null
         private val live = java.util.TreeMap<Int, View>()   // simplified 93: only the covers near the screen exist (the row holds ALL albums)
@@ -2386,8 +2409,8 @@ class MainActivity : Activity() {
             skipTile = false
             val end = w
             // a smooth (ease in / ease out) fade instead of a straight ramp
-            maskPaint.shader = android.graphics.LinearGradient(end - fadeLen, 0f, end, 0f, intArrayOf(-1, 0xD7FFFFFF.toInt(), 0x80FFFFFF.toInt(), 0x28FFFFFF, 0), floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, 0f, w, h, maskPaint)
+            if (fadeLen > 0) maskPaint.shader = android.graphics.LinearGradient(end - fadeLen, 0f, end, 0f, intArrayOf(-1, 0xD7FFFFFF.toInt(), 0x80FFFFFF.toInt(), 0x28FFFFFF, 0), floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            if (fadeLen > 0) canvas.drawRect(0f, 0f, w, h, maskPaint)
             canvas.restoreToCount(layer)
             albumStripMore?.let { m -> if (m.parent === this) super.drawChild(canvas, m, getDrawingTime()) }
         }
@@ -2535,7 +2558,7 @@ class MainActivity : Activity() {
             // simplified 101: the background and the padding are set ONCE; the palette retint (~0.9s after an album change) only recolours the outline (before, it replaced the background and the padding of the
             // box, and the covers vanished visually until a finger moved the row)
             background = RippleDrawable(rippleTint(0x0E), null, shape(0xFFFFFFFF.toInt(), 16))   // simplified 109: the bar has no outline (0dp)
-            setPadding(dp(18), dp(16), dp(18), dp(16))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
+            setPadding(dp(22), dp(16), 0, dp(16))   // classic 23: first album 22dp from the left (level with the title, symmetric with the gaps); classic 22: no right padding, the row reaches the screen edge. after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }
@@ -3388,7 +3411,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(if (nested) 18 else 8), dp(8), dp(8), dp(8))
+            setPadding(dp(if (nested) 18 else 8), dp(6), dp(8), dp(6))   // classic 25: album list rows -4dp (padding 8 -> 6dp)
             themed { setRowHighlight(this, if (entry.index == currentIndex) selectedHighlight() else Color.TRANSPARENT) }
             isClickable = true
             isFocusable = true
@@ -4434,6 +4457,7 @@ class MainActivity : Activity() {
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
     private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
     private var lastNextIndex = -1
+    private val nextCover3Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next3Bitmap = bm } } }
     private val nextCover2Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next2Bitmap = bm } } }
     private var shownCoverIndex = -1
     private fun updateNextCover() {
@@ -4450,6 +4474,16 @@ class MainActivity : Activity() {
                 val c3 = bitmapArtworkCache.get(k3)
                 if (c3 != null && !c3.isRecycled) playerCoverView?.next2Bitmap = c3
                 else { playerCoverView?.next2Bitmap = null; loadArtworkInto(nextCover2Probe, third) }
+            }
+        }
+        run {   // classic 15: the fourth song
+            val fourth = if (at >= 0) playbackOrder.getOrNull(at + 3)?.let { tracks.getOrNull(it) } else null
+            playerCoverView?.next3HiRes = ((fourth?.bitDepth) ?: 0) >= 24
+            if (fourth == null) playerCoverView?.next3Bitmap = null
+            else {
+                val c4 = bitmapArtworkCache.get("thumb:" + fourth.uri.toString())
+                if (c4 != null && !c4.isRecycled) playerCoverView?.next3Bitmap = c4
+                else { playerCoverView?.next3Bitmap = null; loadArtworkInto(nextCover3Probe, fourth) }
             }
         }
         lastNextIndex = if (at >= 0) playbackOrder.getOrNull(at + 1) ?: -1 else -1
@@ -4891,7 +4925,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(22), dp(5), dp(22), dp(5))   // simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
+                setPadding(dp(22), dp(3), dp(22), dp(3))   // simplified 190: row height -4dp (5 -> 3dp); simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
                 isClickable = true
                 isFocusable = true
                 rowRipple(insetDp = 22, fade = true)   // simplified 169: the ripple fades left and right like the highlight
@@ -4980,7 +5014,7 @@ class MainActivity : Activity() {
         // simplified 188: what counts is how many songs are still WAITING after the playing one (the list keeps the whole album): 0-2 left = empty slots below the preview
         val waiting = if (prevQ == null) 99 else (prevQ.size - 1 - prevQ.lastIndexOf(currentIndex)).coerceAtLeast(0).let { if (prevQ.lastIndexOf(currentIndex) < 0) 0 else it }
         val firstAdd = prevQ != null && queue.size > prevQ.size && waiting <= 2
-        if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900 }
+        if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900; playerCoverView?.slideInNew(waiting) }   // classic 20: the cover strip slides the new songs in too
         if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
             // simplified 185: the motion starts from a pre-draw hook on the list (the rows are really laid out and on the screen then); it was started inside the render before and got lost
             enterPending = true
