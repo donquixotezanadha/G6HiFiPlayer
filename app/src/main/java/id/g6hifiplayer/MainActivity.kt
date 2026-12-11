@@ -2401,7 +2401,7 @@ class MainActivity : Activity() {
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
         private val pitch = dp(69)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
         private val coverW = dp(57)   // simplified 113: mini bar +10% again (covers 52 -> 57dp, bar 81 -> 89dp)
-        private val fadeLen = dp(20)   // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
+        private val fadeLen = 0   // classic 22: NO fade at the right any more, the covers run to the screen edge and leave it like the cover on top. (was dp(20)) // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
         private var count = 0
         private var factory: ((Int) -> View)? = null
         private val live = java.util.TreeMap<Int, View>()   // simplified 93: only the covers near the screen exist (the row holds ALL albums)
@@ -2469,8 +2469,8 @@ class MainActivity : Activity() {
             skipTile = false
             val end = w
             // a smooth (ease in / ease out) fade instead of a straight ramp
-            maskPaint.shader = android.graphics.LinearGradient(end - fadeLen, 0f, end, 0f, intArrayOf(-1, 0xD7FFFFFF.toInt(), 0x80FFFFFF.toInt(), 0x28FFFFFF, 0), floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, 0f, w, h, maskPaint)
+            if (fadeLen > 0) maskPaint.shader = android.graphics.LinearGradient(end - fadeLen, 0f, end, 0f, intArrayOf(-1, 0xD7FFFFFF.toInt(), 0x80FFFFFF.toInt(), 0x28FFFFFF, 0), floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            if (fadeLen > 0) canvas.drawRect(0f, 0f, w, h, maskPaint)
             canvas.restoreToCount(layer)
             albumStripMore?.let { m -> if (m.parent === this) super.drawChild(canvas, m, getDrawingTime()) }
         }
@@ -2618,7 +2618,7 @@ class MainActivity : Activity() {
             // simplified 101: the background and the padding are set ONCE; the palette retint (~0.9s after an album change) only recolours the outline (before, it replaced the background and the padding of the
             // box, and the covers vanished visually until a finger moved the row)
             background = RippleDrawable(rippleTint(0x0E), null, shape(0xFFFFFFFF.toInt(), 16))   // simplified 109: the bar has no outline (0dp)
-            setPadding(dp(18), dp(16), dp(18), dp(16))   // after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
+            setPadding(dp(18), dp(16), 0, dp(16))   // classic 22: no right padding, the row reaches the screen edge. after the background (the drawable would replace the padding); simplified 103: the row reaches the outline's right edge (16dp), the covers fade out there
             setOnTouchListener { _, _ -> true }   // simplified 95: the box is in front of the queue: its empty area must not pass touches to the rows behind it
             contentDescription = "Albums"   // simplified 93: the Album tab is gone: the box itself has no touch function (only the covers)
         }

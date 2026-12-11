@@ -1771,3 +1771,6 @@ When songs are added with 0-2 still waiting (e.g. next album queued by itself), 
 
 ## Hifi Simplified Classic 21 (versionCode 593)
 Corners = the real Classic values (instead of 2dp): player cr()/shape: 16->10 (windows, Drag an album here, bar panel), 14->9 (buttons), 12->8 (album-window track highlight), 15 kept; widgets: card 14, buttons 17 / pressed 14 / square 8, ripples 10/14, blur pieces 14dp (WIDGET_RENDER_VERSION 263). Search box = dead code (not touched).
+
+## Hifi Simplified Classic 22 (versionCode 594)
+Mini bar cover row: right fade removed (fadeLen 0), right padding 0 so the covers run to the right screen edge and leave it; left side unchanged. Classic 21 = final checkpoint before this.
