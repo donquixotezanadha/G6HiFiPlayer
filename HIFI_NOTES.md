@@ -1777,3 +1777,6 @@ Mini bar cover row: right fade removed (fadeLen 0), right padding 0 so the cover
 
 ## Hifi Simplified Classic 23 (versionCode 595)
 Mini bar: first album 22dp from the left (was 18), gap between albums 12 -> 11dp (pitch 68dp). Top cover row: whole row (cover 1 + next covers) moved to 22dp from the left (level with the title), sizes unchanged; cover 3 is cropped a bit more at the right edge.
+
+## Hifi Simplified Classic 24 (versionCode 596)
+Mini bar album gap 11 -> 6dp (pitch 63dp, cover 57dp).

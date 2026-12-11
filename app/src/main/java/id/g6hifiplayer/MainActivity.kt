@@ -2399,7 +2399,7 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(68)        // classic 23: gap between the albums 12 -> 11dp (was 69)
+        private val pitch = dp(63)        // classic 24: gap between the albums 6dp (cover 57 + 6)
         private val pitchOld = dp(69)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
         private val coverW = dp(57)   // simplified 113: mini bar +10% again (covers 52 -> 57dp, bar 81 -> 89dp)
         private val fadeLen = 0   // classic 22: NO fade at the right any more, the covers run to the screen edge and leave it like the cover on top. (was dp(20)) // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
