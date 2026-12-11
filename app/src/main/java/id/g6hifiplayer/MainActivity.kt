@@ -64,6 +64,10 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
 
+private const val COVER_RUN_MS = 700L
+/** animation pass: fast start, long soft landing before the target (one curve for all movements). */
+private val SOFT_LAND = android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
+
 class MainActivity : Activity() {
     private data class Track(val uri: Uri, val title: String, val artist: String, val album: String, val coverUri: Uri?, val trackNumber: Int = Int.MAX_VALUE,
                                   /** Build 2.4: year from the ID tag. null = not read yet (library saved by an older build), "" = the file has none. */
@@ -449,14 +453,14 @@ class MainActivity : Activity() {
             queueRows.viewTreeObserver.removeOnPreDrawListener(this)
             val w = resources.displayMetrics.widthPixels.toFloat()
             val from = (queuePlayingMarks.size - enterFresh).coerceAtLeast(0)
-            val step = minOf(45L, 450L / queuePlayingMarks.drop(from).take(14).size.coerceAtLeast(1))
+            val step = minOf(30L, 300L / queuePlayingMarks.drop(from).take(14).size.coerceAtLeast(1))
             queuePlayingMarks.forEachIndexed { i0, m ->
                 if (i0 < from) return@forEachIndexed
                 val i = i0 - from
                 val d = minOf(i, 14) * step
                 if (i < 14) m.row.translationX = w
                 m.row.alpha = 0f
-                m.row.animate().translationX(0f).alpha(1f).setStartDelay(d).setDuration(280).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+                m.row.animate().translationX(0f).alpha(1f).setStartDelay(d).setDuration(360).setInterpolator(SOFT_LAND).start()
             }
             return true
         }
@@ -469,9 +473,9 @@ class MainActivity : Activity() {
         val rows = if (::queueRows.isInitialized) (0 until queueRows.childCount).map { queueRows.getChildAt(it) }.filter { it.tag != "emptyHint" } else emptyList()
         if (rows.isEmpty()) { clearQueueDone(); return }
         clearAnimating = true
-        val step = minOf(45L, 450L / rows.size)
-        rows.forEachIndexed { i, r -> r.animate().translationX(queueRows.width.toFloat()).alpha(0f).setStartDelay(i * step).setDuration(220).setInterpolator(android.view.animation.AccelerateInterpolator()).start() }
-        handler.postDelayed({ clearAnimating = false; clearQueueDone() }, (rows.size - 1) * step + 240)
+        val step = minOf(30L, 250L / rows.size)
+        rows.forEachIndexed { i, r -> r.animate().translationX(queueRows.width.toFloat()).alpha(0f).setStartDelay(i * step).setDuration(180).setInterpolator(SOFT_LAND).start() }
+        handler.postDelayed({ clearAnimating = false; clearQueueDone() }, (rows.size - 1) * step + 200)
     }
 
     private fun clearQueueDone() {
@@ -973,18 +977,18 @@ class MainActivity : Activity() {
                             val ease = android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f)
                             splashLogo?.animate()
                                 ?.alpha(0f)
-                                ?.setDuration(440L)
+                                ?.setDuration(300L)
                                 ?.setInterpolator(ease)
                                 ?.start()
                             splash.animate()
                                 .alpha(0f)
-                                .setStartDelay(120L)
-                                .setDuration(560L)
+                                .setStartDelay(80L)
+                                .setDuration(420L)
                                 .setInterpolator(ease)
                                 .withEndAction { if (splash.parent === stage) stage.removeView(splash); startupSplashView = null }
                                 .start()
                         }
-                    }, 1500L)
+                    }, 700L)
                     return true
                 }
             })
@@ -1761,12 +1765,12 @@ class MainActivity : Activity() {
         setLightTheme(enabled)
         themeIconView?.let { icon ->
             icon.rotation = -200f; icon.scaleX = 0.3f; icon.scaleY = 0.3f
-            icon.animate().rotation(0f).scaleX(1f).scaleY(1f).setStartDelay(100).setDuration(360)
-                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+            icon.animate().rotation(0f).scaleX(1f).scaleY(1f).setStartDelay(70).setDuration(260)
+                .setInterpolator(SOFT_LAND).start()
         }
         val anim = android.animation.ValueAnimator.ofFloat(0f, maxR)
-        anim.duration = 440
-        anim.interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+        anim.duration = 320
+        anim.interpolator = SOFT_LAND
         anim.addUpdateListener { overlay.radius = it.animatedValue as Float; overlay.invalidate() }
         anim.addListener(object : android.animation.AnimatorListenerAdapter() {
             private fun finish() {
@@ -1851,7 +1855,7 @@ class MainActivity : Activity() {
             themeSwitchPending = false
             val now = coverWantsLight() ?: return@postDelayed
             if (!isFinishing && !themeAnimating && now != lightTheme) crossfadeTheme(now)
-        }, 260L)
+        }, COVER_RUN_MS + 20L)
     }
 
     /** Hifi 3.0 simplified 2: the old screen stays on top as a picture while the new theme is built underneath, then fades out (260 ms). */
@@ -1872,7 +1876,7 @@ class MainActivity : Activity() {
             decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     decor.viewTreeObserver.removeOnPreDrawListener(this)
-                    overlay.animate().alpha(0f).setStartDelay(60L).setDuration(340L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f))
+                    overlay.animate().alpha(0f).setStartDelay(30L).setDuration(260L).setInterpolator(SOFT_LAND)
                         .withEndAction { decor.removeView(overlay); shot.recycle(); themeAnimating = false }
                         .start()
                     return true
@@ -2013,8 +2017,8 @@ class MainActivity : Activity() {
             val to = if (playing) 1f else 0f
             if (!inited || !isAttachedToWindow) { inited = true; progress = to; invalidate(); return }
             anim = android.animation.ValueAnimator.ofFloat(progress, to).apply {
-                duration = 380
-                interpolator = android.view.animation.DecelerateInterpolator()
+                duration = 260
+                interpolator = SOFT_LAND
                 addUpdateListener { progress = it.animatedValue as Float; invalidate() }
                 start()
             }
@@ -2066,7 +2070,8 @@ class MainActivity : Activity() {
             entrySlot = fromSlot; entryT = 0f
             entryAnim?.cancel()
             entryAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 700
+                duration = 600
+                interpolator = android.view.animation.LinearInterpolator()
                 addUpdateListener { entryT = it.animatedValue as Float; invalidate() }
                 start()
             }
@@ -2076,7 +2081,7 @@ class MainActivity : Activity() {
             if (i < entrySlot || entryT >= 1f || base >= w) return 0f
             val lag = (i - entrySlot) * 0.18f
             val p = ((entryT - lag) / (1f - lag)).coerceIn(0f, 1f)
-            val e = 1f - (1f - p) * (1f - p)
+            val e = SOFT_LAND.getInterpolation(p)
             return (w - base) * (1f - e)
         }
         private var snapIn3: android.graphics.Bitmap? = null
@@ -2132,7 +2137,7 @@ class MainActivity : Activity() {
             runAnim?.cancel()
             runAnim = android.animation.ValueAnimator.ofFloat(animT, target).apply {
                 duration = ms
-                interpolator = android.view.animation.DecelerateInterpolator()
+                interpolator = android.view.animation.LinearInterpolator()   // the clock is linear, every cover eases by its own duration
                 addUpdateListener { animT = it.animatedValue as Float; invalidate() }
                 addListener(object : android.animation.AnimatorListenerAdapter() {
                     private var cancelled = false
@@ -2147,7 +2152,7 @@ class MainActivity : Activity() {
             if (!isShown || animT > 0f || holdActive || dragging) return
             if (!snapshot()) return
             animT = 0.001f
-            runTo(1f, 480L) { finishRun() }
+            runTo(1f, COVER_RUN_MS) { finishRun() }
         }
         fun swipeBegin(rawX: Float) { downX = rawX; dragging = false; runAnim?.cancel() }
         fun swipeEvent(ev: android.view.MotionEvent) {
@@ -2227,10 +2232,12 @@ class MainActivity : Activity() {
                 canvas.drawRect(tmpRect, scrimPaint)
             }
             if (animT > 0f && si != null && !si.isRecycled) {
-                val t = animT
+                // 2 -> 1 (and the leaving cover) land first, 3 -> 2 later, 4 -> 3 last: the covers visibly push along even when they are the same picture
+                fun ease(ms: Float): Float = if (dragging) animT else SOFT_LAND.getInterpolation((animT * COVER_RUN_MS / ms).coerceIn(0f, 1f))
+                val t = ease(480f)
                 // 4 -> 3: the fourth song slides in from the right; 3 -> 2: the third slides left into the second place (same size)
-                slot(2, -pitch * (t * (0.5f + 0.5f * t)), snapIn3, snapIn3Hi, nextBadge)   // classic 17: the fourth cover moves left with the others (16 moved it the wrong way: it ended off-screen)
-                slot(1, -pitch * (t * (0.6f + 0.4f * t)), snapIn2, snapIn2Hi, outBadge)   // classic 18: 3 -> 2 a little slower than 2 -> 1, 4 -> 3 slower still (a real sliding feel)
+                slot(2, -pitch * ease(COVER_RUN_MS.toFloat()), snapIn3, snapIn3Hi, nextBadge)   // classic 17: the fourth cover moves left with the others (16 moved it the wrong way: it ended off-screen)
+                slot(1, -pitch * ease(600f), snapIn2, snapIn2Hi, outBadge)   // classic 18: 3 -> 2 a little slower than 2 -> 1, 4 -> 3 slower still (a real sliding feel)
                 // 2 -> 1: the second cover grows into the main place
                 val sl = c2L; val sr = c2L + cn
                 tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
@@ -2430,7 +2437,7 @@ class MainActivity : Activity() {
             hideAnim?.cancel()
             hiddenIdx = i; hideP = 0f
             hideAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 260L; interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+                duration = 220L; interpolator = SOFT_LAND
                 addUpdateListener { hideP = it.animatedValue as Float; recompute(); place() }
                 start()
             }
@@ -2442,12 +2449,12 @@ class MainActivity : Activity() {
             hideAnim?.cancel()
             val from = hideP
             hideAnim = android.animation.ValueAnimator.ofFloat(from, 0f).apply {
-                duration = 280L; interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+                duration = 220L; interpolator = SOFT_LAND
                 addUpdateListener { hideP = it.animatedValue as Float; recompute(); place() }
                 addListener(object : android.animation.AnimatorListenerAdapter() {
                     override fun onAnimationEnd(a: android.animation.Animator) {
                         val h = hiddenIdx; hiddenIdx = -1; hideP = 0f; recompute(); place()
-                        live[h]?.let { v -> v.alpha = 0f; v.animate().alpha(1f).setDuration(180L).start() }
+                        live[h]?.let { v -> v.alpha = 0f; v.animate().alpha(1f).setDuration(120L).start() }
                     }
                 })
                 start()
@@ -3556,8 +3563,8 @@ class MainActivity : Activity() {
         val from = sv.scrollY
         if (from == target) return
         queueScrollAnim = android.animation.ValueAnimator.ofInt(from, target).apply {
-            duration = (360f + kotlin.math.abs(target - from) * 0.22f).coerceAtMost(760f).toLong()
-            interpolator = android.view.animation.PathInterpolator(0.22f, 0.61f, 0.36f, 1f)
+            duration = 480L
+            interpolator = SOFT_LAND
             addUpdateListener { sv.scrollTo(0, it.animatedValue as Int) }
             start()
         }
@@ -4011,8 +4018,8 @@ class MainActivity : Activity() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.animate().cancel()
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(240)
-                        .setInterpolator(DecelerateInterpolator(1.4f)).start()
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(160)
+                        .setInterpolator(SOFT_LAND).start()
                 }
             }
             false
@@ -5025,10 +5032,10 @@ class MainActivity : Activity() {
                 else if (!rowRemoving) {   // Hifi 2.73 classic 63: only this row
                     // simplified 179: like a notification: the row slides out to the right, then the rows below move up
                     rowRemoving = true
-                    row.animate().translationX(row.width.toFloat()).alpha(0f).setDuration(200).setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+                    row.animate().translationX(row.width.toFloat()).alpha(0f).setDuration(160).setInterpolator(SOFT_LAND).withEndAction {
                         val h0 = row.height
                         android.animation.ValueAnimator.ofInt(h0, 0).apply {
-                            duration = 180
+                            duration = 140; interpolator = SOFT_LAND
                             addUpdateListener { va -> row.layoutParams = row.layoutParams.also { it.height = va.animatedValue as Int } }
                             addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(an: android.animation.Animator) {
                                 rowRemoving = false
@@ -5061,7 +5068,7 @@ class MainActivity : Activity() {
                                 val dx = e.rawX - dx0; val fast = dx / (e.eventTime - t0).coerceAtLeast(1L) > 1.2f
                                 drag = false
                                 if (e.actionMasked == MotionEvent.ACTION_UP && (dx > v.width * 0.35f || (fast && dx > dp(40)))) doRemove()
-                                if (rowRemoving.not()) v.animate().translationX(0f).alpha(1f).setDuration(180).start()
+                                if (rowRemoving.not()) v.animate().translationX(0f).alpha(1f).setDuration(180).setInterpolator(SOFT_LAND).start()
                                 true
                             }
                         }

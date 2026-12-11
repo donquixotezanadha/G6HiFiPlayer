@@ -1786,3 +1786,6 @@ Point 2: row height -4dp: queue rows vertical padding 5 -> 3dp (row ~46 -> ~42dp
 
 ## Hifi Simplified Classic 26 (versionCode 601)
 The big "NO MUSIC PLAYING" placeholder text is empty; only "Nothing playing" stays. Classic 25 = final before this.
+
+## Hifi Simplified Classic 27 - smoother animation timing (versionCode 603)
+Animation timing pass (floating windows untouched). One curve SOFT_LAND (0.2,0.8,0.2,1). Cover change: 2->1 480ms, 3->2 600ms, 4->3 700ms; queue glide 480ms; queue slide-in 360ms/row, step 30; new covers 600ms; splash ~1.2s; clear/remove/play box/mini bar/press/theme shorter; auto theme change waits for the cover to land.
