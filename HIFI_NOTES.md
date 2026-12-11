@@ -1720,3 +1720,6 @@ The big "NO MUSIC PLAYING" placeholder text on an empty Now Playing is empty now
 
 ## Hifi 3.0 Simplified 193 - smoother animation timing (versionCode 602)
 Animation timing pass (floating windows untouched). One curve SOFT_LAND (0.2,0.8,0.2,1). Cover change: 2->1 480ms, 3->2 600ms, 4->3 700ms; queue glide 480ms; queue slide-in 360ms/row, step 30; new covers 600ms; splash ~1.2s; clear/remove/play box/mini bar/press/theme shorter; auto theme change waits for the cover to land.
+
+## Hifi 3.0 Simplified 194 (versionCode 606)
+Ported Classic 28 (next-album covers slide in, calmer cover change, queue glide 700ms) + strict auto close from Classic 133.

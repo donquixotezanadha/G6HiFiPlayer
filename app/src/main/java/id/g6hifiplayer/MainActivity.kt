@@ -64,7 +64,10 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
 
-private const val COVER_RUN_MS = 700L
+private const val COVER_MAIN_MS = 700L   // 2 -> 1, the leaving cover and the queue glide
+private const val COVER_RUN_MS = 940L    // the whole cover change (the last slot lands here)
+/** classic 28: a gentler start than SOFT_LAND for the big cover movement (it was over before the eye caught it). */
+private val COVER_EASE = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
 /** animation pass: fast start, long soft landing before the target (one curve for all movements). */
 private val SOFT_LAND = android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
 
@@ -2017,22 +2020,32 @@ class MainActivity : Activity() {
         private var entrySlot = 99
         private var entryT = 1f
         private var entryAnim: android.animation.ValueAnimator? = null
-        fun slideInNew(fromSlot: Int) {
-            entrySlot = fromSlot; entryT = 0f
-            entryAnim?.cancel()
-            entryAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 600
-                interpolator = android.view.animation.LinearInterpolator()
-                addUpdateListener { entryT = it.animatedValue as Float; invalidate() }
-                start()
+        private var entryTries = 0
+        // classic 28: held off screen until the song-change movement is over (it used to run hidden behind it) and the new picture is loaded
+        private val entryStarter = object : Runnable {
+            override fun run() {
+                val pic = when (entrySlot) { 0 -> nextBitmap; 1 -> next2Bitmap; 2 -> next3Bitmap; else -> null }
+                if ((animT > 0f || holdActive || (entrySlot <= 2 && pic == null)) && entryTries++ < 60) { postDelayed(this, 32L); return }
+                entryAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 750
+                    interpolator = android.view.animation.LinearInterpolator()
+                    addUpdateListener { entryT = it.animatedValue as Float; invalidate() }
+                    start()
+                }
             }
+        }
+        fun slideInNew(fromSlot: Int) {
+            entryAnim?.cancel()
+            removeCallbacks(entryStarter)
+            entrySlot = fromSlot; entryT = 0f; entryTries = 0
+            post(entryStarter)
             invalidate()
         }
         private fun entryShift(i: Int, base: Float, w: Float): Float {
             if (i < entrySlot || entryT >= 1f || base >= w) return 0f
             val lag = (i - entrySlot) * 0.18f
             val p = ((entryT - lag) / (1f - lag)).coerceIn(0f, 1f)
-            val e = SOFT_LAND.getInterpolation(p)
+            val e = COVER_EASE.getInterpolation(p)
             return (w - base) * (1f - e)
         }
         private var snapIn3: android.graphics.Bitmap? = null
@@ -2184,11 +2197,11 @@ class MainActivity : Activity() {
             }
             if (animT > 0f && si != null && !si.isRecycled) {
                 // 2 -> 1 (and the leaving cover) land first, 3 -> 2 later, 4 -> 3 last: the covers visibly push along even when they are the same picture
-                fun ease(ms: Float): Float = if (dragging) animT else SOFT_LAND.getInterpolation((animT * COVER_RUN_MS / ms).coerceIn(0f, 1f))
-                val t = ease(480f)
+                fun ease(ms: Float): Float = if (dragging) animT else COVER_EASE.getInterpolation((animT * COVER_RUN_MS / ms).coerceIn(0f, 1f))
+                val t = ease(COVER_MAIN_MS.toFloat())
                 // 4 -> 3: the fourth song slides in from the right; 3 -> 2: the third slides left into the second place (same size)
                 slot(2, -pitch * ease(COVER_RUN_MS.toFloat()), snapIn3, snapIn3Hi, nextBadge)   // classic 17: the fourth cover moves left with the others (16 moved it the wrong way: it ended off-screen)
-                slot(1, -pitch * ease(600f), snapIn2, snapIn2Hi, outBadge)   // classic 18: 3 -> 2 a little slower than 2 -> 1, 4 -> 3 slower still (a real sliding feel)
+                slot(1, -pitch * ease(820f), snapIn2, snapIn2Hi, outBadge)   // classic 18: 3 -> 2 a little slower than 2 -> 1, 4 -> 3 slower still (a real sliding feel)
                 // 2 -> 1: the second cover grows into the main place
                 val sl = c2L; val sr = c2L + cn
                 tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
@@ -2201,9 +2214,9 @@ class MainActivity : Activity() {
                     val oq = minOf(so.width, so.height); tmpSrc.set((so.width - oq) / 2, (so.height - oq) / 2, (so.width - oq) / 2 + oq, (so.height - oq) / 2 + oq)
                     val dxo = -travelPx * t
                     tmpRect.set(left + dxo, top, left + side + dxo, top + side)
-                    animPaint.alpha = (255 * (1f - t)).toInt()
+                    animPaint.alpha = (255 * (1f - t * t)).toInt()
                     canvas.drawBitmap(so, tmpSrc, tmpRect, animPaint); animPaint.alpha = 255
-                    if (snapOutHi) { outBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); outBadge.setAlpha((255 * (1f - t)).toInt()); outBadge.draw(canvas); outBadge.setAlpha(255) }
+                    if (snapOutHi) { outBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); outBadge.setAlpha((255 * (1f - t * t)).toInt()); outBadge.draw(canvas); outBadge.setAlpha(255) }
                 }
                 return
             }
@@ -3513,8 +3526,8 @@ class MainActivity : Activity() {
         val from = sv.scrollY
         if (from == target) return
         queueScrollAnim = android.animation.ValueAnimator.ofInt(from, target).apply {
-            duration = 480L
-            interpolator = SOFT_LAND
+            duration = COVER_MAIN_MS
+            interpolator = COVER_EASE
             addUpdateListener { sv.scrollTo(0, it.animatedValue as Int) }
             start()
         }
