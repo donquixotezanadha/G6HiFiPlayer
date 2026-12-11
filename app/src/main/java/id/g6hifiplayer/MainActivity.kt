@@ -5316,7 +5316,7 @@ class MainActivity : Activity() {
         c.drawPath(path, paint)
         return android.graphics.drawable.BitmapDrawable(resources, bmp)
     }
-    private fun cr(radiusDp: Int): Float = if (CLASSIC_LOOK && radiusDp > 0) dp(2).toFloat() else dp(radiusDp).toFloat()   // classic 11: every corner is 2dp (about 5%)
+    private fun cr(radiusDp: Int): Float = if (CLASSIC_LOOK && radiusDp > 0) dp(when (radiusDp) { 16 -> 10; 14 -> 9; 12 -> 8; 15 -> 15; else -> minOf(radiusDp, 10) }).toFloat() else dp(radiusDp).toFloat()   // classic 21: the corner values of the real Classic (windows 10, buttons 9, row highlight 8)
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = cr(radius) }
 
     /** Build 2.4: clips a view (an album cover) to rounded corners, whatever its background is. */

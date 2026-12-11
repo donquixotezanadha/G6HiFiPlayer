@@ -1768,3 +1768,6 @@ Gap between the next covers 2dp -> 1dp.
 
 ## Hifi Simplified Classic 20 (versionCode 592)
 When songs are added with 0-2 still waiting (e.g. next album queued by itself), the new next covers slide in from the right edge (700 ms, stagger 0.18 per slot), same trigger as the queue list slide-in (firstAdd).
+
+## Hifi Simplified Classic 21 (versionCode 593)
+Corners = the real Classic values (instead of 2dp): player cr()/shape: 16->10 (windows, Drag an album here, bar panel), 14->9 (buttons), 12->8 (album-window track highlight), 15 kept; widgets: card 14, buttons 17 / pressed 14 / square 8, ripples 10/14, blur pieces 14dp (WIDGET_RENDER_VERSION 263). Search box = dead code (not touched).
