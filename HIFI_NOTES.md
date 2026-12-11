@@ -1792,3 +1792,6 @@ Animation timing pass (floating windows untouched). One curve SOFT_LAND (0.2,0.8
 
 ## Hifi Simplified Classic 28 (versionCode 604)
 Auto next album: slideInNew now waits for the cover change to land and the picture to load (before it ran hidden behind it). Cover change calmer: COVER_EASE (0.3,0.4,0.2,1), main 700ms, third 820, fourth 940; leaving cover fades by 1-t*t; queue glide = same 700ms/curve. Not in Simplified yet (port after Classic is confirmed).
+
+## Hifi Simplified Classic 29 (versionCode 605)
+Strict auto close ported from Classic 133 (AlarmManager exact alarm + Handler).
