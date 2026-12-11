@@ -1723,3 +1723,6 @@ Animation timing pass (floating windows untouched). One curve SOFT_LAND (0.2,0.8
 
 ## Hifi 3.0 Simplified 194 (versionCode 606)
 Ported Classic 28 (next-album covers slide in, calmer cover change, queue glide 700ms) + strict auto close from Classic 133.
+
+## Hifi 3.0 Simplified 195 - no auto close log line (versionCode 608)
+AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.

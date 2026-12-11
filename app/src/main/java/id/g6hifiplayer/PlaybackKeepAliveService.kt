@@ -92,7 +92,6 @@ class PlaybackKeepAliveService : Service() {
         idleCloseArmed = false; idleDeadline = 0L
         mainHandler.removeCallbacks(idleCloseRunnable); clearIdleAlarm()
         if (idleNow() && !wiredNow()) {
-            try { AudioPathLog.add(AudioPathLog.KIND_UNMATCH, "AUTO CLOSE", "Paused on speaker for 3 min", "player closed by itself") } catch (_: Throwable) { }
             stopSessionAndPlayer(stopForGood = true)
         }
     }
