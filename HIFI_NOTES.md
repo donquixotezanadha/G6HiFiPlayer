@@ -1714,3 +1714,6 @@ Ported from Simplified Classic 14-25 (his points 1 and 2): Now Playing cover row
 
 ## Hifi 3.0 Simplified 191 (versionCode 599)
 Three dots (log) level with the title line (translationY follows the title view; no theme icon in this line).
+
+## Hifi 3.0 Simplified 192 (versionCode 600)
+The big "NO MUSIC PLAYING" placeholder text on an empty Now Playing is empty now; only the title "Nothing playing" stays.
