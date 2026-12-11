@@ -105,22 +105,28 @@ object G6Widgets {
 
     // Hifi 3.0 simplified 11: widgets use the same colour rules as the app: veil colour = dominant colour of the saved cover (cached by file time),
     // secondary text / icons readable on it, card / button colour = veil + 14% accent.
-    @Volatile private var veilNow = 0
+    @Volatile private var veilLightNow = 0
+    @Volatile private var veilDarkNow = 0
     private var veilStamp = -1L
+    private var veilMode = false
     private fun syncVeil(context: Context) {
         val f = File(context.filesDir, ART_FILE)
         val stamp = if (f.exists()) f.lastModified() else 0L
-        if (stamp == veilStamp) return
+        // simplified 196: the widgets follow the background choice of the app
+        BackdropBlur.colorMode = context.getSharedPreferences("id.g6hifiplayer.MainActivity", Context.MODE_PRIVATE).getBoolean("color_mode", false)
+        if (stamp == veilStamp && veilMode == BackdropBlur.colorMode) return
         veilStamp = stamp
-        veilNow = 0
+        veilMode = BackdropBlur.colorMode
+        veilLightNow = 0; veilDarkNow = 0
         if (stamp == 0L) return
         val raw = try { BitmapFactory.decodeFile(f.absolutePath) } catch (_: Throwable) { null } ?: return
         val soft = BackdropBlur.soft(raw)
         raw.recycle()
-        veilNow = BackdropBlur.dominantColor(soft) ?: 0
+        veilLightNow = BackdropBlur.surfaceColor(soft, true) ?: 0
+        veilDarkNow = BackdropBlur.surfaceColor(soft, false) ?: 0
         soft?.recycle()
     }
-    private fun bgNow(light: Boolean) = if (veilNow == 0) (if (light) Color.WHITE else Color.BLACK) else veilNow
+    private fun bgNow(light: Boolean): Int { val v = if (light) veilLightNow else veilDarkNow; return if (v == 0) (if (light) Color.WHITE else Color.BLACK) else v }
     private fun mutedNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.75f, 4.5)
     private fun iconSoftNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.65f, 3.0)
     /** simplified 163: the play box of the widgets = the most vivid colour of the cover (grey cover: the normal accent); its icon is dark on a light box, white on a dark one. */
@@ -128,6 +134,7 @@ object G6Widgets {
     /** simplified 166: the icon follows the theme accent; only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon (dark on a light box, white on a dark one). */
     private fun playInkNow(): Int {
         val box = playBoxNow(); val ink = accentNow
+        if (BackdropBlur.colorMode && BackdropBlur.contrast(ink, box) < 2.5) return if (BackdropBlur.contrast(Color.WHITE, box) >= BackdropBlur.contrast(0xFF101014.toInt(), box)) Color.WHITE else 0xFF101014.toInt()
         fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
         return if (progressEndNow == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
     }
@@ -145,7 +152,7 @@ object G6Widgets {
             } else AlbumAccent.NEUTRAL
             storeAccent(prefs, result)
         }
-        progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)   // simplified 163: vivid cover colour = end of the progress gradient and the colour of the play box
+        progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)?.let { BackdropBlur.standOut(it, bgNow(light), light) }   // simplified 163: vivid cover colour = end of the progress gradient and the colour of the play box
         if (light) {
             val tint = prefs.getInt(K_TINT_LIGHT, AlbumAccent.DEFAULT_LIGHT_TINT)
             accentNow = prefs.getInt(K_ACCENT_LIGHT, AlbumAccent.DEFAULT_LIGHT_ACCENT)
@@ -576,7 +583,7 @@ object G6Widgets {
                 withCover = true
             }
         }
-        if (withCover) {
+        if (withCover && !BackdropBlur.colorMode) {
             // simplified 137: 50% of the normal veil at the left end of the widget, growing to 100% at the right end (smooth blend between 35% and 65% of the width)
             val rgb = veilArgb and 0x00FFFFFF; val al = veilArgb ushr 24
             val half = tintedFull(al, rgb)

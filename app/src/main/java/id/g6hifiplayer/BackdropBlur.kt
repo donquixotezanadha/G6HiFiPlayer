@@ -15,6 +15,27 @@ internal object BackdropBlur {
     /** Hifi 3.0 simplified 4: true = fixed pure veil (see veilColor). */
     const val SIMPLE_VEIL = true
 
+    /** simplified 196: the "Color" background: a plain surface in the accent hue of the cover, no blur (false = the Blur look). */
+    @Volatile var colorMode = false
+
+    /** The colour behind the text: Blur = the dominant cover colour; Color = the accent softened (Light) or darkened (Dark), neutral for a grey cover. */
+    fun surfaceColor(soft: Bitmap?, light: Boolean): Int? {
+        if (!colorMode) return dominantColor(soft)
+        if (soft == null || soft.isRecycled || soft.width <= 0 || soft.height <= 0) return null
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(AlbumAccent.from(soft).dark, hsv)
+        if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF161618.toInt()
+        return android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
+    }
+
+    /** Color mode: the play box / progress colour shares the hue of the background, so it is moved away from it until it stands out. */
+    fun standOut(colour: Int, bg: Int, light: Boolean): Int {
+        if (!colorMode) return colour
+        var f = 0f; var out = colour
+        while (contrast(out, bg) < 2.2 && f < 0.8f) { f += 0.05f; out = softWindow(colour, if (light) android.graphics.Color.BLACK else android.graphics.Color.WHITE, f) }
+        return out or (0xFF shl 24)
+    }
+
     /**
      * Hifi 2.8: strength (alpha) of the white veil in Light. 70% (0xB3) as before, but over a mostly black cover the veil grows up to 85%
      * (0xD9) so the page stays light; covers that are not dominated by black keep exactly 70%.
@@ -140,6 +161,7 @@ internal object BackdropBlur {
     }
 
     fun veilColor(soft: Bitmap?, light: Boolean): Int {
+        if (colorMode) surfaceColor(soft, light)?.let { return it or (0xFF shl 24) }
         // Hifi 3.0 simplified 5: the veil IS the dominant colour of the cover (like the Android 9 media notification: background = the most populous
         // colour of the artwork, ink white or black by contrast). Strong (75%, simplified 6; was 84%), the blur still shows through. No grey/white/black neutral veil,
         // no cover-dependent strength. A cover without any picture keeps the plain white / black veil. The old code below is no longer reached.

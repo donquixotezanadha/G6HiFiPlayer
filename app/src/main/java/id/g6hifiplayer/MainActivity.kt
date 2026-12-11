@@ -123,7 +123,7 @@ class MainActivity : Activity() {
     private var albumDark = AlbumAccent.DEFAULT_DARK
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
-    private val progressEnd: Int? get() = AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
+    private val progressEnd: Int? get() = AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, veilSurface(), lightTheme) }   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
     private val accentColor get() = if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the
@@ -165,10 +165,11 @@ class MainActivity : Activity() {
     private val ACTION_GREY get() = ICON_SOFT
     private var veilCacheFor: android.graphics.Bitmap? = null
     private var veilCache = 0
+    private var veilCacheLight = false
     /** The colour behind the text = the dominant cover colour (the veil, 75% over the blur); white / black when there is no cover. */
     private fun veilSurface(): Int {
         val b = darkBackdropBitmap
-        if (b !== veilCacheFor) { veilCacheFor = b; veilCache = BackdropBlur.dominantColor(b) ?: 0 }
+        if (b !== veilCacheFor || lightTheme != veilCacheLight) { veilCacheFor = b; veilCacheLight = lightTheme; veilCache = BackdropBlur.surfaceColor(b, lightTheme) ?: 0 }
         return if (veilCache == 0) (if (lightTheme) Color.WHITE else Color.BLACK) else veilCache
     }
     private fun readableInk(frac: Float, minContrast: Double): Int {
@@ -739,6 +740,7 @@ class MainActivity : Activity() {
         } catch (_: Throwable) {}
         AudioPathLog.init(this)   // Hifi 1.40
         lightTheme = savedLightTheme
+        BackdropBlur.colorMode = getPreferences(MODE_PRIVATE).getBoolean("color_mode", false)
         classicUi = false   // Hifi 3.0 blur 3: the Blur (Adaptive) look
         UiIcons.refresh(this)
         getPreferences(MODE_PRIVATE).let { BackdropBlur.restoreTint(it.getFloat("classic_tint_h", 0f), it.getFloat("classic_tint_k", 0f)) }   // Hifi 2.73 classic 14: first frame already has the last cover tint
@@ -881,14 +883,14 @@ class MainActivity : Activity() {
         queueContentStageRef = contentStage
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBarBackdrop() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, queueHostHeight(), Gravity.BOTTOM)) }
-        barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable(); visibility = View.GONE }   // simplified 96
+        barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable().also { it.windowColor = { floatingColor() } }; visibility = View.GONE }   // simplified 96
         // simplified 104: the mini player is not on the screen any more (hidden since 98); the bar and its panel live in the stage, above the full queue page (see below)
         // simplified 98: the album window (above the queue, under the bar): scrim (a tap outside closes), the window: backdrop fill + scroll with the album page + the 1.5dp outline
         run {
             val scrim = View(this).apply { visibility = View.GONE; isClickable = true; setOnClickListener { slideToPage("player", slideX = -1) } }
             albumScrim = scrim
             val popup = AlbumPopupView(this).apply { visibility = View.GONE; isClickable = true }
-            val bg = View(this).apply { background = newDarkDrawable() }
+            val bg = View(this).apply { background = newDarkDrawable().also { it.windowColor = { floatingColor() } } }
             albumPopupBg = bg
             popup.addView(bg, FrameLayout.LayoutParams(dp(100), dp(100)))
             val ps = ScrollView(this).apply { clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
@@ -1918,11 +1920,13 @@ class MainActivity : Activity() {
         private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
         private val veilPaint = android.graphics.Paint()
         var topEase = false
+        var windowColor: (() -> Int)? = null   // simplified 196: Color mode: the mini bar and the album window sit one step off the page colour
         private val srcRect = android.graphics.Rect()
 
         override fun draw(canvas: android.graphics.Canvas) {
             val b = bounds
             if (b.width() <= 0 || b.height() <= 0) return
+            if (BackdropBlur.colorMode) windowColor?.let { canvas.drawColor(it()); return }
             canvas.drawColor(if (light) LIGHT_SURFACE else DARK_SURFACE)
             bitmap?.takeIf { !it.isRecycled }?.let { bmp ->
                 val scale = maxOf(b.width() / bmp.width.toFloat(), b.height() / bmp.height.toFloat())
@@ -1933,7 +1937,7 @@ class MainActivity : Activity() {
                 srcRect.set(sx, sy, sx + sw, sy + sh)
                 canvas.drawBitmap(bmp, srcRect, b, bitmapPaint)
             }
-            if (topEase) {
+            if (topEase && !BackdropBlur.colorMode) {
                 // simplified 131: the upper half of the page background carries 50% less veil (the blurred cover shows through more); a smooth blend between 40% and 60% of the height, the lower half is unchanged
                 val rgb = tintedVeil and 0x00FFFFFF; val al = tintedVeil ushr 24
                 val low = ((al * 0.5f).toInt() shl 24) or rgb
@@ -3945,10 +3949,11 @@ class MainActivity : Activity() {
     }
     /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
     /** simplified 162: the play box takes the most vivid colour of the cover (the same vivid colour as the Classic progress bar: saturation 0.88, lightness 0.62 dark / 0.45 light); a grey cover keeps the normal accent. */
-    private fun playBoxColor(): Int = (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()
+    private fun playBoxColor(): Int = (progressEnd ?: accentColor) or 0xFF000000.toInt()
     /** simplified 166: the icon follows the theme (dark in a light theme, light in a dark one); only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon. */
     private fun playBoxInk(): Int {
         val box = playBoxColor(); val ink = accentColor
+        if (BackdropBlur.colorMode && BackdropBlur.contrast(ink, box) < 2.5) return if (BackdropBlur.contrast(Color.WHITE, box) >= BackdropBlur.contrast(0xFF101014.toInt(), box)) Color.WHITE else 0xFF101014.toInt()
         fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
         return if (AlbumAccent.vivid(albumDark, lightTheme) == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
     }
@@ -5439,6 +5444,22 @@ class MainActivity : Activity() {
             minimumHeight = windowH
             background = floatingBackground()
         }
+        // simplified 196: background choice above the log; a change reloads the whole screen (music keeps playing)
+        panel.addView(text("BACKGROUND", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
+            LinearLayout.LayoutParams(-1, dp(38)))
+        fun choose(color: Boolean) {
+            if (BackdropBlur.colorMode == color) return
+            getPreferences(MODE_PRIVATE).edit().putBoolean("color_mode", color).commit()
+            BackdropBlur.colorMode = color
+            dialog.dismiss()
+            G6Widgets.renderAll(this)
+            recreate()
+        }
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        modes.addView(action("BLUR", !BackdropBlur.colorMode) { choose(false) }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        modes.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+        modes.addView(action("COLOR", BackdropBlur.colorMode) { choose(true) }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        panel.addView(modes, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         panel.addView(text("LOG AUDIO PATH", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
         panel.addView(audioPathLogView(), LinearLayout.LayoutParams(-1, 0, 1f))

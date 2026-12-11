@@ -1726,3 +1726,6 @@ Ported Classic 28 (next-album covers slide in, calmer cover change, queue glide 
 
 ## Hifi 3.0 Simplified 195 - no auto close log line (versionCode 608)
 AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
+
+## Hifi 3.0 Simplified 196 (versionCode 609)
+Background choice BLUR / COLOR in the three-dots window (pref color_mode, default Blur). Color: BackdropBlur.surfaceColor = accent hue, soft (light) / dark (dark), neutral for grey covers; no blur, no top ease; mini bar + album window = floatingColor; play box/progress stand-out guard; widgets follow. Switching = recreate() (playback keeps running).
