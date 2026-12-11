@@ -1732,3 +1732,6 @@ Background choice BLUR / COLOR in the three-dots window (pref color_mode, defaul
 
 ## Hifi 3.0 Simplified 197 (versionCode 610)
 Queue list redrawn when a reloaded screen re-attaches to the running player; Color mode: mini bar fill = page colour again (looks transparent).
+
+## Hifi 3.0 Simplified 198 (versionCode 611)
+Color background calmer: chroma kept 60% (light) / 55% (dark), same brightness. Accent of buttons / progress and the Blur mode unchanged.

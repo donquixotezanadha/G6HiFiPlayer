@@ -25,7 +25,12 @@ internal object BackdropBlur {
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(AlbumAccent.from(soft).dark, hsv)
         if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF161618.toInt()
-        return android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
+        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
+        // simplified 198: calmer: pulled towards the grey of the same brightness (without the blurred cover the plain colour looked too vivid)
+        val grey = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
+        val keep = if (light) 0.60f else 0.55f
+        fun soft(v: Int) = (grey + (v - grey) * keep).toInt().coerceIn(0, 255)
+        return android.graphics.Color.rgb(soft(android.graphics.Color.red(c)), soft(android.graphics.Color.green(c)), soft(android.graphics.Color.blue(c)))
     }
 
     /** Color mode: the play box / progress colour shares the hue of the background, so it is moved away from it until it stands out. */
