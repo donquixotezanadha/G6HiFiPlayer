@@ -1798,3 +1798,5 @@ Strict auto close ported from Classic 133 (AlarmManager exact alarm + Handler).
 
 ## Hifi Simplified Classic 30 - no auto close log line (versionCode 607)
 AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
+
+- Simplified Classic 31 (vc 625, from classic 30): Simplified 209+210 layout: no title group (3 dots stay), cover 0.74 width, cover 2 right edge at side gap, progress 23dp under cover, taller queue, queue starts at the playing track. No sweep/colour mode.
