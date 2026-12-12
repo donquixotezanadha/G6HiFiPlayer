@@ -272,6 +272,23 @@ class MainActivity : Activity() {
     private lateinit var albumView: TextView
     private lateinit var playView: ImageView
     private var pendingLogDots: View? = null
+    /** classic 34: the header icons (log + theme) lie over the second cover: only their colour follows the picture under them (white on dark, black on light covers); no cover = the theme colour. */
+    private var headerIconOverCover: Int? = null
+    private fun headerIconColor(): Int = headerIconOverCover ?: ICON_SOFT
+    private fun refreshHeaderIconTint() {
+        val bm = playerCoverView?.nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
+        headerIconOverCover = if (bm == null) null else {
+            val q = minOf(bm.width, bm.height); val ox = (bm.width - q) / 2; val oy = (bm.height - q) / 2
+            var sum = 0.0; var n = 0
+            val x0 = (q * 0.70f).toInt(); val y1 = (q * 0.30f).toInt()
+            var y = 0
+            while (y < y1) { var x = x0; while (x < q) { val c = bm.getPixel(ox + x, oy + y); sum += 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c); n++; x += 2 }; y += 2 }
+            if (n == 0) null else if (sum / n / 255.0 * 0.75 > 0.45) Color.BLACK else Color.WHITE   // the cover is drawn with a slight scrim (x0.75)
+        }
+        val col = headerIconColor()
+        (pendingLogDots as? ImageView)?.imageTintList = ColorStateList.valueOf(col)
+        themeIconView?.imageTintList = ColorStateList.valueOf(col)
+    }
     private var pendingThemeIcon: View? = null
     private var playBoxView: PlayBoxView? = null
     private lateinit var statusView: TextView
@@ -1242,7 +1259,7 @@ class MainActivity : Activity() {
             setImageResource(UiIcons.pick(R.drawable.ic_row_queue))   // classic 2: the Classic queue icon replaces the three dots (it opens the audio / MD5 log)
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(12), dp(14), dp(12), dp(14))   // classic 32: 20 -> 16dp icon (20% smaller), centred in the 40 x 44dp touch box
-            themed { imageTintList = ColorStateList.valueOf(ICON_SOFT) }
+            themed { imageTintList = ColorStateList.valueOf(headerIconColor()) }
             circleRipple()
             contentDescription = "Audio path log"
             isClickable = true; isFocusable = true
@@ -1253,7 +1270,7 @@ class MainActivity : Activity() {
             setImageResource(if (lightTheme) UiIcons.pick(R.drawable.ic_row_sun) else UiIcons.pick(R.drawable.ic_row_moon))
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(12), dp(14), dp(12), dp(14))
-            themed { imageTintList = ColorStateList.valueOf(ICON_SOFT) }
+            themed { imageTintList = ColorStateList.valueOf(headerIconColor()) }
             circleRipple()
             contentDescription = if (lightTheme) "Light theme (tap for Dark)" else "Dark theme (tap for Light)"
             isClickable = true; isFocusable = true
@@ -1431,18 +1448,18 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        pendingLogDots?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(12); topMargin = dp(2) }) }
-        pendingThemeIcon?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(12); topMargin = dp(2) + dp(44) }) }
+        pendingLogDots?.let { d -> stage.addView(d, stage.indexOfChild(root) + 1, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(12); topMargin = dp(2) }) }
+        pendingThemeIcon?.let { d -> stage.addView(d, stage.indexOfChild(root) + 1, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(12); topMargin = dp(2) + dp(44) }) }
         // classic 14: the queue (log) icon sits level with the title line, the theme icon level with the artist line below it
         run {
             val logI = pendingLogDots; val themeI = pendingThemeIcon; val tv = titleView
             fun align() {
-                // classic 33: same height as the Simplified three dots: the log icon's visual top 6dp under the top edge of the second cover, the theme icon one box (44dp) below it
+                // classic 33: same height as the Simplified three dots: the log icon's visual top 10dp under the top edge of the second cover, the theme icon one box (44dp) below it
                 val cv = playerCoverView
-                if (logI == null || themeI == null || cv == null || playerPanel.height <= 0) return
+                if (logI == null || themeI == null || cv == null || stage.height <= 0) return
                 val ct = cv.secondCoverTop() ?: return
-                val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); playerPanel.getLocationInWindow(c)
-                val ty = (a[1] - c[1]) + ct + dp(6) - dp(2) - dp(14)
+                val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); stage.getLocationInWindow(c)
+                val ty = (a[1] - c[1]) + ct + dp(10) - dp(2) - dp(14)
                 logI.translationY = ty; themeI.translationY = ty
             }
             tv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
@@ -1713,7 +1730,7 @@ class MainActivity : Activity() {
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
         if (::playView.isInitialized) { playView.imageTintList = ColorStateList.valueOf(playBoxInk()); playBoxView?.invalidate() }
         queueButton?.imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31: a little less dense than the text grey
-        themeIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
+        themeIconView?.imageTintList = ColorStateList.valueOf(headerIconColor())
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         queueFullAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         if (::seek.isInitialized) {
@@ -4567,7 +4584,7 @@ class MainActivity : Activity() {
     }
 
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
-    private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
+    private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm; refreshHeaderIconTint() } } }
     private var lastNextIndex = -1
     private val nextCover2Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next2Bitmap = bm } } }
     private var shownCoverIndex = -1
@@ -4588,11 +4605,11 @@ class MainActivity : Activity() {
             }
         }
         lastNextIndex = if (at >= 0) playbackOrder.getOrNull(at + 1) ?: -1 else -1
-        if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
+        if (nextTrack == null) { playerCoverView?.nextBitmap = null; refreshHeaderIconTint(); return }
         val key = "thumb:" + nextTrack.uri.toString()
         val cached = bitmapArtworkCache.get(key)
-        if (cached != null && !cached.isRecycled) { playerCoverView?.nextBitmap = cached; return }
-        playerCoverView?.nextBitmap = null
+        if (cached != null && !cached.isRecycled) { playerCoverView?.nextBitmap = cached; refreshHeaderIconTint(); return }
+        playerCoverView?.nextBitmap = null; refreshHeaderIconTint()
         loadArtworkInto(nextCoverProbe, nextTrack)
     }
 
@@ -4921,6 +4938,7 @@ class MainActivity : Activity() {
         if (which != "player" && tabsPaletteDirty) retintPages() else if (which != "player" && playerRetintPending) retintPages(2)
         playerPanel.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
         playerCoverView?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
+        (if (which == "player" || which == "library") View.VISIBLE else View.GONE).let { v -> pendingLogDots?.visibility = v; if (CLASSIC_LOOK) pendingThemeIcon?.visibility = v }   // simplified 215: the header icons live in the stage (not in the page that cut them)
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         songsPanel.visibility = if (which == "songs") View.VISIBLE else View.GONE
         settingsPanel.visibility = if (which == "settings" || which == "audio" || which == "file") View.VISIBLE else View.GONE

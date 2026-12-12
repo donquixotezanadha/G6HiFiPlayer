@@ -1804,3 +1804,5 @@ AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
 - Simplified Classic 32 (vc 629, from classic 31): Simplified 211-213 cover row (2 covers, slide-in of the third, no 1dp gap); log (queue) and theme icons 20 -> 16dp, right edge unchanged.
 
 - Simplified Classic 33 (vc 631, from classic 32): log and theme icons moved up: log icon visual top 6dp under the top edge of the second cover (same height as the Simplified 214 dots), theme icon 44dp below.
+
+- Simplified Classic 34 (vc 633, from classic 33): icons 10dp under cover 2 top edge, moved into the stage (no clipping), icon colour adaptive to the cover under them (theme unchanged).
