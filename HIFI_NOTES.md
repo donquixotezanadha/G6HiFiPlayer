@@ -1087,3 +1087,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 blur 22 (versionCode 498), from blur 21: strict auto close timer
 - The 3-minute auto close is now ALSO an exact system alarm (AlarmManager.setExactAndAllowWhileIdle, ELAPSED_REALTIME_WAKEUP, PendingIntent to the service, action IDLE_CLOSE). The Handler alone stops while the CPU sleeps, so the close came late. Deadline on the elapsed-realtime clock (counts sleep); Handler or alarm, whichever fires first closes (fireIdleClose checks the deadline and the idle conditions). Cancelled together with the Handler timer. Android may still delay an exact alarm in deep Doze by a few minutes at most.
+
+## Hifi 3.0 blur 23 (branch hifi-v3-blur-23, vc 634) - visual only
+- Light theme only: white veil over the blurred cover 82-90% -> 65-78% (BackdropBlur.lightVeilAlpha). App page and Blur widgets. Dark unchanged.

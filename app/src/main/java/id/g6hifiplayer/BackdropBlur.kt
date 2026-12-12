@@ -18,8 +18,9 @@ internal object BackdropBlur {
      * (0xD9) so the page stays light; covers that are not dominated by black keep exactly 70%.
      */
     // Hifi 2.57c: the denser veil of 2.66: Light 82% (was 70%), up to 90% over a mostly black cover (was 85%); Dark 69-82% (was 55-70%).
+    // Hifi 3.0 blur 23: thinner Light veil so the blur shows: 65% (was 82%), up to 78% over a mostly black cover (was 90%). Dark unchanged.
     fun lightVeilAlpha(soft: Bitmap?): Int {
-        if (soft == null || soft.isRecycled) return 0xD0
+        if (soft == null || soft.isRecycled) return 0xA6
         var sum = 0.0
         var n = 0
         val step = 4
@@ -34,10 +35,10 @@ internal object BackdropBlur {
             }
             y += step
         }
-        if (n == 0) return 0xD0
+        if (n == 0) return 0xA6
         val lum = sum / n
         val f = ((0.40 - lum) / 0.40).coerceIn(0.0, 1.0)
-        return (0xD0 + f * (0xE6 - 0xD0)).toInt()
+        return (0xA6 + f * (0xC7 - 0xA6)).toInt()
     }
 
 
