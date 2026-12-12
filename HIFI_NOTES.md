@@ -1726,3 +1726,5 @@ Ported Classic 28 (next-album covers slide in, calmer cover change, queue glide 
 
 ## Hifi 3.0 Simplified 195 - no auto close log line (versionCode 608)
 AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
+
+- Hifi 3.0 simplified 195b (vc 622, from 195, Blur only, no Color mode): adaptive theme animation of 201-203: right-to-left sweep decided at the start of a track change, faster adapt delay, drop after drag end.

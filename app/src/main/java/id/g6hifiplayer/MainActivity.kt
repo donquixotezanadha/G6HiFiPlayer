@@ -1833,7 +1833,7 @@ class MainActivity : Activity() {
             themeSwitchPending = false
             val now = coverWantsLight() ?: return@postDelayed
             if (!isFinishing && !themeAnimating && now != lightTheme) crossfadeTheme(now)
-        }, COVER_RUN_MS + 20L)
+        }, maxOf(60L, playerCoverView?.msUntilMainLanded() ?: 0L))   // 195b: only waits while the main cover is still moving
     }
 
     /** Hifi 3.0 simplified 2: the old screen stays on top as a picture while the new theme is built underneath, then fades out (260 ms). */
@@ -1854,7 +1854,7 @@ class MainActivity : Activity() {
             decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     decor.viewTreeObserver.removeOnPreDrawListener(this)
-                    overlay.animate().alpha(0f).setStartDelay(30L).setDuration(260L).setInterpolator(SOFT_LAND)
+                    overlay.animate().alpha(0f).setStartDelay(20L).setDuration(220L).setInterpolator(SOFT_LAND)
                         .withEndAction { decor.removeView(overlay); shot.recycle(); themeAnimating = false }
                         .start()
                     return true
@@ -2112,10 +2112,19 @@ class MainActivity : Activity() {
             }
         }
         /** The song changed by itself (or by a button): same movement without a finger. */
+        private var advanceStartedAt = 0L
+        fun msUntilMainLanded(): Long = if (runAnim?.isRunning == true) (COVER_MAIN_MS - (android.os.SystemClock.uptimeMillis() - advanceStartedAt)).coerceIn(0L, COVER_MAIN_MS) else 0L
+        /** The colour sweep replaces the slide: the covers stand in their new places at once. */
+        fun cancelAdvance() {
+            runAnim?.cancel()
+            animT = 0f; holdActive = false; snapOut = null; snapIn = null
+            invalidate()
+        }
         fun beginAdvance() {
             if (!isShown || animT > 0f || holdActive || dragging) return
             if (!snapshot()) return
             animT = 0.001f
+            advanceStartedAt = android.os.SystemClock.uptimeMillis()
             runTo(1f, COVER_RUN_MS) { finishRun() }
         }
         fun swipeBegin(rawX: Float) { downX = rawX; dragging = false; runAnim?.cancel() }
@@ -2322,6 +2331,7 @@ class MainActivity : Activity() {
     private class DragAlbum(val indices: List<Int>, val key: String, val name: String, val artist: String)
     private var dragAlbum: DragAlbum? = null
     private var dropAccepted = false
+    private var pendingDrop: (() -> Unit)? = null
 
     /** simplified 109: the drop zone of a lifted album cover: the full queue window when it is open, else the queue box of Now Playing (from its outline top down to the mini bar). */
     private fun queueDropZone(y: Float): Boolean {
@@ -2346,12 +2356,12 @@ class MainActivity : Activity() {
                     if (d != null && queueDropZone(ev.y)) {
                         dropAccepted = true
                         // simplified 110: nothing waits in the queue: the album plays at once; otherwise it is added at the end
-                        if (playbackQueue.isEmpty() || playbackOrder.size <= 1) playTrackAt(d.indices.first(), true, d.indices, true)   // simplified 151: only the playing track in the list (no Clear shown) = it is replaced by the dropped album, which starts at once
+                        if (playbackQueue.isEmpty() || playbackOrder.size <= 1) pendingDrop = { playTrackAt(d.indices.first(), true, d.indices, true) }   // simplified 151: only the playing track in the list (no Clear shown) = it is replaced by the dropped album, which starts at once
                         else addAlbumToQueue(d.indices, d.key, "", d.name, d.artist)
                         true
                     } else false
                 }
-                android.view.DragEvent.ACTION_DRAG_ENDED -> { queueMiniHost?.alpha = 1f; dragAlbum = null; albumStripCovers?.putBack(); true }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> { queueMiniHost?.alpha = 1f; dragAlbum = null; albumStripCovers?.putBack(); pendingDrop?.let { pendingDrop = null; handler.post(it) }; true }
                 else -> true
             }
         }
@@ -3744,6 +3754,7 @@ class MainActivity : Activity() {
                     updateAlbumPlayingMarks(try { exo.isPlaying } catch (_: Exception) { false })
                     val activeTrack = tracks.getOrNull(currentIndex) ?: return
                     notificationDismissed = false
+                    earlyCoverSweep(activeTrack)
                     titleView.text = activeTrack.title
                     artistView.text = activeTrack.artist
                     albumView.text = activeTrack.album
@@ -3875,6 +3886,7 @@ class MainActivity : Activity() {
         persistQueueState()
         currentIndex = index
         notificationDismissed = false
+        earlyCoverSweep(tracks[index])
         if (::queueRows.isInitialized) renderQueueRows()
         val track = tracks[index]
         pendingAutoplay = autoplay
@@ -4340,11 +4352,102 @@ class MainActivity : Activity() {
         }
     }
 
-    /**
-     * [provisional] = a low-resolution stand-in (library thumbnail) shown while the full cover decodes.
-     * It must not trigger a notification/widget refresh; the real cover does that when it arrives.
-     */
+    /** simplified 203: called at the very start of a track change, from a cover that is already cached: colour + Light/Dark switch first, so queue, covers and sweep all start on the same frame. */
+    private fun earlyCoverSweep(t: Track) {
+        if (currentPage != "player") return
+        val key = t.uri.toString()
+        val bmp = playerArtworkCache.get(key)?.takeIf { !it.isRecycled } ?: return
+        wipeToCover(bmp) { applyPlayerArtwork(bmp, false, key) }
+    }
+
     private fun showPlayerArtwork(bitmap: android.graphics.Bitmap?, provisional: Boolean = false, key: String? = null) {
+        if (bitmap != null && !isFinishing && wipeToCover(bitmap) { applyPlayerArtwork(bitmap, provisional, key) }) return
+        applyPlayerArtwork(bitmap, provisional, key)
+    }
+
+    /**
+     * simplified 202: when the new cover changes the page colour (or Light / Dark), the old screen stays on top as a picture and is swept away from right to
+     * left with a soft edge. The sweep takes the place of the cover slide. False = no colour change (or not a moment for it): the normal path runs.
+     */
+    private fun wipeToCover(bitmap: android.graphics.Bitmap, show: () -> Unit): Boolean {
+        if (themeAnimating || isDestroyed || startupSplashView?.parent != null || darkBackdropBitmap == null) return false
+        if (darkBackdropSource?.get() === bitmap) return false
+        val decor = window.decorView as? android.view.ViewGroup ?: return false
+        val w = decor.width; val h = decor.height
+        if (w <= 0 || h <= 0 || decor.windowVisibility != View.VISIBLE) return false
+        val soft = softCoverForBackdrop(bitmap) ?: return false
+        val newLight = BackdropBlur.dominantColor(soft)?.let { BackdropBlur.prefersDarkInk(it) } ?: return false
+        val next = BackdropBlur.dominantColor(soft) ?: return false
+        val old = veilSurface()
+        val distance = Math.abs(Color.red(old) - Color.red(next)) + Math.abs(Color.green(old) - Color.green(next)) + Math.abs(Color.blue(old) - Color.blue(next))
+        if (newLight == lightTheme && distance <= 24) return false
+        val shot = try {
+            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { decor.draw(android.graphics.Canvas(it)) }
+        } catch (_: Throwable) { return false }
+        themeAnimating = true
+        val overlay = WipeView(this, shot, resources.displayMetrics.density * 120f).apply { isClickable = true }
+        decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
+        playerCoverView?.cancelAdvance()
+        show()
+        var finished = false
+        var started = false
+        fun endSweep() {
+            if (finished) return
+            finished = true
+            decor.removeView(overlay)
+            themeAnimating = false
+            adaptThemeToCover()   // another song may have arrived during the sweep
+        }
+        // simplified 203: everything that changes colour happens now, at the start of the event (before the queue / covers are drawn); the rest of the event then runs on the new screen
+        run {
+            if (newLight != lightTheme) setLightTheme(newLight)
+            else if (tabsPaletteDirty && currentPage == "player") retintPages(1)
+            decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    decor.viewTreeObserver.removeOnPreDrawListener(this)
+                    if (started) return true
+                    started = true
+                    overlay.postOnAnimation {
+                        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                            duration = 420L
+                            interpolator = COVER_EASE
+                            addUpdateListener { overlay.progress = it.animatedValue as Float; overlay.invalidate() }
+                            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { endSweep() } })
+                            start()
+                        }
+                    }
+                    return true
+                }
+            })
+            decor.invalidate()
+        }
+        handler.postDelayed({ endSweep() }, 1800L)   // safety: the picture never stays
+        return true
+    }
+
+    /** The picture of the old screen: whole left of the moving edge, fading out over [feather] px, gone right of it. Drawn in strips (no off-screen layer). */
+    private class WipeView(context: Context, private val shot: android.graphics.Bitmap, private val feather: Float) : View(context) {
+        var progress = 0f
+        private val paint = Paint()
+        private val src = android.graphics.Rect()
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val w = shot.width; val h = shot.height
+            val edge = (w - (w + feather) * progress).toInt()   // left end of the soft zone: from the right border to just past the left border
+            paint.alpha = 255
+            if (edge > 0) { src.set(0, 0, minOf(edge, w), h); canvas.drawBitmap(shot, src, src, paint) }
+            val steps = 16
+            for (i in 0 until steps) {
+                val a = (edge + feather * i / steps).toInt().coerceIn(0, w)
+                val b = (edge + feather * (i + 1) / steps).toInt().coerceIn(0, w)
+                if (b <= a) continue
+                paint.alpha = 255 - (255 * (i + 1) / (steps + 1))
+                src.set(a, 0, b, h); canvas.drawBitmap(shot, src, src, paint)
+            }
+        }
+    }
+
+    /** The cover is applied: backdrop, accent, palette (provisional = a low-resolution stand-in, no notification/widget refresh). */
+    private fun applyPlayerArtwork(bitmap: android.graphics.Bitmap?, provisional: Boolean, key: String?) {
         if (bitmap != null && !isFinishing) {
             playerCoverBitmap = bitmap; playerCoverView?.bitmap = bitmap; artPlaceholder.visibility = View.GONE
             updateClassicCover()
