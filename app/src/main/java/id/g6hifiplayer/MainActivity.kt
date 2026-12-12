@@ -67,6 +67,8 @@ import java.util.concurrent.Executors
 private const val COVER_MAIN_MS = 700L   // 2 -> 1, the leaving cover and the queue glide
 private const val COVER_RUN_MS = 940L    // the whole cover change (the last slot lands here)
 /** classic 28: a gentler start than SOFT_LAND for the big cover movement (it was over before the eye caught it). */
+/** simplified 209: the main cover = this share of the screen width (mockup). */
+private const val COVER_WIDTH_SHARE = 0.74f
 private val COVER_EASE = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
 /** animation pass: fast start, long soft landing before the target (one curve for all movements). */
 private val SOFT_LAND = android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
@@ -316,8 +318,23 @@ class MainActivity : Activity() {
     private val QUEUE_ABOVE_BAR_DP = 46 + GROUP_RISE_DP + 12   // simplified 144: the queue area is 12dp longer at the bottom (its top stays)
     private fun barOutlineTopPx() = bottomInsetPx + dp(MINI_H_DP) - dp(6)
     /** simplified 141b: the queue list sits between the progress and the controls: its host is only as tall as the visible list (1.5 rows); its bottom = the bottom of the placeholder in the dock (measured, queueHostBottomPx). */
-    private fun queueHostHeight() = dp(QUEUE_ABOVE_BAR_DP + 32)   // simplified 145: the list area starts at the top of the old handle (32dp above the old list top): it is the only queue area, fully scrollable
+    private fun queueHostHeight() = dp(QUEUE_ABOVE_BAR_DP + 32) + queueExtraPx   // simplified 145: the list area starts at the top of the old handle (32dp above the old list top): it is the only queue area, fully scrollable
     private var queueHostBottomPx = 0
+    /** simplified 209: the progress bar sits 23dp under the cover (cover = COVER_WIDTH_SHARE of the width); the queue (placeholder + list area) takes the difference, its bottom stays. */
+    private var queueExtraPx = 0
+    private fun fitProgressToCover() {
+        val z = seekZoneRef ?: return; val cv = playerCoverView ?: return
+        if (!z.isShown || z.height <= 0 || cv.width <= 0 || currentPage != "player") return
+        val a = IntArray(2); val c = IntArray(2); z.getLocationInWindow(a); cv.getLocationInWindow(c)
+        val seekTop = a[1] + dp(22)
+        val target = c[1] + resources.getIdentifier("status_bar_height", "dimen", "android").let { id -> if (id > 0) resources.getDimensionPixelSize(id) else dp(24) } + dp(12) + (cv.width * COVER_WIDTH_SHARE).toInt() + dp(23)
+        val diff = seekTop - target
+        if (Math.abs(diff) <= dp(2)) return
+        val next = (queueExtraPx + diff).coerceIn(-dp(40), dp(220))
+        if (next == queueExtraPx) return
+        queueExtraPx = next
+        updateQueueExtent()
+    }
     private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx - dp(LIST_TOP_DP)
     /** simplified 50: the content of the queue (header + list) sits QUEUE_DROP_DP lower inside the section, the cut above it stays; the controls came down by the same amount, so the placeholder in the dock is that much shorter. */
     private val QUEUE_DROP_DP = 10
@@ -393,8 +410,8 @@ class MainActivity : Activity() {
     private fun updateQueueExtent() {
         val section = queueSectionView ?: return   // the placeholder in the Now Playing dock: same size as before, the real section is drawn above it
         val lp = section.layoutParams as? LinearLayout.LayoutParams ?: return
-        if (lp.height != queueSectionBasePx + dp(12) || lp.bottomMargin != 0) {   // simplified 141b: the placeholder sits between the progress and the controls: no overlap with the bar any more   // simplified 144: +12dp at the bottom
-            lp.height = queueSectionBasePx + dp(12); lp.bottomMargin = 0
+        if (lp.height != queueSectionBasePx + dp(12) + queueExtraPx || lp.bottomMargin != 0) {   // simplified 141b: the placeholder sits between the progress and the controls: no overlap with the bar any more   // simplified 144: +12dp at the bottom
+            lp.height = queueSectionBasePx + dp(12) + queueExtraPx; lp.bottomMargin = 0
             section.layoutParams = lp
         }
         // the real (only) queue section, over both pages
@@ -911,12 +928,12 @@ class MainActivity : Activity() {
         coverView.topInset = 0
         coverView.limitTop = statusBarInset   // simplified 127: the rounded cover starts 10dp under the status bar (same gap as the mini bar above the navigation bar)
         coverView.titleTopProvider = {
-            val t = playerTitleRow
-            if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] }
+            val t = seekZoneRef   // simplified 209: the cover ends 23dp above the progress bar (the title group is gone): the area ends 12dp lower than this value
+            if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] + dp(22) - dp(11) }
         }
         coverView.hiRes = isHiResNow()
         coverView.onAdvance = { playNext() }
-        coverView.post { playerTitleRow?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
+        coverView.post { seekZoneRef?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         queueStageRef = stage
         installAlbumDrop(stage)
@@ -1216,6 +1233,7 @@ class MainActivity : Activity() {
         metadata.addView(artistView, LinearLayout.LayoutParams(-1, -2))
         metadata.addView(albumView, LinearLayout.LayoutParams(-1, -2))
         val metaFrame = FrameLayout(this)
+        metadata.visibility = View.INVISIBLE   // simplified 209: title / artist / album lines are gone (the playing track is the first queue row); invisible keeps their place so the three dots stay where they were
         metaFrame.addView(metadata, FrameLayout.LayoutParams(-1, -2))
         // simplified 20: the log button (three dots, same design as the Album tab) sits UNDER the Hi-Res logo layer, at the same place: hidden while the logo shows, visible without it.
         val logDots = ImageView(this).apply {
@@ -1377,7 +1395,7 @@ class MainActivity : Activity() {
         handler.post { queueMiniHost?.addOnLayoutChangeListener(liftListener) }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP) + dp(GROUP_RISE_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
-        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx + dp(12)).apply { topMargin = dp(16) })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
+        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx + dp(12) + queueExtraPx).apply { topMargin = dp(16) })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
         bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (2.5f * resources.displayMetrics.density).toInt() })   // simplified 173: 10.5 -> 2.5dp (queue and everything above move 8dp down, the covers grow by 8dp); simplified 144: 22.5 -> 10.5 (the queue placeholder is 12dp longer, controls stay)   // simplified 143: controls 26dp lower (gap to the bar was too big), the queue 11.5dp lower   // simplified 141b: order = progress, queue (with its fade), controls, mini bar
         bottomDock.addView(View(this), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)).apply { topMargin = -dp(20) })
         updateQueueExtent()
@@ -1418,6 +1436,7 @@ class MainActivity : Activity() {
         classicSide = 0
         playerPanel.addView(classicCover, FrameLayout.LayoutParams(dp(100), dp(100), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         stack.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
+            playerPanel.post { fitProgressToCover() }
             val dockTop = top + dp(DOCK_TOP_PAD_DP)
             // Hifi 2.73 classic 5 (fixed in 6): bigger than 2.73 classic 4 on every screen: less room kept above the title (12dp instead of 26dp,
             // the Hi-Res badge is on the cover now), the title block sits 13dp lower, and the side gap is 16dp instead of 20dp.
@@ -2183,7 +2202,7 @@ class MainActivity : Activity() {
             if (availH < 40f * d || availW <= 0f) return
             // simplified 144: always a SQUARE (the picture is cropped in the middle, like every other cover), as big as the room allows
             // simplified 148: the main cover sits at the left; the next cover (0.9 size, centred on the same line) shows 0.27 of a cover width at its right
-            val side = minOf(availH, availW * 0.72f)   // classic 14: the rest of the width (>= 28%) is split in two slots for the next two songs
+            val side = minOf(availH, availW * COVER_WIDTH_SHARE)   // simplified 209: 0.72 -> 0.74   // classic 14: the rest of the width (>= 28%) is split in two slots for the next two songs
             val left = 22f * d; val top = areaTop + (availH - side) / 2f   // classic 23: the whole row sits 22dp from the left edge again (level with the title)
 
             dstRect.set(left, top, left + side, top + side)
@@ -2194,7 +2213,7 @@ class MainActivity : Activity() {
             // classic 15: the next songs sit SIDE BY SIDE (equal size, no stacking among them); only the playing cover lies on top of the first of them
             val cn = side * 0.9f   // classic 16: every next cover keeps the size of the old second cover (0.9 of the main one)
             val cTop = top + (side - cn) / 2f
-            val c2L = left + side + (w - left - side) / 2f - cn; val pitch = cn + 1f * d   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
+            val c2L = w - 22f * d - cn; val pitch = cn + 1f * d   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
             fun slot(i: Int, shift: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable) {
                 val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
                 val l = c2L + pitch * i + shift
