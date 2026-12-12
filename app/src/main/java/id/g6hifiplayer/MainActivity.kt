@@ -2213,7 +2213,7 @@ class MainActivity : Activity() {
             // classic 15: the next songs sit SIDE BY SIDE (equal size, no stacking among them); only the playing cover lies on top of the first of them
             val cn = side * 0.9f   // classic 16: every next cover keeps the size of the old second cover (0.9 of the main one)
             val cTop = top + (side - cn) / 2f
-            val c2L = w - 22f * d - cn; val pitch = cn + 1f * d   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
+            val c2L = w - cn; val pitch = cn + 1f * d   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
             fun slot(i: Int, shift: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable) {
                 val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
                 val l = c2L + pitch * i + shift
@@ -2228,8 +2228,7 @@ class MainActivity : Activity() {
                 fun ease(ms: Float): Float = if (dragging) animT else COVER_EASE.getInterpolation((animT * COVER_RUN_MS / ms).coerceIn(0f, 1f))
                 val t = ease(COVER_MAIN_MS.toFloat())
                 // 4 -> 3: the fourth song slides in from the right; 3 -> 2: the third slides left into the second place (same size)
-                slot(2, -pitch * ease(COVER_RUN_MS.toFloat()), snapIn3, snapIn3Hi, nextBadge)   // classic 17: the fourth cover moves left with the others (16 moved it the wrong way: it ended off-screen)
-                slot(1, -pitch * ease(820f), snapIn2, snapIn2Hi, outBadge)   // classic 18: 3 -> 2 a little slower than 2 -> 1, 4 -> 3 slower still (a real sliding feel)
+                // simplified 211: only two covers on top (the playing one and the next one, which fills the rest of the width): no third / fourth cover to slide
                 // 2 -> 1: the second cover grows into the main place
                 val sl = c2L; val sr = c2L + cn
                 tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
@@ -2249,8 +2248,6 @@ class MainActivity : Activity() {
                 return
             }
             seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes; seenNext2 = next2Bitmap; seenNext2Hi = next2HiRes; seenNext3 = next3Bitmap; seenNext3Hi = next3HiRes
-            slot(2, entryShift(2, c2L + pitch * 2, w), next3Bitmap, next3HiRes, inBadge)
-            slot(1, entryShift(1, c2L + pitch, w), next2Bitmap, next2HiRes, outBadge)
             slot(0, entryShift(0, c2L, w), nextBitmap, nextHiRes, nextBadge)
             val sq = minOf(bmp.width, bmp.height)
             val sx = (bmp.width - sq) / 2; val sy = (bmp.height - sq) / 2
@@ -4611,35 +4608,13 @@ class MainActivity : Activity() {
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
     private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
     private var lastNextIndex = -1
-    private val nextCover3Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next3Bitmap = bm } } }
-    private val nextCover2Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next2Bitmap = bm } } }
     private var shownCoverIndex = -1
     private fun updateNextCover() {
         val at = playbackOrder.indexOf(currentIndex)
         val nextTrack = if (at >= 0) playbackOrder.getOrNull(at + 1)?.let { tracks.getOrNull(it) } else null
         playerCoverView?.nextHiRes = ((nextTrack?.bitDepth) ?: 0) >= 24
         playerCoverView?.hasNext = nextTrack != null
-        run {   // simplified 161: the cover of the song after the next one (it enters during the swipe)
-            val third = if (at >= 0) playbackOrder.getOrNull(at + 2)?.let { tracks.getOrNull(it) } else null
-            playerCoverView?.next2HiRes = ((third?.bitDepth) ?: 0) >= 24
-            if (third == null) playerCoverView?.next2Bitmap = null
-            else {
-                val k3 = "thumb:" + third.uri.toString()
-                val c3 = bitmapArtworkCache.get(k3)
-                if (c3 != null && !c3.isRecycled) playerCoverView?.next2Bitmap = c3
-                else { playerCoverView?.next2Bitmap = null; loadArtworkInto(nextCover2Probe, third) }
-            }
-        }
-        run {   // classic 15: the fourth song
-            val fourth = if (at >= 0) playbackOrder.getOrNull(at + 3)?.let { tracks.getOrNull(it) } else null
-            playerCoverView?.next3HiRes = ((fourth?.bitDepth) ?: 0) >= 24
-            if (fourth == null) playerCoverView?.next3Bitmap = null
-            else {
-                val c4 = bitmapArtworkCache.get("thumb:" + fourth.uri.toString())
-                if (c4 != null && !c4.isRecycled) playerCoverView?.next3Bitmap = c4
-                else { playerCoverView?.next3Bitmap = null; loadArtworkInto(nextCover3Probe, fourth) }
-            }
-        }
+        playerCoverView?.next2Bitmap = null; playerCoverView?.next3Bitmap = null   // simplified 211: covers of songs 3 and 4 are no longer loaded or drawn
         lastNextIndex = if (at >= 0) playbackOrder.getOrNull(at + 1) ?: -1 else -1
         if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
         val key = "thumb:" + nextTrack.uri.toString()
@@ -5168,7 +5143,7 @@ class MainActivity : Activity() {
         // simplified 188: what counts is how many songs are still WAITING after the playing one (the list keeps the whole album): 0-2 left = empty slots below the preview
         val waiting = if (prevQ == null) 99 else (prevQ.size - 1 - prevQ.lastIndexOf(currentIndex)).coerceAtLeast(0).let { if (prevQ.lastIndexOf(currentIndex) < 0) 0 else it }
         val firstAdd = prevQ != null && queue.size > prevQ.size && waiting <= 2
-        if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900; playerCoverView?.slideInNew(waiting) }   // classic 20: the cover strip slides the new songs in too
+        if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900; if (waiting == 0) playerCoverView?.slideInNew(0) }   // classic 20: the cover strip slides the new songs in too
         if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
             // simplified 185: the motion starts from a pre-draw hook on the list (the rows are really laid out and on the screen then); it was started inside the render before and got lost
             enterPending = true
