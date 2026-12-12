@@ -3567,7 +3567,7 @@ class MainActivity : Activity() {
         val parent = row.parent as? ViewGroup
         val idxRow = parent?.indexOfChild(row) ?: -1
         val hasNext = parent != null && idxRow < parent.childCount - 1 && parent.getChildAt(idxRow + 1) !== frontClearBtn   // simplified 171: the Clear pill at the end of the list is not a next song
-        return if (hasNext) row.top + row.height else row.top
+        return row.top   // simplified 210: no title above the progress any more: the small queue starts at the PLAYING track (not the next one)
     }
 
     /** simplified 156: a short list (2-3 songs) could not scroll far enough, so the playing track ended up half cut at the top. The playing track is then shown WHOLE at the main place (the top), like a single track: the list gets the room below it it needs. */

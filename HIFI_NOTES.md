@@ -1730,3 +1730,5 @@ AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
 - Hifi 3.0 simplified 195b (vc 622, from 195, Blur only, no Color mode): adaptive theme animation of 201-203: right-to-left sweep decided at the start of a track change, faster adapt delay, drop after drag end.
 
 - Hifi 3.0 simplified 209 (vc 623, from 195b, Blur only): title/artist/album lines hidden (3 dots stay), main cover 0.74 of the width, cover 2 right edge at the 22dp side gap (cover 3 in the rest), progress sits 23dp under the cover, queue area taller by the difference (bottom stays).
+
+- Hifi 3.0 simplified 210 (vc 624, from 209): small queue starts at the PLAYING track (queueScrollTarget = row.top).
