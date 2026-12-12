@@ -2228,7 +2228,8 @@ class MainActivity : Activity() {
                 fun ease(ms: Float): Float = if (dragging) animT else COVER_EASE.getInterpolation((animT * COVER_RUN_MS / ms).coerceIn(0f, 1f))
                 val t = ease(COVER_MAIN_MS.toFloat())
                 // 4 -> 3: the fourth song slides in from the right; 3 -> 2: the third slides left into the second place (same size)
-                // simplified 211: only two covers on top (the playing one and the next one, which fills the rest of the width): no third / fourth cover to slide
+                // simplified 212: only two covers on top; the song after the next one slides in from the screen edge into the second place (slower, it lands last)
+                slot(1, -pitch * ease(820f), snapIn2, snapIn2Hi, outBadge)
                 // 2 -> 1: the second cover grows into the main place
                 val sl = c2L; val sr = c2L + cn
                 tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
@@ -4608,13 +4609,24 @@ class MainActivity : Activity() {
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
     private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
     private var lastNextIndex = -1
+    private val nextCover2Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next2Bitmap = bm } } }
     private var shownCoverIndex = -1
     private fun updateNextCover() {
         val at = playbackOrder.indexOf(currentIndex)
         val nextTrack = if (at >= 0) playbackOrder.getOrNull(at + 1)?.let { tracks.getOrNull(it) } else null
         playerCoverView?.nextHiRes = ((nextTrack?.bitDepth) ?: 0) >= 24
         playerCoverView?.hasNext = nextTrack != null
-        playerCoverView?.next2Bitmap = null; playerCoverView?.next3Bitmap = null   // simplified 211: covers of songs 3 and 4 are no longer loaded or drawn
+        playerCoverView?.next3Bitmap = null   // simplified 211: no fourth cover
+        run {   // simplified 212: the cover of the song after the next one is kept only to slide in when the song changes (never drawn at rest: it waits off screen)
+            val third = if (at >= 0) playbackOrder.getOrNull(at + 2)?.let { tracks.getOrNull(it) } else null
+            playerCoverView?.next2HiRes = ((third?.bitDepth) ?: 0) >= 24
+            if (third == null) playerCoverView?.next2Bitmap = null
+            else {
+                val c3 = bitmapArtworkCache.get("thumb:" + third.uri.toString())
+                if (c3 != null && !c3.isRecycled) playerCoverView?.next2Bitmap = c3
+                else { playerCoverView?.next2Bitmap = null; loadArtworkInto(nextCover2Probe, third) }
+            }
+        }
         lastNextIndex = if (at >= 0) playbackOrder.getOrNull(at + 1) ?: -1 else -1
         if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
         val key = "thumb:" + nextTrack.uri.toString()
