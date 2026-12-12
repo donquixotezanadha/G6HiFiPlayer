@@ -69,7 +69,7 @@ internal object BackdropBlur {
             if (dist >= 40f && bins[i] > bestW) { bestW = bins[i]; best = i }
         }
         val hue = if (best >= 0 && total > 0f && bestW / total >= 0.04f) best * 15f + 7.5f else main
-        return tinted(hue, lt, 0.20f)
+        return tinted(hue, lt, 0.10f)   // simplified 206: 0.20 -> 0.10 (softer when the two colours clash)
     }
 
     /** Color mode: the play box / progress colour shares the hue of the background, so it is moved away from it until it stands out. */

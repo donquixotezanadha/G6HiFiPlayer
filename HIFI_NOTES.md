@@ -1753,3 +1753,5 @@ Page colour or light/dark change = old screen picture swept right to left (380 m
 - Hifi 3.0 simplified 204 (vc 617): Color mode dark saturation up to ~45% (keep 0.46 -> 0.73); light unchanged.
 
 - Hifi 3.0 simplified 205 (vc 618): Color mode gradient: upper half of the page / left of widgets = second cover colour (hue >=40deg from accent) +0.20 colour, base stays; ink checked on both ends.
+
+- Hifi 3.0 simplified 206 (vc 619): Color gradient second colour extra 0.20 -> 0.10.
