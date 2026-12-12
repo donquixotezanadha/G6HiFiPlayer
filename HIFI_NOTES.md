@@ -1751,3 +1751,5 @@ Page colour or light/dark change = old screen picture swept right to left (380 m
 - Hifi 3.0 simplified 203 (vc 616): colour/Light-Dark change + sweep decided at the START of a track change (earlyCoverSweep, from cached cover) before queue/covers render; rebuild is synchronous; drag-drop album plays after DRAG_ENDED; retint no longer waits 900 ms.
 
 - Hifi 3.0 simplified 204 (vc 617): Color mode dark saturation up to ~45% (keep 0.46 -> 0.73); light unchanged.
+
+- Hifi 3.0 simplified 207 (vc 620, from 204; gradient 205/206 dropped): Color dark 45% -> 50% saturation, light keep 0.50 -> 0.75.
