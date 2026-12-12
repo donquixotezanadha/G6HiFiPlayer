@@ -1753,3 +1753,5 @@ Page colour or light/dark change = old screen picture swept right to left (380 m
 - Hifi 3.0 simplified 204 (vc 617): Color mode dark saturation up to ~45% (keep 0.46 -> 0.73); light unchanged.
 
 - Hifi 3.0 simplified 207 (vc 620, from 204; gradient 205/206 dropped): Color dark 45% -> 50% saturation, light keep 0.50 -> 0.75.
+
+- Hifi 3.0 simplified 208 (vc 621): Color mode progress bar (player + widgets) = one plain colour (play box colour), no gradient; Blur keeps the gradient.

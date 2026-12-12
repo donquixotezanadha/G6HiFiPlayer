@@ -92,7 +92,7 @@ object G6Widgets {
     private const val K_TINT_LIGHT = "tint_light"      // Hifi 2.6: Light pastel of the cover colour (cards, buttons, veil)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 257
+    private const val WIDGET_RENDER_VERSION = 261
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -793,8 +793,8 @@ object G6Widgets {
         canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, paint)
         val filled = (width * progress.coerceIn(0, 100) / 100f).coerceIn(0f, width.toFloat())
         if (filled > 0f) {
-            paint.color = accentNow   // Hifi 2.1: accent of the cover (Light: the old purple)
-            progressEndNow?.let { paint.shader = android.graphics.LinearGradient(0f, 0f, filled, 0f, accentNow, it, Shader.TileMode.CLAMP) }   // Hifi 2.73 classic 19
+            paint.color = if (BackdropBlur.colorMode) (progressEndNow ?: accentNow) else accentNow   // Hifi 2.1: accent of the cover (Light: the old purple); simplified 208: Color mode = play box colour, no gradient
+            if (!BackdropBlur.colorMode) progressEndNow?.let { paint.shader = android.graphics.LinearGradient(0f, 0f, filled, 0f, accentNow, it, Shader.TileMode.CLAMP) }   // Hifi 2.73 classic 19
             canvas.drawRoundRect(RectF(0f, 0f, filled, height.toFloat()), radius, radius, paint)
             paint.shader = null
         }
