@@ -1738,3 +1738,5 @@ AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
 - Hifi 3.0 simplified 212 (vc 627, from 211): song after the next one is loaded again only to slide into the second place on a song change (slot 1, ease 820 ms); 4th cover stays removed.
 
 - Hifi 3.0 simplified 213 (vc 628, from 212): cover pitch gap 1dp removed.
+
+- Hifi 3.0 simplified 214 (vc 630, from 213): three dots: visual top 6dp under the top edge of the second cover (secondCoverTop()).
