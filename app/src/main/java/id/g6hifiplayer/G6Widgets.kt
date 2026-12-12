@@ -92,7 +92,7 @@ object G6Widgets {
     private const val K_TINT_LIGHT = "tint_light"      // Hifi 2.6: Light pastel of the cover colour (cards, buttons, veil)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 257
+    private const val WIDGET_RENDER_VERSION = 259
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -566,6 +566,7 @@ object G6Widgets {
         canvas.drawColor(if (light) 0xFFF8F8FC.toInt() else 0xFF000000.toInt())
         var veilArgb = if (light) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()   // Hifi 2.50: same veil as the player (neutral, tinted only by a colourful cover)
         var withCover = false
+        var leftArgb = 0   // simplified 205: Color mode: second cover colour at the left end
         if (hasTrack) {
             val file = File(context.filesDir, ART_FILE)
             val raw = if (file.exists()) try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null } else null
@@ -579,6 +580,7 @@ object G6Widgets {
                 val sy = (soft.height - sh) / 2
                 canvas.drawBitmap(soft, android.graphics.Rect(sx, sy, sx + sw, sy + sh), android.graphics.Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
                 veilArgb = BackdropBlur.veilColor(soft, light)
+                leftArgb = (BackdropBlur.topSurface(soft, light) ?: 0).let { if (it == 0) 0 else it or (0xFF shl 24) }
                 soft.recycle()
                 withCover = true
             }
@@ -590,6 +592,10 @@ object G6Widgets {
             val clear = ((al * 0.5f).toInt() shl 24) or rgb   // simplified 137: 50% at the left end, 100% at the right end
             val p = Paint()
             p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(clear, clear, half, half), floatArrayOf(0f, 0.35f, 0.65f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        } else if (withCover && BackdropBlur.colorMode && leftArgb != 0) {
+            val p = Paint()
+            p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(leftArgb, leftArgb, veilArgb, veilArgb), floatArrayOf(0f, 0.35f, 0.65f, 1f), android.graphics.Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
         } else canvas.drawColor(veilArgb)
         flat.density = (scale * 1000).toInt()   // remembers pixels-per-dp (x1000) for blurPieces()

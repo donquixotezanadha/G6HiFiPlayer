@@ -166,18 +166,20 @@ class MainActivity : Activity() {
     private var veilCacheFor: android.graphics.Bitmap? = null
     private var veilCache = 0
     private var veilCacheLight = false
+    private var veilTopCache = 0
     /** The colour behind the text = the dominant cover colour (the veil, 75% over the blur); white / black when there is no cover. */
     private fun veilSurface(): Int {
         val b = darkBackdropBitmap
-        if (b !== veilCacheFor || lightTheme != veilCacheLight) { veilCacheFor = b; veilCacheLight = lightTheme; veilCache = BackdropBlur.surfaceColor(b, lightTheme) ?: 0 }
+        if (b !== veilCacheFor || lightTheme != veilCacheLight) { veilCacheFor = b; veilCacheLight = lightTheme; veilCache = BackdropBlur.surfaceColor(b, lightTheme) ?: 0; veilTopCache = BackdropBlur.topSurface(b, lightTheme) ?: 0 }
         return if (veilCache == 0) (if (lightTheme) Color.WHITE else Color.BLACK) else veilCache
     }
     private fun readableInk(frac: Float, minContrast: Double): Int {
         val bg = veilSurface()
         val ink = if (lightTheme) 0xFF171720.toInt() else Color.WHITE
+        val top = if (veilTopCache != 0 && BackdropBlur.colorMode) veilTopCache else bg   // simplified 205: readable on both ends of the gradient
         var f = frac
         var c = mixColors(bg, ink, f)
-        while (BackdropBlur.contrast(c, bg) < minContrast && f < 1f) { f = minOf(1f, f + 0.05f); c = mixColors(bg, ink, f) }
+        while ((BackdropBlur.contrast(c, bg) < minContrast || BackdropBlur.contrast(c, top) < minContrast) && f < 1f) { f = minOf(1f, f + 0.05f); c = mixColors(bg, ink, f) }
         return c or 0xFF000000.toInt()
     }
     /** A fixed signal colour (verdict green / orange) moved towards black (Light) or white (Dark) until it reads on the veil (up to contrast [minContrast]). */
@@ -1913,7 +1915,8 @@ class MainActivity : Activity() {
      */
     private class DarkBackdropDrawable(private val light: Boolean) : android.graphics.drawable.Drawable() {
         var bitmap: android.graphics.Bitmap? = null
-            set(value) { field = value; tintedVeil = BackdropBlur.veilColor(value, light); invalidateSelf() }
+            set(value) { field = value; tintedVeil = BackdropBlur.veilColor(value, light); tintedTop = BackdropBlur.topSurface(value, light) ?: 0; invalidateSelf() }
+        private var tintedTop = 0   // simplified 205: Color mode: second colour of the cover for the upper half (0 = none)
         private var tintedVeil = if (light) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()   // Hifi 2.50: neutral, tinted by the cover only when it is colourful   // Hifi 2.8: Light veil is stronger over a mostly black cover
         var veil: Int = 0xB3000000.toInt()
             set(value) { field = value; invalidateSelf() }
@@ -1927,6 +1930,12 @@ class MainActivity : Activity() {
             val b = bounds
             if (b.width() <= 0 || b.height() <= 0) return
             if (BackdropBlur.colorMode) windowColor?.let { canvas.drawColor(it()); return }
+            if (BackdropBlur.colorMode && topEase && tintedTop != 0) {   // simplified 205: upper half = second colour, lower half = the base colour, smooth blend between 40% and 60% (like the Blur veil)
+                val base = tintedVeil or (0xFF shl 24); val up = tintedTop or (0xFF shl 24)
+                veilPaint.shader = android.graphics.LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), intArrayOf(up, up, base, base), floatArrayOf(0f, 0.4f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(b, veilPaint)
+                return
+            }
             canvas.drawColor(if (light) LIGHT_SURFACE else DARK_SURFACE)
             bitmap?.takeIf { !it.isRecycled }?.let { bmp ->
                 val scale = maxOf(b.width() / bmp.width.toFloat(), b.height() / bmp.height.toFloat())

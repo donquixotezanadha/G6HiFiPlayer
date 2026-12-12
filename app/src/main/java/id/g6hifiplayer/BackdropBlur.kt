@@ -25,12 +25,51 @@ internal object BackdropBlur {
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(AlbumAccent.from(soft).dark, hsv)
         if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF161618.toInt()
-        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
+        return tinted(hsv[0], light, 0f)
+    }
+
+    /** One surface of the Color look in hue [hue]; [extra] = more colour (0.20 = the top of the gradient). */
+    private fun tinted(hue: Float, light: Boolean, extra: Float): Int {
+        val c = android.graphics.Color.HSVToColor(floatArrayOf(hue, if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
         // simplified 198: calmer: pulled towards the grey of the same brightness (without the blurred cover the plain colour looked too vivid)
         val grey = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
-        val keep = if (light) 0.50f else 0.73f   // simplified 204: dark = 45% saturation (0.62 x 0.73)
+        val keep = ((if (light) 0.50f else 0.73f) + extra).coerceAtMost(1f)   // simplified 204: dark = 45% saturation (0.62 x 0.73)
         fun soft(v: Int) = (grey + (v - grey) * keep).toInt().coerceIn(0, 255)
         return android.graphics.Color.rgb(soft(android.graphics.Color.red(c)), soft(android.graphics.Color.green(c)), soft(android.graphics.Color.blue(c)))
+    }
+
+    /**
+     * simplified 205: Color mode gradient. The other end (top of the page, left of the widgets) = the SECOND colour of the cover (the biggest hue at
+     * least 40 degrees away from the accent hue), 20 points more colour than the base. One colour cover = the same hue, a grey cover = no gradient (null).
+     */
+    fun topSurface(soft: Bitmap?, light: Boolean?): Int? {
+        if (!colorMode || soft == null || soft.isRecycled || soft.width <= 0 || soft.height <= 0) return null
+        val lt = light ?: return null
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(AlbumAccent.from(soft).dark, hsv)
+        if (hsv[1] < 0.2f) return null
+        val main = hsv[0]
+        val bins = FloatArray(24)
+        var total = 0f
+        val px = FloatArray(3)
+        var y = 0
+        while (y < soft.height) {
+            var x = 0
+            while (x < soft.width) {
+                android.graphics.Color.colorToHSV(soft.getPixel(x, y), px)
+                if (px[1] >= 0.25f && px[2] >= 0.2f) { val wgt = px[1] * px[2]; bins[(px[0] / 15f).toInt().coerceIn(0, 23)] += wgt; total += wgt }
+                x += 3
+            }
+            y += 3
+        }
+        var best = -1; var bestW = 0f
+        for (i in 0 until 24) {
+            val h = i * 15f + 7.5f
+            var dist = Math.abs(h - main); if (dist > 180f) dist = 360f - dist
+            if (dist >= 40f && bins[i] > bestW) { bestW = bins[i]; best = i }
+        }
+        val hue = if (best >= 0 && total > 0f && bestW / total >= 0.04f) best * 15f + 7.5f else main
+        return tinted(hue, lt, 0.20f)
     }
 
     /** Color mode: the play box / progress colour shares the hue of the background, so it is moved away from it until it stands out. */
