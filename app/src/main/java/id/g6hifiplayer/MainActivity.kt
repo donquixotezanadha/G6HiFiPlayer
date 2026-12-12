@@ -1437,15 +1437,17 @@ class MainActivity : Activity() {
         run {
             val logI = pendingLogDots; val themeI = pendingThemeIcon; val tv = titleView
             fun align() {
-                if (logI == null || themeI == null || tv.height <= 0 || playerPanel.height <= 0) return
-                val a = IntArray(2); val c = IntArray(2); tv.getLocationInWindow(a); playerPanel.getLocationInWindow(c)
-                val centre = (a[1] - c[1]) + tv.height / 2f
-                val ty = centre - dp(22) - dp(2)
+                // classic 33: same height as the Simplified three dots: the log icon's visual top 6dp under the top edge of the second cover, the theme icon one box (44dp) below it
+                val cv = playerCoverView
+                if (logI == null || themeI == null || cv == null || playerPanel.height <= 0) return
+                val ct = cv.secondCoverTop() ?: return
+                val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); playerPanel.getLocationInWindow(c)
+                val ty = (a[1] - c[1]) + ct + dp(6) - dp(2) - dp(14)
                 logI.translationY = ty; themeI.translationY = ty
             }
             tv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
             playerPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
-            playerPanel.post { align() }
+            playerPanel.post { align(); playerCoverView?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }; seekZoneRef?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() } }
         }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
@@ -2227,6 +2229,18 @@ class MainActivity : Activity() {
         private val badge by lazy { HiResBadgeDrawable(context) }
         private val clipPath = android.graphics.Path()
         private val srcSquare = android.graphics.Rect()
+
+        /** simplified 214: top edge of the second cover in this view's coordinates (the three dots / header icons sit just under it); null while the geometry is not known. */
+        fun secondCoverTop(): Float? {
+            val tt = titleTopProvider?.invoke()?.toFloat() ?: return null
+            val d = resources.displayMetrics.density
+            val areaTop = limitTop + 12f * d
+            val availH = tt - 12f * d - areaTop
+            if (availH < 40f * d || width <= 0) return null
+            val side = minOf(availH, width * COVER_WIDTH_SHARE)
+            val top = areaTop + (availH - side) / 2f
+            return top + (side - side * 0.9f) / 2f
+        }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
             if (classicUi) return   // Hifi 2.61: in Classic the page backdrop draws this (grey) cover, the same on every page

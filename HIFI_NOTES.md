@@ -1802,3 +1802,5 @@ AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
 - Simplified Classic 31 (vc 625, from classic 30): Simplified 209+210 layout: no title group (3 dots stay), cover 0.74 width, cover 2 right edge at side gap, progress 23dp under cover, taller queue, queue starts at the playing track. No sweep/colour mode.
 
 - Simplified Classic 32 (vc 629, from classic 31): Simplified 211-213 cover row (2 covers, slide-in of the third, no 1dp gap); log (queue) and theme icons 20 -> 16dp, right edge unchanged.
+
+- Simplified Classic 33 (vc 631, from classic 32): log and theme icons moved up: log icon visual top 6dp under the top edge of the second cover (same height as the Simplified 214 dots), theme icon 44dp below.
