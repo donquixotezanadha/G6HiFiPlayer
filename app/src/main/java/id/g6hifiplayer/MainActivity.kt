@@ -957,6 +957,8 @@ class MainActivity : Activity() {
         queueStageRef = stage
         installAlbumDrop(stage)
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
+        pendingLogDots?.let { d -> stage.addView(d, stage.indexOfChild(root) + 1, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(12); topMargin = dp(2) }) }
+        pendingThemeIcon?.let { d -> stage.addView(d, stage.indexOfChild(root) + 1, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(12); topMargin = dp(2) + dp(44) }) }
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
         barBackdrop?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1, Gravity.TOP)) }
@@ -1448,17 +1450,15 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        pendingLogDots?.let { d -> stage.addView(d, stage.indexOfChild(root) + 1, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(12); topMargin = dp(2) }) }
-        pendingThemeIcon?.let { d -> stage.addView(d, stage.indexOfChild(root) + 1, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(12); topMargin = dp(2) + dp(44) }) }
         // classic 14: the queue (log) icon sits level with the title line, the theme icon level with the artist line below it
         run {
             val logI = pendingLogDots; val themeI = pendingThemeIcon; val tv = titleView
             fun align() {
                 // classic 33: same height as the Simplified three dots: the log icon's visual top 10dp under the top edge of the second cover, the theme icon one box (44dp) below it
                 val cv = playerCoverView
-                if (logI == null || themeI == null || cv == null || stage.height <= 0) return
+                val st = queueStageRef; if (logI == null || themeI == null || cv == null || st == null || st.height <= 0) return
                 val ct = cv.secondCoverTop() ?: return
-                val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); stage.getLocationInWindow(c)
+                val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); st.getLocationInWindow(c)
                 val ty = (a[1] - c[1]) + ct + dp(10) - dp(2) - dp(14)
                 logI.translationY = ty; themeI.translationY = ty
             }
@@ -4938,7 +4938,7 @@ class MainActivity : Activity() {
         if (which != "player" && tabsPaletteDirty) retintPages() else if (which != "player" && playerRetintPending) retintPages(2)
         playerPanel.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
         playerCoverView?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
-        (if (which == "player" || which == "library") View.VISIBLE else View.GONE).let { v -> pendingLogDots?.visibility = v; if (CLASSIC_LOOK) pendingThemeIcon?.visibility = v }   // simplified 215: the header icons live in the stage (not in the page that cut them)
+        (if (which == "player" || which == "library") View.VISIBLE else View.GONE).let { v -> pendingLogDots?.visibility = v; pendingThemeIcon?.visibility = v }   // simplified 215: the header icons live in the stage (not in the page that cut them)
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         songsPanel.visibility = if (which == "songs") View.VISIBLE else View.GONE
         settingsPanel.visibility = if (which == "settings" || which == "audio" || which == "file") View.VISIBLE else View.GONE
