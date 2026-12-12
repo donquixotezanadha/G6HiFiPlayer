@@ -1410,17 +1410,17 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        pendingLogDots?.let { d -> playerPanel.addView(d, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) }) }
+        pendingLogDots?.let { d -> stage.addView(d, stage.indexOfChild(root) + 1, FrameLayout.LayoutParams(dp(40), dp(44), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19); topMargin = dp(2) }) }
         // simplified 191: the three dots sit level with the title line (they followed the top of the page before)
         run {
             val logI = pendingLogDots; val tv = titleView
             fun align() {
-                // simplified 214: the dots sit just under the top edge of the second cover (visual top = 6dp below it)
+                // simplified 214: the dots sit just under the top edge of the second cover (visual top = 10dp below it)
                 val cv = playerCoverView
-                if (logI == null || cv == null || playerPanel.height <= 0) return
+                if (logI == null || cv == null || stage.height <= 0) return
                 val ct = cv.secondCoverTop() ?: return
-                val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); playerPanel.getLocationInWindow(c)
-                logI.translationY = (a[1] - c[1]) + ct + dp(6) - dp(2) - dp(14)
+                val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); stage.getLocationInWindow(c)
+                logI.translationY = (a[1] - c[1]) + ct + dp(10) - dp(2) - dp(14)
             }
             tv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
             playerPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
@@ -4976,6 +4976,7 @@ class MainActivity : Activity() {
         if (which != "player" && tabsPaletteDirty) retintPages() else if (which != "player" && playerRetintPending) retintPages(2)
         playerPanel.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
         playerCoverView?.visibility = if (which == "player" || which == "library") View.VISIBLE else View.GONE
+        (if (which == "player" || which == "library") View.VISIBLE else View.GONE).let { v -> pendingLogDots?.visibility = v; if (CLASSIC_LOOK) pendingThemeIcon?.visibility = v }   // simplified 215: the header icons live in the stage (not in the page that cut them)
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         songsPanel.visibility = if (which == "songs") View.VISIBLE else View.GONE
         settingsPanel.visibility = if (which == "settings" || which == "audio" || which == "file") View.VISIBLE else View.GONE
