@@ -1022,15 +1022,15 @@ class MainActivity : Activity() {
         }
         // Track details and transport controls stay together; diagnostics remain below the controls.
         // Fusion 14: TINT puts title / artist / album at the top of the page: title - cover - progress.
-        if (UiMode.round) playerPanel.addView(metaFrame, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = topInset + dp(8) })
+        if (UiMode.round) playerPanel.addView(metaFrame, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = topInset + dp(8) - dp(TINT_RAISE_DP) })
         else bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
         // Build 2.7: even, slightly larger gaps: cover - title/artist - progress - controls - info.
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (UiMode.round) 0 else dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
-        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) })
+        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) + (if (UiMode.round) dp(TINT_RAISE_DP / 2) else 0) })
         // Hifi 2.17: swapped: the info lines now sit right under the transport controls and the theme - queue - album row is at the very bottom.
         bottomDock.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(10)
+            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(10) + (if (UiMode.round) dp(TINT_RAISE_DP / 2) else 0)
             gravity = Gravity.CENTER_HORIZONTAL
         })
         bottomDock.addView(audioStatusInline, LinearLayout.LayoutParams(-1, -2).apply {
@@ -3706,6 +3706,7 @@ class MainActivity : Activity() {
         applySystemBars()
         if (which != "player" && tabsPaletteDirty) retintPages() else if (which != "player" && playerRetintPending) retintPages(2)
         playerPanel.visibility = if (which == "player") View.VISIBLE else View.GONE
+        if (UiMode.round) { val clip = which != "player"; scrollFadeHost?.clipChildren = clip; pageRoot?.clipChildren = clip }
         playerCoverView?.visibility = if (which == "player") View.VISIBLE else View.GONE
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         songsPanel.visibility = if (which == "songs") View.VISIBLE else View.GONE
@@ -4615,6 +4616,8 @@ class MainActivity : Activity() {
         private const val COVER_RAISE_STEP_DP = 12   // Hifi 2.73 classic 9: 12dp more lift on top of classic 8
         private val META_RAISE_DP get() = if (classicUi) 3 else 16  //   // Hifi 2.73 classic 5: title block 13dp lower (was 16)   // Hifi 1.50: how much higher title / artist / album / logo sit above the progress bar
         private const val STACK_BOTTOM_PAD_DP = 4
+        /** Fusion 15: TINT: title block and progress ride this much higher, so the gap under the status bar equals the gap under the icon row. */
+        private const val TINT_RAISE_DP = 30
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
         private const val DOCK_GAP_DP = 14
         private const val DOCK_TOP_PAD_DP = 14

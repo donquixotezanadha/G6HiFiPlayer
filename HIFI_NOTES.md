@@ -1134,3 +1134,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 14 (branch hifi-fusion-14, vc 648)
 - TINT Now Playing: title / artist / album left aligned at the top with the Hi-Res logo on the right; circular cover (no badge) in the middle; then progress and controls. Blur and Classic unchanged.
+
+## Hifi Fusion 15 (branch hifi-fusion-15, vc 649)
+- TINT Now Playing: title / Hi-Res logo and progress 30dp higher (top gap = gap under the icon row); buttons re-centred between progress and info lines.
