@@ -1115,3 +1115,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 8 (branch hifi-fusion-8, vc 642)
 - TINT mode only: background gradient in one hue: surface -> darkened accent (Light) / lightened accent (Dark) at the bottom of the app and on the right of the Gradient widgets. Text, icons and accent are checked against the strong end.
+
+## Hifi Fusion 9 (branch hifi-fusion-9, vc 643)
+- CLASSIC Gradient widgets: the grey cover band moved to the left, fading to the right.
+- TINT, Light only: gradient mirrored (darker at top / left, lighter at bottom / right). Dark unchanged.

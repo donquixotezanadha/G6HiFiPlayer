@@ -108,7 +108,9 @@ internal object BackdropBlur {
             colors[i + 1] = softWindow(surface, end, t * t * (3f - 2f * t))
             pos[i + 1] = from + (1f - from) * t
         }
-        return android.graphics.LinearGradient(x0, y0, x1, y1, colors, pos, android.graphics.Shader.TileMode.CLAMP)
+        // Fusion 9: Light is mirrored (darker accent at the top / left), so in both themes the lighter end is at the bottom / right.
+        return if (light) android.graphics.LinearGradient(x1, y1, x0, y0, colors, pos, android.graphics.Shader.TileMode.CLAMP)
+        else android.graphics.LinearGradient(x0, y0, x1, y1, colors, pos, android.graphics.Shader.TileMode.CLAMP)
     }
 
     /** The progress colour shares the hue of the background, so it is moved away from it until it stands out. */

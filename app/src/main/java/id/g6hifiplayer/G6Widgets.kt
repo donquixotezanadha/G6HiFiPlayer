@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover_2"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 260
+    private const val WIDGET_RENDER_VERSION = 261
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -576,21 +576,21 @@ object G6Widgets {
                 val file = File(context.filesDir, ART_FILE)
                 val raw = if (file.exists()) try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null } else null
                 if (raw != null) {
-                    val left = (w * 0.20f)   // Hifi 2.73 classic 13: the cover band starts at 20% (was 40%), so it is clearly visible up to the middle of the widget and fades in towards the right
-                    val rw = w - left
+                    val right = (w * 0.80f)   // Fusion 9: the cover band sits on the left (80% of the width) and fades out towards the right
+                    val rw = right
                     val k = maxOf(rw / raw.width.toFloat(), h / raw.height.toFloat())
                     val sw = (rw / k).toInt().coerceIn(1, raw.width)
                     val sh = (h / k).toInt().coerceIn(1, raw.height)
                     val sx = (raw.width - sw) / 2
                     val sy = (raw.height - sh) / 2
-                    val layer = canvas.saveLayer(left, 0f, w.toFloat(), h.toFloat(), null)
+                    val layer = canvas.saveLayer(0f, 0f, right, h.toFloat(), null)
                     val tone = Paint(Paint.FILTER_BITMAP_FLAG)
                     tone.colorFilter = if (UiMode.round) BackdropBlur.classicTone(light, 0.65f, 0.95f, 0.08f, 0.28f) else BackdropBlur.classicTone(light, 0.80f, 1.0f, 0.0f, 0.20f)
-                    canvas.drawBitmap(raw, android.graphics.Rect(sx, sy, sx + sw, sy + sh), RectF(left, 0f, w.toFloat(), h.toFloat()), tone)
+                    canvas.drawBitmap(raw, android.graphics.Rect(sx, sy, sx + sw, sy + sh), RectF(0f, 0f, right, h.toFloat()), tone)
                     val mask = Paint()
                     mask.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
-                    mask.shader = android.graphics.LinearGradient(left, 0f, w.toFloat(), 0f, 0x00FFFFFF, -0x1, Shader.TileMode.CLAMP)
-                    canvas.drawRect(left, 0f, w.toFloat(), h.toFloat(), mask)
+                    mask.shader = android.graphics.LinearGradient(0f, 0f, right, 0f, -0x1, 0x00FFFFFF, Shader.TileMode.CLAMP)
+                    canvas.drawRect(0f, 0f, right, h.toFloat(), mask)
                     canvas.restoreToCount(layer)
                     raw.recycle()
                 }
