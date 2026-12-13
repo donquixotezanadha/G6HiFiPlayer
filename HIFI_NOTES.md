@@ -1137,3 +1137,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 15 (branch hifi-fusion-15, vc 649)
 - TINT Now Playing: title / Hi-Res logo and progress 30dp higher (top gap = gap under the icon row); buttons re-centred between progress and info lines.
+
+## Hifi Fusion 16 (branch hifi-fusion-16, vc 650)
+- TINT: round covers in the mini player and widgets; round accent shadow on the Now Playing cover and on the covers of the 4x1, 2x2 and Gradient 4x2 widgets. Simple widget: round, no shadow. Blur and Classic unchanged.

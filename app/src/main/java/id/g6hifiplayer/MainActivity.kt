@@ -1059,11 +1059,12 @@ class MainActivity : Activity() {
             visibility = View.INVISIBLE
         }
         classicCoverBox = classicCover
-        if (UiMode.round) {   // Fusion 14: TINT cover is a circle (outline clip = smooth edge)
-            classicCover.outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: android.graphics.Outline) { outline.setOval(0, 0, view.width, view.height) }
-            }
-            classicCover.clipToOutline = true
+        if (UiMode.round) {   // Fusion 16: TINT cover is a circle with a round accent shadow
+            classicCover.haloPx = dp(TINT_HALO_DP)
+            classicCover.haloColor = { accentColor }
+            classicCover.setPadding(dp(TINT_HALO_DP), dp(TINT_HALO_DP), dp(TINT_HALO_DP), dp(TINT_HALO_DP))
+            classicCover.scaleType = ImageView.ScaleType.CENTER_CROP
+            classicCover.cropToPadding = true
         }
         classicSide = 0
         playerPanel.addView(classicCover, FrameLayout.LayoutParams(dp(100), dp(100), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
@@ -1085,8 +1086,11 @@ class MainActivity : Activity() {
                 side = minOf(playerPanel.width - dp(48), space - dp(32)).coerceAtLeast(0)
                 topMargin = metaFrame.bottom + ((space - side) / 2).coerceAtLeast(0)
             }
-            if (lp.width != side || lp.height != side || lp.topMargin != topMargin) {
-                lp.width = side; lp.height = side; lp.topMargin = topMargin
+            val halo = if (UiMode.round && side > 0) dp(TINT_HALO_DP) else 0   // the view is larger than the cover by the shadow
+            val viewSide = side + 2 * halo
+            val viewTop = topMargin - halo
+            if (lp.width != viewSide || lp.height != viewSide || lp.topMargin != viewTop) {
+                lp.width = viewSide; lp.height = viewSide; lp.topMargin = viewTop
                 classicCover.layoutParams = lp
             }
             val gridSide = ((playerPanel.width - dp(32) - dp(14)) / 2 - dp(6)).coerceAtLeast(dp(40))
@@ -1265,6 +1269,7 @@ class MainActivity : Activity() {
         val veilNow = if (UiMode.round) veilSurface() else 0   // TINT: the text colours follow the surface, also when the accent stays the same
         if (result.accent == albumAccent && result.dark == albumDark && result.lightAccent == albumAccentLight && result.lightTint == albumTint && veilNow == accentVeil) return
         accentVeil = veilNow
+        classicCoverBox?.let { box -> box.post { box.invalidate() } }
         albumAccent = result.accent
         albumDark = result.dark
         albumAccentLight = result.lightAccent
@@ -1292,6 +1297,7 @@ class MainActivity : Activity() {
         if (appliedPlayerSurface == targetSurface && appliedInkSig == inkSig) return
         appliedPlayerSurface = targetSurface
         appliedInkSig = inkSig
+        classicCoverBox?.invalidate()
         playerSurface = targetSurface
         playerInk = if (lightTheme) Color.BLACK else Color.WHITE
         val ink = playerInk
@@ -1442,14 +1448,43 @@ class MainActivity : Activity() {
     /** Hifi 2.62: cover with its rounded corners drawn by the view itself (clip path), so it is never square, not even for a frame. */
     private class ClassicCoverView(context: Context) : ImageView(context) {
         var radiusPx = 0f
+        var haloPx = 0   // Fusion 16: > 0 = circular cover inside this margin, with a soft shadow of [haloColor] around it
+        var haloColor: (() -> Int)? = null
         private val clip = android.graphics.Path()
+        private val haloPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val clearPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
         override fun onDraw(canvas: android.graphics.Canvas) {
+            if (haloPx > 0) { drawRound(canvas); return }
             clip.reset()
             clip.addRoundRect(android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()), radiusPx, radiusPx, android.graphics.Path.Direction.CW)
             val save = canvas.save()
             canvas.clipPath(clip)
             super.onDraw(canvas)
             canvas.restoreToCount(save)
+        }
+
+        private fun drawRound(canvas: android.graphics.Canvas) {
+            if (drawable == null) return
+            val cx = width / 2f; val cy = height / 2f
+            val r = width / 2f - haloPx
+            if (r <= 0f) return
+            val rgb = (haloColor?.invoke() ?: 0) and 0x00FFFFFF
+            val outer = r + haloPx
+            val down = haloPx * 0.15f
+            haloPaint.shader = android.graphics.RadialGradient(cx, cy + down, outer - down,
+                intArrayOf((0x99 shl 24) or rgb, (0x99 shl 24) or rgb, (0x40 shl 24) or rgb, rgb),
+                floatArrayOf(0f, (r - haloPx * 0.2f) / (outer - down), (r + haloPx * 0.35f) / (outer - down), 1f),
+                android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy + down, outer - down, haloPaint)
+            // the picture, cut to a circle with a smooth edge
+            val layer = canvas.saveLayer(cx - r, cy - r, cx + r, cy + r, null)
+            super.onDraw(canvas)
+            clip.reset()
+            clip.addCircle(cx, cy, r, android.graphics.Path.Direction.CW)
+            clip.fillType = android.graphics.Path.FillType.INVERSE_WINDING
+            canvas.drawPath(clip, clearPaint)
+            clip.fillType = android.graphics.Path.FillType.WINDING
+            canvas.restoreToCount(layer)
         }
     }
 
@@ -1694,8 +1729,9 @@ class MainActivity : Activity() {
         }
         queueMiniArt = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            themed { background = shape(ART, coverR(8)) }
-            roundCorners(coverR(8))
+            val miniR = if (UiMode.round) 26 else coverR(8)   // Fusion 16: TINT: circle (52dp view)
+            themed { background = shape(ART, miniR) }
+            roundCorners(miniR)
             contentDescription = "Currently playing artwork"
         }
         mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52), dp(52)))
@@ -3447,7 +3483,7 @@ class MainActivity : Activity() {
         hiResBadgeShown = hires
         hiResLogoView?.visibility = if (hires && !npCentred) View.VISIBLE else View.GONE
         if (classicUi) classicCoverBox?.foreground = if (hires && !UiMode.round) HiResBadgeDrawable(this) else null
-        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat()) else null
+        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat(), circle = UiMode.round) else null
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }
 
@@ -4618,6 +4654,8 @@ class MainActivity : Activity() {
         private const val STACK_BOTTOM_PAD_DP = 4
         /** Fusion 15: TINT: title block and progress ride this much higher, so the gap under the status bar equals the gap under the icon row. */
         private const val TINT_RAISE_DP = 30
+        /** Fusion 16: TINT: room around the round Now Playing cover for its shadow. */
+        private const val TINT_HALO_DP = 24
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
         private const val DOCK_GAP_DP = 14
         private const val DOCK_TOP_PAD_DP = 14
