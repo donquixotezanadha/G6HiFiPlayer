@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 256
+    private const val WIDGET_RENDER_VERSION = 257
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -386,7 +386,7 @@ object G6Widgets {
 
             if (ids4.isNotEmpty()) {
                 // Rounded-square cover for the 4x1. updateAppWidget has already copied the bitmap into the outgoing parcel.
-                val cover = coverBitmap(app, hasTrack, CORNER_FRACTION, hires)
+                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else CORNER_FRACTION, hires)
                 try {
                     val views = build4x1(app, R.layout.g6_widget_4x1, title, artist, album, hasTrack, playing, position, duration, cover, light)
                     try { manager.updateAppWidget(ids4, views) } catch (e: Exception) { Log.w(TAG, "4x1 update failed", e) }
@@ -406,7 +406,7 @@ object G6Widgets {
             }
             for (id in idsBlur2) {
                 val bg = blurBackground(app, manager, id, hasTrack, light)
-                val cover = coverBitmap(app, hasTrack, COVER_WIDGET_FRACTION, hires)
+                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else COVER_WIDGET_FRACTION, hires)
                 try {
                     val views = buildBlur4x2(app, title, artist, hasTrack, playing, position, duration, bg, cover, light)
                     try { manager.updateAppWidget(id, views) } catch (e: Exception) { Log.w(TAG, "blur 4x2 update failed", e) }
@@ -425,7 +425,7 @@ object G6Widgets {
                 }
             }
             if (idsSimple.isNotEmpty()) {
-                val cover = coverBitmap(app, hasTrack, COVER_WIDGET_FRACTION, hires)
+                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else COVER_WIDGET_FRACTION, hires)
                 try {
                     val views = buildSimple4x1(app, title, artist, album, hasTrack, cover, light)
                     try { manager.updateAppWidget(idsSimple, views) } catch (e: Exception) { Log.w(TAG, "simple 4x1 update failed", e) }
@@ -803,7 +803,7 @@ object G6Widgets {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val radius = (barBottom - barTop) / 2f   // Hifi 2.72: flat square progress bar in Classic
+        val radius = if (UiIcons.classic) 0f else (barBottom - barTop) / 2f   // Hifi 2.72: flat square progress bar in Classic
         paint.color = if (light) 0x2E000000 else unplayedTrackColour()   // Hifi 2.4: unplayed part = colour of the selected track row in the app
         canvas.drawRoundRect(RectF(0f, barTop, width.toFloat(), barBottom), radius, radius, paint)
         val filled = (width * progress.coerceIn(0, 100) / 100f).coerceIn(0f, width.toFloat())

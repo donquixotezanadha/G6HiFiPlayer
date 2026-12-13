@@ -1100,3 +1100,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 3 (branch hifi-fusion-3, vc 637)
 - CLASSIC mode only: Classic 133 icons and icon sizes (player, lists, options, notification, widgets), progress thickness (3dp player, 2dp mini, 3dp widgets), 4-bar equalizer, wider transport gap. Everything stays rounded.
+
+## Hifi Fusion 4 (branch hifi-fusion-4, vc 638)
+- CLASSIC mode only: flat (square-ended) progress bars in player and widgets; square album covers everywhere (lists, grid, album page, Now Playing, widgets; the 2x2 circle stays).

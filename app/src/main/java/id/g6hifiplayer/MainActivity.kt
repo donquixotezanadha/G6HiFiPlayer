@@ -743,7 +743,7 @@ class MainActivity : Activity() {
             val thickness = thicknessPx.coerceAtLeast(1).coerceAtMost(b.height())
             val top = b.top + (b.height() - thickness) / 2f
             val bottom = top + thickness
-            val radius = thickness / 2f   // Hifi 2.72: flat square progress bar in Classic
+            val radius = if (UiIcons.classic) 0f else thickness / 2f   // Hifi 2.72: flat square progress bar in Classic
             rect.set(b.left.toFloat(), top, b.right.toFloat(), bottom)
             paint.color = trackColor
             paint.alpha = android.graphics.Color.alpha(trackColor)
@@ -1050,7 +1050,7 @@ class MainActivity : Activity() {
                 classicCover.layoutParams = lp
             }
             val gridSide = ((playerPanel.width - dp(32) - dp(14)) / 2 - dp(6)).coerceAtLeast(dp(40))
-            val wantR = side * dp(10).toFloat() / gridSide
+            val wantR = if (UiIcons.classic) 0f else side * dp(10).toFloat() / gridSide
             if (classicCover.radiusPx != wantR) { classicCover.radiusPx = wantR; classicCover.invalidate() }
             if (side > 0 && classicSide != side) { classicSide = side; revealClassicCover() }
         }
@@ -1640,8 +1640,8 @@ class MainActivity : Activity() {
         }
         queueMiniArt = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            themed { background = shape(ART, 8) }
-            roundCorners(8)
+            themed { background = shape(ART, coverR(8)) }
+            roundCorners(coverR(8))
             contentDescription = "Currently playing artwork"
         }
         mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52), dp(52)))
@@ -2188,8 +2188,8 @@ class MainActivity : Activity() {
             val bigCover = ImageView(this).apply {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 10)
-                roundCorners(10)
+                background = shape(ART, coverR(10))
+                roundCorners(coverR(10))
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(bigCover, entries.map { it.value })
@@ -2281,8 +2281,8 @@ class MainActivity : Activity() {
             }.apply {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS   // Hifi 2.73 classic 90: a centre-cropped cover never draws outside its square, whatever the parents clip
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 10)
-                roundCorners(10)
+                background = shape(ART, coverR(10))
+                roundCorners(coverR(10))
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(cover, entries.map { it.value })
@@ -2423,7 +2423,7 @@ class MainActivity : Activity() {
             isFocusable = true
             rowRipple()
         }
-        val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; themed { background = shape(ART, 8) } }
+        val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; themed { background = shape(ART, coverR(8)) } }
         applyTrackHiResBadge(cover, t)
         row.addView(cover, LinearLayout.LayoutParams(dp(54), dp(54)))
         val details = LinearLayout(this).apply {
@@ -3927,8 +3927,8 @@ class MainActivity : Activity() {
                         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = super.onMeasure(widthMeasureSpec, widthMeasureSpec)
                     }.apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
-                        background = shape(ART, 8)
-                        roundCorners(8)
+                        background = shape(ART, coverR(8))
+                        roundCorners(coverR(8))
                     }
                     cell.addView(mini, LinearLayout.LayoutParams(cellWidth, cellWidth))
                     cell.addView(text(name, 10f, MUTED, false).apply {
@@ -4028,6 +4028,8 @@ class MainActivity : Activity() {
 
     /** Build 2.4: clips a view (an album cover) to rounded corners, whatever its background is. */
     /** Hifi 2.68: covers are square in Classic only. */
+    /** Fusion 4: Classic mode = square covers (as Classic); Blur and Tint keep the rounded ones. */
+    private fun coverR(radiusDp: Int) = if (UiIcons.classic) 0 else radiusDp
     private fun View.roundCorners(radiusDp: Int) {
         clipToOutline = true
         outlineProvider = object : android.view.ViewOutlineProvider() {
