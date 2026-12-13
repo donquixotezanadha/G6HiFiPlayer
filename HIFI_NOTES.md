@@ -1742,3 +1742,5 @@ AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
 - Hifi 3.0 simplified 214 (vc 630, from 213): three dots: visual top 6dp under the top edge of the second cover (secondCoverTop()).
 
 - Hifi 3.0 simplified 215 (vc 632, from 214): three dots 10dp under the top edge of cover 2; dots moved from the page panel into the stage (just above the header/page, under the windows) so no ancestor clips the icon / ripple.
+
+- Hifi 3.0 simplified 216 (vc 656, from 215): queue top 8dp lower (bottom stays), progress + counters 4dp lower (middle of the new room), cover unchanged.

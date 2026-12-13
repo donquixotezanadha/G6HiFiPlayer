@@ -318,7 +318,7 @@ class MainActivity : Activity() {
     private val QUEUE_ABOVE_BAR_DP = 46 + GROUP_RISE_DP + 12   // simplified 144: the queue area is 12dp longer at the bottom (its top stays)
     private fun barOutlineTopPx() = bottomInsetPx + dp(MINI_H_DP) - dp(6)
     /** simplified 141b: the queue list sits between the progress and the controls: its host is only as tall as the visible list (1.5 rows); its bottom = the bottom of the placeholder in the dock (measured, queueHostBottomPx). */
-    private fun queueHostHeight() = dp(QUEUE_ABOVE_BAR_DP + 32) + queueExtraPx   // simplified 145: the list area starts at the top of the old handle (32dp above the old list top): it is the only queue area, fully scrollable
+    private fun queueHostHeight() = dp(QUEUE_ABOVE_BAR_DP + 32 - 4) + queueExtraPx   // simplified 216: the queue top is 8dp lower in total (4dp from the progress moving down + these 4dp); the bottom stays   // simplified 145: the list area starts at the top of the old handle (32dp above the old list top): it is the only queue area, fully scrollable
     private var queueHostBottomPx = 0
     /** simplified 209: the progress bar sits 23dp under the cover (cover = COVER_WIDTH_SHARE of the width); the queue (placeholder + list area) takes the difference, its bottom stays. */
     private var queueExtraPx = 0
@@ -327,7 +327,7 @@ class MainActivity : Activity() {
         if (!z.isShown || z.height <= 0 || cv.width <= 0 || currentPage != "player") return
         val a = IntArray(2); val c = IntArray(2); z.getLocationInWindow(a); cv.getLocationInWindow(c)
         val seekTop = a[1] + dp(22)
-        val target = c[1] + resources.getIdentifier("status_bar_height", "dimen", "android").let { id -> if (id > 0) resources.getDimensionPixelSize(id) else dp(24) } + dp(12) + (cv.width * COVER_WIDTH_SHARE).toInt() + dp(23)
+        val target = c[1] + resources.getIdentifier("status_bar_height", "dimen", "android").let { id -> if (id > 0) resources.getDimensionPixelSize(id) else dp(24) } + dp(12) + (cv.width * COVER_WIDTH_SHARE).toInt() + dp(27)   // simplified 216: 23 -> 27: the progress is 4dp lower, the middle of the 8dp the queue top came down
         val diff = seekTop - target
         if (Math.abs(diff) <= dp(2)) return
         val next = (queueExtraPx + diff).coerceIn(-dp(40), dp(220))
@@ -929,7 +929,7 @@ class MainActivity : Activity() {
         coverView.limitTop = statusBarInset   // simplified 127: the rounded cover starts 10dp under the status bar (same gap as the mini bar above the navigation bar)
         coverView.titleTopProvider = {
             val t = seekZoneRef   // simplified 209: the cover ends 23dp above the progress bar (the title group is gone): the area ends 12dp lower than this value
-            if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] + dp(22) - dp(11) }
+            if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] + dp(22) - dp(15) }   // simplified 216: 11 -> 15: the cover keeps its place while the progress is 4dp lower
         }
         coverView.hiRes = isHiResNow()
         coverView.onAdvance = { playNext() }
