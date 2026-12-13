@@ -197,15 +197,34 @@ internal object BackdropBlur {
         }
     }
 
-    // ---- Classic members kept for the widgets and the floating windows (Hifi 3.0 blur 3) ----
     /** Hifi 2.61: Classic UI base colours = the original theme colours (Light 0xFFF8F8FC, Dark 0F1114); since 2.73 classic 14 their thin cold-blue
      *  touch is replaced by the same thin touch in the colour of the cover (see [setTintFromCoverDark]); lightness (luminance) stays exactly the same. */
-    const val CLASSIC_LIGHT_BASE = 0xFFFFFFFF.toInt()
-    const val CLASSIC_DARK_BASE = 0xFF000000.toInt()
-    const val CLASSIC_WINDOW_DARK_BASE = 0xFF1E1E1E.toInt()
-    const val CLASSIC_CARD_LIGHT_BASE = 0xFFDBDBDB.toInt()
+    private val CLASSIC_LIGHT_BASE get() = if (UiMode.round) 0xFFF5F5FF.toInt() else 0xFFFFFFFF.toInt()
+    private val CLASSIC_DARK_BASE get() = if (UiMode.round) 0xFF0F1114.toInt() else 0xFF000000.toInt()
+    private val CLASSIC_WINDOW_DARK_BASE get() = if (UiMode.round) 0xFF1E2128.toInt() else 0xFF1E1E1E.toInt()
+    private val CLASSIC_CARD_LIGHT_BASE get() = if (UiMode.round) 0xFFD9D9E1.toInt() else 0xFFDBDBDB.toInt()
+
+    private const val TINT_GAIN_DARK = 3.5f    // Hifi 2.73 classic round 14: Dark keeps round 13 (x3.5)
+    private const val TINT_GAIN_LIGHT = 6f     // Light bases start almost white (saturation ~4% vs 25% in Dark), so Light gets its own, higher gain
 
     @Volatile private var tintHue = 0f        // hue (0..360) of the cover colour
+    @Volatile private var tintVivid = 0f      // Hifi 2.73 classic round 18: 0 = pastel / dull cover colour, 1 = very vivid (carried in the value channel of the tint colour)
+    private const val LIGHT_VIVID_EXTRA_CUT = 0.85f  // round 21: Light only: strongly vivid colours get up to 85% less tint on top of the shared protection (round 18-20: 50%, later ramp)
+    private const val LIGHT_VIVID_FROM = 0.32f       // round 21: Light starts softening at saturation x brightness 0.32 and is at full cut from 0.70 (pastel / cream stay below 0.32)
+    private const val LIGHT_VIVID_SPAN = 0.38f
+    /** Hifi 2.73 classic round 24: Light gain as ONE monotonic curve over the vividness (saturation x brightness): pastel / weak colours (<= 0.30) get a soft, small tint
+     *  (gain 4.0, round 14-21: 6), strong colours (>= 0.70) stay very soft (0.8), and the middle falls quickly in between (0.45 -> about 2.0, 0.65 -> about 0.9).
+     *  The Dark-style shared vivid cut already inside tintK is divided out first, so Light is shaped only by this curve. */
+    private fun lightGain(): Float { val t = ((tintVivid - 0.30f) / 0.40f).coerceIn(0f, 1f); val e = 1f - (1f - t) * (1f - t); return 4.0f - 3.2f * e }
+    /** Hifi 2.73 classic round 25: Light only: green, cyan and blue read as much stronger than warm hues at the same saturation, so their tint is softened
+     *  (yellow-green 70 deg to blue-violet 260 deg: x0.55, smooth 25 deg edges); reds, oranges, yellows, pinks and violet-magenta keep the full curve. */
+    private fun lightHueFactor(): Float {
+        val h = tintHue
+        fun ss(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
+        val inBand = ss((h - 45f) / 25f) * (1f - ss((h - 260f) / 25f))
+        return 1f - 0.55f * inBand   // round 26: x0.45 in the green..blue band (round 25: x0.55)
+    }
+    private fun lightBaseK(): Float { val x = ((tintVivid - 0.45f) / 0.45f).coerceIn(0f, 1f); val keep = (1f - 0.85f * (x * x * (3f - 2f * x))).coerceAtLeast(0.15f); return (tintK / keep).coerceAtMost(1f) }
     @Volatile private var tintK = 0f          // 0 = grey cover (no tint), 1 = colourful cover (full thin tint)
 
     val CLASSIC_LIGHT: Int get() = tinted(CLASSIC_LIGHT_BASE)
@@ -219,21 +238,41 @@ internal object BackdropBlur {
         android.graphics.Color.colorToHSV(dark, hsv)
         val k = (hsv[1] / 0.45f).coerceIn(0f, 1f)
         val h = if (k <= 0.001f) 0f else hsv[0]
-        return false   // Hifi 2.73 classic 17: backgrounds no longer follow the cover colour
+        if (!UiMode.round) return false
+        val v = ((hsv[2] - 0.20f) / 0.60f).coerceIn(0f, 1f)
+        val changed = Math.abs(h - tintHue) > 0.5f || Math.abs(k - tintK) > 0.01f || Math.abs(v - tintVivid) > 0.02f
+        tintHue = h; tintK = k; tintVivid = v
+        return changed
     }
     fun tintState(): Pair<Float, Float> = Pair(tintHue, tintK)
-    fun restoreTint(hue: Float, k: Float) { tintHue = hue; tintK = k }
+    fun vividState(): Float = tintVivid
+    fun restoreTint(hue: Float, k: Float, vivid: Float = 0f) { tintHue = hue; tintK = k; tintVivid = vivid }
 
     private fun lum(c: Int) = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
 
     /** Same lightness (luminance) and the same thinness (saturation) as [base], but the hue of the cover; a grey cover gives a plain grey. */
-    /** Hifi 2.73 classic 17: no tint any more, the bases are pure black / white and neutral greys derived from them. */
-    private fun tinted(base: Int): Int = base
+    private fun tinted(base: Int): Int {
+        if (!UiMode.round) return base   // Classic: pure black / white and neutral greys
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(base, hsv)
+        hsv[0] = tintHue
+        hsv[1] = (hsv[1] * (if (lum(base) > 128f) lightBaseK() * lightGain() * lightHueFactor() else tintK * TINT_GAIN_DARK)).coerceAtMost(1f)   // Hifi 2.73 classic round 12: tint gain 3.5 (round 11 = x1, round 12 = x2)
+        val c = android.graphics.Color.HSVToColor(hsv)
+        val y1 = lum(c)
+        val f = if (y1 > 0.5f) lum(base) / y1 else 1f
+        fun ch(v: Int) = Math.round(v * f).coerceIn(0, 255)
+        return android.graphics.Color.rgb(ch(android.graphics.Color.red(c)), ch(android.graphics.Color.green(c)), ch(android.graphics.Color.blue(c)))
+    }
 
     /** Hifi 2.60: Classic tone band. 2.73 classic 14: the cover band takes the tint of the background it lies on (like an Overlay blend), so it
      *  follows the cover-tinted background: channel gains = background channel / strongest channel. */
     fun classicTone(light: Boolean, lightLo: Float, lightHi: Float, darkLo: Float, darkHi: Float): android.graphics.ColorMatrixColorFilter {
-        val gr = 1f; val gg = 1f; val gb = 1f   // Hifi 2.73 classic 17: neutral
+        val base = if (light) CLASSIC_LIGHT else CLASSIC_DARK
+        val br = android.graphics.Color.red(base).toFloat(); val bg = android.graphics.Color.green(base).toFloat(); val bb = android.graphics.Color.blue(base).toFloat()
+        val mx = maxOf(br, bg, bb).coerceAtLeast(1f)
+        val tintOn = UiMode.round
+        val gr = if (tintOn) br / mx else 1f; val gg = if (tintOn) bg / mx else 1f; val gb = if (tintOn) bb / mx else 1f
+        val oR = if (tintOn) br else darkLo * 255f; val oG = if (tintOn) bg else darkLo * 255f; val oB = if (tintOn) bb else darkLo * 255f
         if (light) {
             val a = lightHi - lightLo; val o = lightLo * 255f
             return android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
@@ -246,9 +285,9 @@ internal object BackdropBlur {
         val span = darkHi - darkLo
         val ar = span * gr; val ag = span * gg; val ab = span * gb
         return android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
-            ar * 0.299f, ar * 0.587f, ar * 0.114f, 0f, darkLo * 255f,
-            ag * 0.299f, ag * 0.587f, ag * 0.114f, 0f, darkLo * 255f,
-            ab * 0.299f, ab * 0.587f, ab * 0.114f, 0f, darkLo * 255f,
+            ar * 0.299f, ar * 0.587f, ar * 0.114f, 0f, oR,
+            ag * 0.299f, ag * 0.587f, ag * 0.114f, 0f, oG,
+            ab * 0.299f, ab * 0.587f, ab * 0.114f, 0f, oB,
             0f, 0f, 0f, 1f, 0f
         )))
     }

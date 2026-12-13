@@ -1090,3 +1090,7 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi 3.0 blur 23 (branch hifi-v3-blur-23, vc 634) - visual only
 - Light theme only: white veil over the blurred cover 82-90% -> 65-78% (BackdropBlur.lightVeilAlpha). App page and Blur widgets. Dark unchanged.
+
+## Hifi Fusion 1 (branch hifi-fusion-1, vc 635, id id.hifi.player.fusion, label "Hifi")
+- One app from Blur 23 + Classic 133 + Classic Round 34. Long press on the theme icon: BLUR / CLASSIC / ROUND (app restarts, paused).
+- Shapes and icons are Blur's in every mode; a mode only changes the Now Playing layout and the colouring (UiMode.kt). Launcher / silhouette / splash = Blur.
