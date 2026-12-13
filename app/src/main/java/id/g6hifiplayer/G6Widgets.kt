@@ -342,8 +342,6 @@ object G6Widgets {
             }
         } catch (e: Exception) {
             Log.w(TAG, "widget progress update failed", e)
-        } finally {
-            if (!bitmap.isRecycled) bitmap.recycle()
         }
     }
 
