@@ -1143,3 +1143,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 17 (branch hifi-fusion-17, vc 651)
 - TINT: the cover shadow is now a smooth centred glow in the vivid progress colour (Now Playing, widgets) and was added to the mini player.
+
+## Hifi Fusion 18 (branch hifi-fusion-18, vc 652)
+- TINT: background gradients reversed (Dark: lighter at top / left; Light: darker at bottom / right). 2x2 widget: no glow (cover stays round).

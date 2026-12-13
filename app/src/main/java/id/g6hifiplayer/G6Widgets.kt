@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover_2"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 267
+    private const val WIDGET_RENDER_VERSION = 268
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -405,7 +405,7 @@ object G6Widgets {
             }
             if (ids2.isNotEmpty()) {
                 // Round cover for the 2x2.
-                val cover = coverBitmap(app, hasTrack, CIRCLE_FRACTION, hires, shadow = UiMode.round)
+                val cover = coverBitmap(app, hasTrack, CIRCLE_FRACTION, hires)
                 try {
                     val views = build2x2(app, playing, cover, light)
                     try { manager.updateAppWidget(ids2, views) } catch (e: Exception) { Log.w(TAG, "2x2 update failed", e) }

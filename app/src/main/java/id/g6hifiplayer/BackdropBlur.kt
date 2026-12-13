@@ -97,8 +97,8 @@ internal object BackdropBlur {
         return android.graphics.Color.HSVToColor(hsv)
     }
 
-    /** Fusion 10: an oval glow of [gradientEnd] fading (smoothstep) into the surface. App: from the bottom middle (Dark) / top middle (Light);
-     *  widget ([horizontal]): from the right middle (Dark) / left middle (Light). */
+    /** Fusion 10: an oval glow of [gradientEnd] fading (smoothstep) into the surface. Fusion 18 (all reversed): app from the top middle (Dark) / bottom middle (Light);
+     *  widget ([horizontal]): from the left middle (Dark) / right middle (Light). */
     fun tintGradient(left: Float, top: Float, w: Float, h: Float, surface: Int, light: Boolean, horizontal: Boolean): android.graphics.Shader {
         val end = gradientEnd(surface, light)
         val n = 10
@@ -110,8 +110,8 @@ internal object BackdropBlur {
         }
         val glow = android.graphics.RadialGradient(0f, 0f, 1f, colors, pos, android.graphics.Shader.TileMode.CLAMP)
         val m = android.graphics.Matrix()
-        if (horizontal) { m.setScale(w * 0.85f, h * 1.1f); m.postTranslate(left + if (light) 0f else w, top + h / 2f) }
-        else { m.setScale(w * 1.0f, h * 0.65f); m.postTranslate(left + w / 2f, top + if (light) 0f else h) }
+        if (horizontal) { m.setScale(w * 0.85f, h * 1.1f); m.postTranslate(left + if (light) w else 0f, top + h / 2f) }
+        else { m.setScale(w * 1.0f, h * 0.65f); m.postTranslate(left + w / 2f, top + if (light) h else 0f) }
         glow.setLocalMatrix(m)
         return glow
     }
