@@ -1103,3 +1103,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 4 (branch hifi-fusion-4, vc 638)
 - CLASSIC mode only: flat (square-ended) progress bars in player and widgets; square album covers everywhere (lists, grid, album page, Now Playing, widgets; the 2x2 circle stays).
+
+## Hifi Fusion 5 (branch hifi-fusion-5, vc 639)
+- CLASSIC widgets: progress bar 3dp -> 4dp (still flat).

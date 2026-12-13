@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 257
+    private const val WIDGET_RENDER_VERSION = 258
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -797,8 +797,8 @@ object G6Widgets {
     private fun progressBitmap(progress: Int, light: Boolean): Bitmap {
         val width = 400
         val height = 40
-        // Fusion 3: Classic mode = 3dp bar (as Classic) inside the 4dp view: 30 of 40 px, centred; still rounded
-        val barTop = if (UiIcons.classic) 5f else 0f
+        // Fusion 5: the bar fills the whole 4dp view in every mode (Classic was 3dp in Fusion 3/4)
+        val barTop = 0f
         val barBottom = height - barTop
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
