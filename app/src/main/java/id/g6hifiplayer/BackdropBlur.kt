@@ -88,6 +88,29 @@ internal object BackdropBlur {
         return android.graphics.Color.rgb(calm(android.graphics.Color.red(c)), calm(android.graphics.Color.green(c)), calm(android.graphics.Color.blue(c)))
     }
 
+    /** Fusion 8: the bottom (app) / right (widget) end of the TINT background: the same hue as the surface, darkened in Light and lightened in Dark. */
+    fun gradientEnd(surface: Int, light: Boolean): Int {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(surface, hsv)
+        if (light) { if (hsv[1] >= 0.02f) hsv[1] = (hsv[1] * 2.2f).coerceAtMost(0.45f); hsv[2] *= 0.86f }
+        else hsv[2] = (hsv[2] + 0.20f).coerceAtMost(1f)
+        return android.graphics.Color.HSVToColor(hsv)
+    }
+
+    /** Surface up to [from] of the way, then a soft (smoothstep) blend into [gradientEnd]. */
+    fun tintGradient(x0: Float, y0: Float, x1: Float, y1: Float, surface: Int, light: Boolean, from: Float): android.graphics.LinearGradient {
+        val end = gradientEnd(surface, light)
+        val n = 8
+        val colors = IntArray(n + 2); val pos = FloatArray(n + 2)
+        colors[0] = surface; pos[0] = 0f
+        for (i in 0..n) {
+            val t = i / n.toFloat()
+            colors[i + 1] = softWindow(surface, end, t * t * (3f - 2f * t))
+            pos[i + 1] = from + (1f - from) * t
+        }
+        return android.graphics.LinearGradient(x0, y0, x1, y1, colors, pos, android.graphics.Shader.TileMode.CLAMP)
+    }
+
     /** The progress colour shares the hue of the background, so it is moved away from it until it stands out. */
     fun standOut(colour: Int, bg: Int, light: Boolean): Int {
         var f = 0f; var out = colour

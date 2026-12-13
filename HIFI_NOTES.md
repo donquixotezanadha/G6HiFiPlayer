@@ -1112,3 +1112,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 7 (branch hifi-fusion-7, vc 641)
 - CLASSIC mode only: the 4 playing-track marks are square dots at rest and grow from that square while playing (were stretched 1.4 x 3.5dp). Blur and Tint unchanged.
+
+## Hifi Fusion 8 (branch hifi-fusion-8, vc 642)
+- TINT mode only: background gradient in one hue: surface -> darkened accent (Light) / lightened accent (Dark) at the bottom of the app and on the right of the Gradient widgets. Text, icons and accent are checked against the strong end.

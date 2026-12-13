@@ -115,8 +115,8 @@ class MainActivity : Activity() {
     private var albumDark = AlbumAccent.DEFAULT_DARK
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
-    private val progressEnd: Int? get() = if (UiMode.mono) AlbumAccent.vivid(albumDark, lightTheme) else if (UiMode.round) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, veilSurface(), lightTheme) } else null
-    private val accentColor get() = if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (lightTheme) albumAccentLight else albumAccent
+    private val progressEnd: Int? get() = if (UiMode.mono) AlbumAccent.vivid(albumDark, lightTheme) else if (UiMode.round) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else null
+    private val accentColor get() = if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the
     // text/button colour with the best contrast on it. This is the default ("Adaptive" in Setting).
@@ -165,11 +165,13 @@ class MainActivity : Activity() {
         }
         return veilCache
     }
-    private fun readableInk(frac: Float, minContrast: Double): Int = BackdropBlur.readableInk(veilSurface(), lightTheme, frac, minContrast)
+    /** TINT: the strongest end of the background gradient; text and controls are checked against it, so they read over the whole page. */
+    private fun tintDeep(): Int = BackdropBlur.gradientEnd(veilSurface(), lightTheme)
+    private fun readableInk(frac: Float, minContrast: Double): Int = BackdropBlur.readableInk(tintDeep(), lightTheme, frac, minContrast)
     /** A fixed signal colour (verdict green / orange) moved towards black (Light) or white (Dark) until it reads on the TINT surface. */
     private fun readableSignal(base: Int): Int {
         if (!UiMode.round) return base
-        val bg = veilSurface()
+        val bg = tintDeep()
         var f = 0f; var out = base
         while (BackdropBlur.contrast(out, bg) < 4.5 && f < 0.8f) { f += 0.05f; out = BackdropBlur.softWindow(base, if (lightTheme) Color.BLACK else Color.WHITE, f) }
         return out
@@ -1516,6 +1518,8 @@ class MainActivity : Activity() {
             set(value) { field = value; invalidateSelf() }
         private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
         private val srcRect = android.graphics.Rect()
+        private val gradientPaint = android.graphics.Paint(android.graphics.Paint.DITHER_FLAG)
+        private var gradientKey = 0L
 
         override fun draw(canvas: android.graphics.Canvas) {
             val b = bounds
@@ -1552,6 +1556,11 @@ class MainActivity : Activity() {
                 srcRect.set(sx, sy, sx + sw, sy + sh)
                 canvas.drawBitmap(bmp, srcRect, b, bitmapPaint)
             }
+            if (UiMode.round && bitmap?.isRecycled == false) {   // Fusion 8: TINT = surface on top, darkened / lightened accent at the bottom
+                val key = (tintedVeil.toLong() shl 32) or ((b.top and 0xFFFF).toLong() shl 16) or (b.bottom and 0xFFFF).toLong()
+                if (key != gradientKey) { gradientKey = key; gradientPaint.shader = BackdropBlur.tintGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), tintedVeil, light, 0.40f) }
+                canvas.drawRect(b, gradientPaint)
+            } else
             canvas.drawColor(tintedVeil)   // Hifi 1.53: veil 60% -> 70%; Hifi 1.36: veil 50% -> 60% (still one flat layer, no gradient)
         }
 

@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover_2"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 259
+    private const val WIDGET_RENDER_VERSION = 260
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -145,7 +145,8 @@ object G6Widgets {
     /** TINT (Simplified 207 Color): text on the flat surface and a vivid end of the progress that stands out from it. */
     private fun syncTint(context: Context, prefs: android.content.SharedPreferences, light: Boolean) {
         if (!UiMode.round) return
-        surfaceNow = widgetVeil(context, light)
+        surfaceNow = BackdropBlur.gradientEnd(widgetVeil(context, light), light)   // text and controls are checked against the strongest end
+        accentNow = BackdropBlur.standOut(accentNow, surfaceNow, light)
         progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)?.let { BackdropBlur.standOut(it, surfaceNow, light) }
     }
 
@@ -613,7 +614,11 @@ object G6Widgets {
                     soft.recycle()
                 }
             }
-            canvas.drawColor(veilArgb)
+            if (UiMode.round && (veilArgb ushr 24) == 0xFF) {   // Fusion 8: TINT = the darkened / lightened accent sits on the right
+                val paint = Paint(Paint.DITHER_FLAG)
+                paint.shader = BackdropBlur.tintGradient(0f, 0f, w.toFloat(), 0f, veilArgb, light, 0.35f)
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+            } else canvas.drawColor(veilArgb)
         }
         flat.density = (scale * 1000).toInt()   // remembers pixels-per-dp (x1000) for blurPieces()
         return flat
@@ -723,7 +728,7 @@ object G6Widgets {
         setViewPadding(R.id.w_play_box, 0, pad, 0, pad)
         setViewPadding(R.id.w_left, 0, pad, 0, pad)   // Hifi 1.77: title top = square top, progress bottom = square bottom
         setViewPadding(R.id.w_play, iconPad, iconPad, iconPad, iconPad)
-        setImageViewBitmap(R.id.w_play_bg, playSquare(cardColorNow))
+        setImageViewBitmap(R.id.w_play_bg, playSquare(if (UiMode.round) BackdropBlur.softWindow(surfaceNow, accentNow, 0.14f) else cardColorNow))
         setImageViewResource(R.id.w_play, if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
         setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 2.31: every widget control uses the accent like the mini player
         setImageViewBitmap(R.id.w_progress, progressBitmap(
