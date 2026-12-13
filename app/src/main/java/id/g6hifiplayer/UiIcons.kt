@@ -11,11 +11,7 @@ internal object UiIcons {
 
     fun refresh(context: Context) {
         UiMode.refresh(context)
-        for (name in arrayOf("id.g6hifiplayer.MainActivity", "MainActivity")) {
-            val p = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-            if (p.contains("ui_classic")) { classic = false; return }
-        }
-        classic = false
+        classic = UiMode.mode == UiMode.CLASSIC   // Fusion 3: Classic mode has its own (sharp) icons; Blur and Tint keep the rounded ones
     }
 
     fun pick(id: Int): Int = if (!classic) id else when (id) {
@@ -39,6 +35,7 @@ internal object UiIcons {
         R.drawable.ic_row_moon -> R.drawable.ic_row_moon_sharp
         R.drawable.ic_row_queue -> R.drawable.ic_row_queue_sharp
         R.drawable.ic_row_album -> R.drawable.ic_row_album_sharp
+        R.drawable.ic_more_vert -> R.drawable.ic_more_vert_classic
         else -> id
     }
 }

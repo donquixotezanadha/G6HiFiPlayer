@@ -1097,3 +1097,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 2 (branch hifi-fusion-2, vc 636)
 - Mode ROUND is shown as TINT. Tint + Dark only: strong cover colours give up to 40% less background tint (BackdropBlur.darkVividSoft). Now Playing change for Tint: later.
+
+## Hifi Fusion 3 (branch hifi-fusion-3, vc 637)
+- CLASSIC mode only: Classic 133 icons and icon sizes (player, lists, options, notification, widgets), progress thickness (3dp player, 2dp mini, 3dp widgets), 4-bar equalizer, wider transport gap. Everything stays rounded.

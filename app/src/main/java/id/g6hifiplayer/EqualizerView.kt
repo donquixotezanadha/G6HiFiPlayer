@@ -66,7 +66,7 @@ internal class EqualizerView(context: Context, barColor: Int) : View(context) {
             val barH = h * level
             val left = left0 + i * (barW + gap)
             rect.set(left, h - barH, left + barW, h)
-            if (classic) canvas.drawRect(rect, paint) else canvas.drawRoundRect(rect, barW / 2f, barW / 2f, paint)
+            canvas.drawRoundRect(rect, barW / 2f, barW / 2f, paint)   // Fusion 3: rounded in every mode
         }
     }
 }
