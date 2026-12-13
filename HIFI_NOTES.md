@@ -1109,3 +1109,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 6 (branch hifi-fusion-6, vc 640)
 - TINT mode only: the "Color" style of Simplified 207 (flat surface in the cover hue, no grey cover band, cover accent, readable text greys, vivid progress end, 14% accent windows / widget cards). Now Playing layout stays the Classic one (to be changed later). Blur and Classic unchanged.
+
+## Hifi Fusion 7 (branch hifi-fusion-7, vc 641)
+- CLASSIC mode only: the 4 playing-track marks are square dots at rest and grow from that square while playing (were stretched 1.4 x 3.5dp). Blur and Tint unchanged.
