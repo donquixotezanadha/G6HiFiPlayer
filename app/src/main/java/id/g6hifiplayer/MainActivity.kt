@@ -176,9 +176,6 @@ class MainActivity : Activity() {
         while (BackdropBlur.contrast(out, bg) < 4.5 && f < 0.8f) { f += 0.05f; out = BackdropBlur.softWindow(base, if (lightTheme) Color.BLACK else Color.WHITE, f) }
         return out
     }
-    /** Fusion 19: TINT glow around round covers = a white (lighten) overlay, so it is a lighter shade of whatever background is behind it.
-     *  The alpha is the strength at the edge of the picture: stronger on the pale Light surface, weaker on the Dark one. */
-    private val glowColor get() = if (lightTheme) 0xB8FFFFFF.toInt() else (accentColor and 0x00FFFFFF) or (0x66 shl 24)   // Fusion 20: Dark = the control accent
     private var accentVeil = 0
     private var appliedInkSig = 0
     private var pageRoot: LinearLayout? = null
@@ -854,26 +851,26 @@ class MainActivity : Activity() {
             // (no isSingleLine = false here: that call resets maxLines to "unlimited", which let long titles take 2+ lines in 1.37 - 1.41)
             minLines = 1; maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            gravity = if (npCentred) Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL or Gravity.START
-            if (npCentred) textAlignment = View.TEXT_ALIGNMENT_CENTER
+            gravity = if (classicUi) Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL or Gravity.START
+            if (classicUi) textAlignment = View.TEXT_ALIGNMENT_CENTER
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         artistView = text("", 15f, MUTED, false).apply {
             minLines = 1; maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            if (npCentred) { gravity = Gravity.CENTER_HORIZONTAL; textAlignment = View.TEXT_ALIGNMENT_CENTER }
+            if (classicUi) { gravity = Gravity.CENTER_HORIZONTAL; textAlignment = View.TEXT_ALIGNMENT_CENTER }
         }
         albumView = text("", 13f, MUTED, false).apply {
             setPadding(0, dp(2), 0, 0); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            if (npCentred) { gravity = Gravity.CENTER_HORIZONTAL; textAlignment = View.TEXT_ALIGNMENT_CENTER }
+            if (classicUi) { gravity = Gravity.CENTER_HORIZONTAL; textAlignment = View.TEXT_ALIGNMENT_CENTER }
         }
         // Hifi 1.48: the Hi-Res logo (24-bit tracks) sits on the right, level with the title / artist / album block (centred on its height); the text
         // always leaves room for it, so the lines never shift. The queue button moved to the bottom centre, below the info lines.
         val logoSide = (resources.displayMetrics.widthPixels * 0.09f).toInt()
         val metadata = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) + (if (npCentred) 0 else logoSide + dp(10)), 0)
+            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) + (if (classicUi) 0 else logoSide + dp(10)), 0)
         }
         val queueIcon = ImageView(this).apply {
             setImageResource(UiIcons.pick(R.drawable.ic_row_queue))   // Hifi 2.12: his own icon (alpha mask, tinted)
@@ -1024,16 +1021,14 @@ class MainActivity : Activity() {
             }
         }
         // Track details and transport controls stay together; diagnostics remain below the controls.
-        // Fusion 14: TINT puts title / artist / album at the top of the page: title - cover - progress.
-        if (UiMode.round) playerPanel.addView(metaFrame, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = topInset + dp(8) - dp(TINT_RAISE_DP) })
-        else bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
+        bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
         // Build 2.7: even, slightly larger gaps: cover - title/artist - progress - controls - info.
-        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (UiMode.round) 0 else dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
+        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
-        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) + (if (UiMode.round) dp(TINT_RAISE_DP / 2) else 0) })
+        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) })
         // Hifi 2.17: swapped: the info lines now sit right under the transport controls and the theme - queue - album row is at the very bottom.
         bottomDock.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(10) + (if (UiMode.round) dp(TINT_RAISE_DP / 2) else 0)
+            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(10)
             gravity = Gravity.CENTER_HORIZONTAL
         })
         bottomDock.addView(audioStatusInline, LinearLayout.LayoutParams(-1, -2).apply {
@@ -1069,13 +1064,6 @@ class MainActivity : Activity() {
             classicCover.setPadding(pad, pad, pad, pad)
             classicCover.cropToPadding = true
         }
-        if (UiMode.round) {   // Fusion 16: TINT cover is a circle with a round accent shadow
-            classicCover.haloPx = dp(TINT_HALO_DP)
-            classicCover.haloColor = { glowColor }
-            classicCover.setPadding(dp(TINT_HALO_DP), dp(TINT_HALO_DP), dp(TINT_HALO_DP), dp(TINT_HALO_DP))
-            classicCover.scaleType = ImageView.ScaleType.CENTER_CROP
-            classicCover.cropToPadding = true
-        }
         classicSide = 0
         playerPanel.addView(classicCover, FrameLayout.LayoutParams(dp(100), dp(100), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         stack.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
@@ -1089,14 +1077,9 @@ class MainActivity : Activity() {
             // where that room runs out the rest of the lift is taken from the cover itself (its bottom edge still rises by the full amount).
             val slack = ((free - side0) / 2).coerceAtLeast(0)
             val raise = minOf(slack, dp(COVER_RAISE_DP_OLD)) + dp(COVER_RAISE_STEP_DP)   // = what classic 8 really lifted (limited by the room) + 12dp more
-            var side = (side0 - (raise - slack).coerceAtLeast(0)).coerceAtLeast(0)
-            var topMargin = (slack - raise).coerceAtLeast(0)
-            if (UiMode.round) {   // Fusion 14: centred in the room between the title block and the progress
-                val space = dockTop - metaFrame.bottom
-                side = minOf(playerPanel.width - dp(48), space - dp(32)).coerceAtLeast(0)
-                topMargin = metaFrame.bottom + ((space - side) / 2).coerceAtLeast(0)
-            }
-            val halo = if (side <= 0) 0 else if (UiMode.round) dp(TINT_HALO_DP) else if (UiMode.mono) dp(CLASSIC_SHADOW_DP) else 0   // the view is larger than the cover by the shadow
+            val side = (side0 - (raise - slack).coerceAtLeast(0)).coerceAtLeast(0)
+            val topMargin = (slack - raise).coerceAtLeast(0)
+            val halo = if (side <= 0) 0 else if (UiMode.mono) dp(CLASSIC_SHADOW_DP) else 0   // the view is larger than the cover by the shadow
             val viewSide = side + 2 * halo
             val viewTop = topMargin - halo
             if (lp.width != viewSide || lp.height != viewSide || lp.topMargin != viewTop) {
@@ -1104,7 +1087,7 @@ class MainActivity : Activity() {
                 classicCover.layoutParams = lp
             }
             val gridSide = ((playerPanel.width - dp(32) - dp(14)) / 2 - dp(6)).coerceAtLeast(dp(40))
-            val wantR = if (UiIcons.classic || UiMode.round) 0f else side * dp(10).toFloat() / gridSide
+            val wantR = if (UiIcons.classic) 0f else side * dp(10).toFloat() / gridSide
             if (classicCover.radiusPx != wantR) { classicCover.radiusPx = wantR; classicCover.invalidate() }
             if (side > 0 && classicSide != side) { classicSide = side; revealClassicCover() }
         }
@@ -1425,9 +1408,6 @@ class MainActivity : Activity() {
 
     /** Hifi 2.58: Adaptive (blurred cover backdrop) or Classic (no blur at all, also in the Blur widgets); both keep Dark and Light. */
     private var classicSide = 0
-    /** Fusion 14: Classic centres the Now Playing text; Blur and TINT keep it on the left. */
-    private val npCentred get() = classicUi && !UiMode.round
-
     private fun coverBadge(): android.graphics.drawable.Drawable =
         if (UiMode.mono) android.graphics.drawable.InsetDrawable(HiResBadgeDrawable(this), dp(CLASSIC_SHADOW_DP)) else HiResBadgeDrawable(this)
 
@@ -1452,7 +1432,7 @@ class MainActivity : Activity() {
         val bmp = playerCoverBitmap?.takeIf { !it.isRecycled }
         if (classicUi && bmp != null) {
             box.setImageBitmap(bmp)
-            box.foreground = if (!UiMode.round && isHiResNow()) coverBadge() else null
+            box.foreground = if (isHiResNow()) coverBadge() else null
             revealClassicCover()   // waits for the first layout when the size is not known yet
         } else {
             box.animate().cancel()
@@ -1463,8 +1443,6 @@ class MainActivity : Activity() {
     /** Hifi 2.62: cover with its rounded corners drawn by the view itself (clip path), so it is never square, not even for a frame. */
     private class ClassicCoverView(context: Context) : ImageView(context) {
         var radiusPx = 0f
-        var haloPx = 0   // Fusion 16: > 0 = circular cover inside this margin, with a soft shadow of [haloColor] around it
-        var haloColor: (() -> Int)? = null
         var shadowPx = 0   // Fusion 20: > 0 = the (square) cover sits inside this margin with a drop shadow below it
         var shadowAlpha: (() -> Int)? = null
         private var shadowBitmap: android.graphics.Bitmap? = null
@@ -1495,10 +1473,7 @@ class MainActivity : Activity() {
         }
 
         private val clip = android.graphics.Path()
-        private val haloPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
-        private val clearPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
         override fun onDraw(canvas: android.graphics.Canvas) {
-            if (haloPx > 0) { drawRound(canvas); return }
             if (shadowPx > 0 && drawable != null) drawShadow(canvas)
             clip.reset()
             clip.addRoundRect(android.graphics.RectF(shadowPx.toFloat(), shadowPx.toFloat(), (width - shadowPx).toFloat(), (height - shadowPx).toFloat()), radiusPx, radiusPx, android.graphics.Path.Direction.CW)
@@ -1506,38 +1481,6 @@ class MainActivity : Activity() {
             canvas.clipPath(clip)
             super.onDraw(canvas)
             canvas.restoreToCount(save)
-        }
-
-        private fun drawRound(canvas: android.graphics.Canvas) {
-            if (drawable == null) return
-            val cx = width / 2f; val cy = height / 2f
-            val r = width / 2f - haloPx
-            if (r <= 0f) return
-            val glow = haloColor?.invoke() ?: 0
-            val peak = glow ushr 24
-            val rgb = glow and 0x00FFFFFF
-            // Fusion 17: a glow, not a shadow: centred, strongest at the edge of the picture and fading out smoothly (squared curve)
-            val outer = r + haloPx
-            val edge = (r - haloPx * 0.1f) / outer
-            val n = 8
-            val colors = IntArray(n + 2); val pos = FloatArray(n + 2)
-            colors[0] = (peak shl 24) or rgb; pos[0] = 0f
-            for (i in 0..n) {
-                val t = i / n.toFloat()
-                colors[i + 1] = ((peak * (1f - t) * (1f - t)).toInt() shl 24) or rgb
-                pos[i + 1] = edge + (1f - edge) * t
-            }
-            haloPaint.shader = android.graphics.RadialGradient(cx, cy, outer, colors, pos, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawCircle(cx, cy, outer, haloPaint)
-            // the picture, cut to a circle with a smooth edge
-            val layer = canvas.saveLayer(cx - r, cy - r, cx + r, cy + r, null)
-            super.onDraw(canvas)
-            clip.reset()
-            clip.addCircle(cx, cy, r, android.graphics.Path.Direction.CW)
-            clip.fillType = android.graphics.Path.FillType.INVERSE_WINDING
-            canvas.drawPath(clip, clearPaint)
-            clip.fillType = android.graphics.Path.FillType.WINDING
-            canvas.restoreToCount(layer)
         }
     }
 
@@ -1780,21 +1723,13 @@ class MainActivity : Activity() {
             isFocusable = true
             setOnClickListener { slideToPage("player", true) }   // Hifi 2.73 classic 114: touching the mini player brings Now Playing in sliding up
         }
-        val miniHalo = if (UiMode.round) dp(TINT_MINI_HALO_DP) else 0   // Fusion 17: TINT: round cover (52dp) with a glow around it
-        queueMiniArt = (if (UiMode.round) ClassicCoverView(this).also { it.haloPx = miniHalo; it.haloColor = { glowColor } } else ImageView(this)).apply {
+        queueMiniArt = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            if (UiMode.round) {
-                cropToPadding = true
-                themed { background = android.graphics.drawable.InsetDrawable(shape(ART, 26), miniHalo) }
-            } else {
-                themed { background = shape(ART, coverR(8)) }
-                roundCorners(coverR(8))
-            }
+            themed { background = shape(ART, coverR(8)) }
+            roundCorners(coverR(8))
             contentDescription = "Currently playing artwork"
         }
-        if (UiMode.round) { mini.clipChildren = false; mini.clipToPadding = false }
-        // the glow reaches into the card padding: the view is larger than the cover, negative margins keep the layout as before
-        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52) + 2 * miniHalo, dp(52) + 2 * miniHalo).apply { setMargins(-miniHalo, -miniHalo, -miniHalo, -miniHalo) })
+        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52), dp(52)))
         val miniInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(8), 0)
@@ -2924,7 +2859,7 @@ class MainActivity : Activity() {
         durationMs = 0
         titleView.text = track.title
         titleView.background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-        titleView.gravity = (if (npCentred) Gravity.CENTER_HORIZONTAL else Gravity.START) or Gravity.CENTER_VERTICAL
+        titleView.gravity = (if (classicUi) Gravity.CENTER_HORIZONTAL else Gravity.START) or Gravity.CENTER_VERTICAL
         titleView.setPadding(0, dp(2), 0, dp(1))
         artistView.text = track.artist
         albumView.text = track.album
@@ -3541,9 +3476,9 @@ class MainActivity : Activity() {
         val hires = isHiResNow()
         if (hires == hiResBadgeShown) return
         hiResBadgeShown = hires
-        hiResLogoView?.visibility = if (hires && !npCentred) View.VISIBLE else View.GONE
-        if (classicUi) classicCoverBox?.foreground = if (hires && !UiMode.round) coverBadge() else null
-        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (!hires) null else if (UiMode.round) android.graphics.drawable.InsetDrawable(HiResBadgeDrawable(this, dp(11).toFloat(), circle = true), dp(TINT_MINI_HALO_DP)) else HiResBadgeDrawable(this, dp(11).toFloat())
+        hiResLogoView?.visibility = if (hires && !classicUi) View.VISIBLE else View.GONE
+        if (classicUi) classicCoverBox?.foreground = if (hires) coverBadge() else null
+        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat()) else null
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }
 
@@ -3802,7 +3737,6 @@ class MainActivity : Activity() {
         applySystemBars()
         if (which != "player" && tabsPaletteDirty) retintPages() else if (which != "player" && playerRetintPending) retintPages(2)
         playerPanel.visibility = if (which == "player") View.VISIBLE else View.GONE
-        if (UiMode.round) { val clip = which != "player"; scrollFadeHost?.clipChildren = clip; pageRoot?.clipChildren = clip }
         playerCoverView?.visibility = if (which == "player") View.VISIBLE else View.GONE
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         songsPanel.visibility = if (which == "songs") View.VISIBLE else View.GONE
@@ -4712,13 +4646,8 @@ class MainActivity : Activity() {
         private const val COVER_RAISE_STEP_DP = 12   // Hifi 2.73 classic 9: 12dp more lift on top of classic 8
         private val META_RAISE_DP get() = if (classicUi) 3 else 16  //   // Hifi 2.73 classic 5: title block 13dp lower (was 16)   // Hifi 1.50: how much higher title / artist / album / logo sit above the progress bar
         private const val STACK_BOTTOM_PAD_DP = 4
-        /** Fusion 15: TINT: title block and progress ride this much higher, so the gap under the status bar equals the gap under the icon row. */
-        private const val TINT_RAISE_DP = 30
-        /** Fusion 16: TINT: room around the round Now Playing cover for its shadow. */
-        private const val TINT_HALO_DP = 36
         /** Fusion 20: Classic: room around the Now Playing cover for its drop shadow. */
         private const val CLASSIC_SHADOW_DP = 32
-        private const val TINT_MINI_HALO_DP = 6
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
         private const val DOCK_GAP_DP = 14
         private const val DOCK_TOP_PAD_DP = 14

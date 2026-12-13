@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover_2"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 270
+    private const val WIDGET_RENDER_VERSION = 271
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -395,7 +395,7 @@ object G6Widgets {
 
             if (ids4.isNotEmpty()) {
                 // Rounded-square cover for the 4x1. updateAppWidget has already copied the bitmap into the outgoing parcel.
-                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else if (UiMode.round) CIRCLE_FRACTION else CORNER_FRACTION, hires, shadow = UiMode.round)
+                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else CORNER_FRACTION, hires)
                 try {
                     val views = build4x1(app, R.layout.g6_widget_4x1, title, artist, album, hasTrack, playing, position, duration, cover, light)
                     try { manager.updateAppWidget(ids4, views) } catch (e: Exception) { Log.w(TAG, "4x1 update failed", e) }
@@ -415,7 +415,7 @@ object G6Widgets {
             }
             for (id in idsBlur2) {
                 val bg = blurBackground(app, manager, id, hasTrack, light)
-                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else if (UiMode.round) CIRCLE_FRACTION else COVER_WIDGET_FRACTION, hires, shadow = UiMode.round)
+                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else COVER_WIDGET_FRACTION, hires)
                 try {
                     val views = buildBlur4x2(app, title, artist, hasTrack, playing, position, duration, bg, cover, light)
                     try { manager.updateAppWidget(id, views) } catch (e: Exception) { Log.w(TAG, "blur 4x2 update failed", e) }
@@ -434,7 +434,7 @@ object G6Widgets {
                 }
             }
             if (idsSimple.isNotEmpty()) {
-                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else if (UiMode.round) CIRCLE_FRACTION else COVER_WIDGET_FRACTION, hires)
+                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else COVER_WIDGET_FRACTION, hires)
                 try {
                     val views = buildSimple4x1(app, title, artist, album, hasTrack, cover, light)
                     try { manager.updateAppWidget(idsSimple, views) } catch (e: Exception) { Log.w(TAG, "simple 4x1 update failed", e) }
@@ -856,33 +856,7 @@ object G6Widgets {
     // ---- cover ------------------------------------------------------------------------------
 
     /** Cover of the playing track with corner radius = [fraction] of its side (0.5 = circle), or a dark placeholder when there is none. */
-    /** Fusion 16: [shadow] = the round cover is drawn a little smaller, inside a soft glow (a lighter shade of the background). */
-    private fun coverBitmap(context: Context, hasTrack: Boolean, fraction: Float, hires: Boolean, shadow: Boolean = false): Bitmap {
-        val plain = plainCover(context, hasTrack, fraction, hires && !shadow)
-        if (!shadow) return plain
-        val size = minOf(plain.width, plain.height)
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val inset = size * 0.09f
-        val c = size / 2f
-        // Fusion 19: the glow is a white (lighten) overlay of the widget background, not the accent
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isLightTheme(context)) 0xFFFFFFFF.toInt() else (accentNow and 0x00FFFFFF) or (0xB3 shl 24)
-            maskFilter = android.graphics.BlurMaskFilter(size * 0.055f, android.graphics.BlurMaskFilter.Blur.NORMAL)
-        }
-        canvas.drawCircle(c, c, c - inset, paint)
-        val target = RectF(inset, inset, size - inset, size - inset)
-        canvas.drawBitmap(plain, null, target, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        plain.recycle()
-        if (hires && hasTrack) {
-            val badge = HiResBadgeDrawable(context, circle = true)
-            badge.setBounds(target.left.toInt(), target.top.toInt(), target.right.toInt(), target.bottom.toInt())
-            badge.draw(canvas)
-        }
-        return out
-    }
-
-    private fun plainCover(context: Context, hasTrack: Boolean, fraction: Float, hires: Boolean): Bitmap {
+    private fun coverBitmap(context: Context, hasTrack: Boolean, fraction: Float, hires: Boolean): Bitmap {
         if (hasTrack) {
             val file = File(context.filesDir, ART_FILE)
             if (file.exists()) {

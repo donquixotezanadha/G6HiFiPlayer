@@ -1152,3 +1152,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 20 (branch hifi-fusion-20, vc 654)
 - TINT Dark glow = control accent (Light unchanged). CLASSIC: soft black drop shadow under the Now Playing cover only (no widgets).
+
+## Hifi Fusion 21 (branch hifi-fusion-21, vc 655)
+- TINT: Now Playing, mini player and widgets back to the Fusion 13 layout (rounded square covers, text below the cover, Hi-Res badge on the cover); glow removed. Gradients and Classic unchanged.
