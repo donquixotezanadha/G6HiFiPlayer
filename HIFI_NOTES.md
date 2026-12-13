@@ -1122,3 +1122,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 10 (branch hifi-fusion-10, vc 644)
 - TINT mode only: gradient about half as strong, oval (radial) instead of straight. Same positions as Fusion 9.
+
+## Hifi Fusion 11 (branch hifi-fusion-11, vc 645)
+- TINT mode only: controls (player, mini player, widgets, playing marks) use the vivid right-hand colour of the progress bar. The progress gradient and window colours are unchanged; grey covers keep the normal accent.

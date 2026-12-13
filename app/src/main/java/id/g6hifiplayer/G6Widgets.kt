@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover_2"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 262
+    private const val WIDGET_RENDER_VERSION = 263
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -105,6 +105,7 @@ object G6Widgets {
     @Volatile private var accentNow = AlbumAccent.DEFAULT_ACCENT
     @Volatile private var cardColorNow = AlbumAccent.DEFAULT_DARK
     @Volatile private var progressEndNow: Int? = null
+    @Volatile private var progressStartNow = AlbumAccent.DEFAULT_ACCENT   // TINT only: calmer start of the progress gradient
     @Volatile private var tintNow = AlbumAccent.DEFAULT_LIGHT_TINT   // Hifi 2.6: Light pastel, for the blur widget veil
 
     @Volatile private var surfaceNow = Color.BLACK   // TINT: the widget background colour
@@ -148,6 +149,8 @@ object G6Widgets {
         surfaceNow = BackdropBlur.gradientEnd(widgetVeil(context, light), light)   // text and controls are checked against the strongest end
         accentNow = BackdropBlur.standOut(accentNow, surfaceNow, light)
         progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)?.let { BackdropBlur.standOut(it, surfaceNow, light) }
+        progressStartNow = accentNow
+        accentNow = progressEndNow ?: accentNow   // Fusion 11: controls = the right-hand (vivid) colour of the progress bar
     }
 
     // Hifi 3.0 blur 20 (the rule of blur 19 / simplified 10): the widget card / button colour = the widget's own veil colour (opaque) + 28% accent, so widgets match the windows of the app.
@@ -824,8 +827,9 @@ object G6Widgets {
         canvas.drawRoundRect(RectF(0f, barTop, width.toFloat(), barBottom), radius, radius, paint)
         val filled = (width * progress.coerceIn(0, 100) / 100f).coerceIn(0f, width.toFloat())
         if (filled > 0f) {
-            paint.color = accentNow   // Hifi 2.1: accent of the cover (Light: the old purple)
-            progressEndNow?.let { paint.shader = android.graphics.LinearGradient(0f, 0f, filled, 0f, accentNow, it, Shader.TileMode.CLAMP) }   // Hifi 2.73 classic 19
+            val start = if (UiMode.round) progressStartNow else accentNow
+            paint.color = start   // Hifi 2.1: accent of the cover (Light: the old purple)
+            progressEndNow?.let { paint.shader = android.graphics.LinearGradient(0f, 0f, filled, 0f, start, it, Shader.TileMode.CLAMP) }   // Hifi 2.73 classic 19
             canvas.drawRoundRect(RectF(0f, barTop, filled, barBottom), radius, radius, paint)
             paint.shader = null
         }
