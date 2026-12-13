@@ -851,26 +851,26 @@ class MainActivity : Activity() {
             // (no isSingleLine = false here: that call resets maxLines to "unlimited", which let long titles take 2+ lines in 1.37 - 1.41)
             minLines = 1; maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            gravity = if (classicUi) Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL or Gravity.START
-            if (classicUi) textAlignment = View.TEXT_ALIGNMENT_CENTER
+            gravity = if (npCentred) Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL or Gravity.START
+            if (npCentred) textAlignment = View.TEXT_ALIGNMENT_CENTER
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         artistView = text("", 15f, MUTED, false).apply {
             minLines = 1; maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            if (classicUi) { gravity = Gravity.CENTER_HORIZONTAL; textAlignment = View.TEXT_ALIGNMENT_CENTER }
+            if (npCentred) { gravity = Gravity.CENTER_HORIZONTAL; textAlignment = View.TEXT_ALIGNMENT_CENTER }
         }
         albumView = text("", 13f, MUTED, false).apply {
             setPadding(0, dp(2), 0, 0); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            if (classicUi) { gravity = Gravity.CENTER_HORIZONTAL; textAlignment = View.TEXT_ALIGNMENT_CENTER }
+            if (npCentred) { gravity = Gravity.CENTER_HORIZONTAL; textAlignment = View.TEXT_ALIGNMENT_CENTER }
         }
         // Hifi 1.48: the Hi-Res logo (24-bit tracks) sits on the right, level with the title / artist / album block (centred on its height); the text
         // always leaves room for it, so the lines never shift. The queue button moved to the bottom centre, below the info lines.
         val logoSide = (resources.displayMetrics.widthPixels * 0.09f).toInt()
         val metadata = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) + (if (classicUi) 0 else logoSide + dp(10)), 0)
+            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) + (if (npCentred) 0 else logoSide + dp(10)), 0)
         }
         val queueIcon = ImageView(this).apply {
             setImageResource(UiIcons.pick(R.drawable.ic_row_queue))   // Hifi 2.12: his own icon (alpha mask, tinted)
@@ -1021,9 +1021,11 @@ class MainActivity : Activity() {
             }
         }
         // Track details and transport controls stay together; diagnostics remain below the controls.
-        bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
+        // Fusion 14: TINT puts title / artist / album at the top of the page: title - cover - progress.
+        if (UiMode.round) playerPanel.addView(metaFrame, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = topInset + dp(8) })
+        else bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
         // Build 2.7: even, slightly larger gaps: cover - title/artist - progress - controls - info.
-        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
+        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (UiMode.round) 0 else dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
         bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) })
         // Hifi 2.17: swapped: the info lines now sit right under the transport controls and the theme - queue - album row is at the very bottom.
@@ -1057,6 +1059,12 @@ class MainActivity : Activity() {
             visibility = View.INVISIBLE
         }
         classicCoverBox = classicCover
+        if (UiMode.round) {   // Fusion 14: TINT cover is a circle (outline clip = smooth edge)
+            classicCover.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) { outline.setOval(0, 0, view.width, view.height) }
+            }
+            classicCover.clipToOutline = true
+        }
         classicSide = 0
         playerPanel.addView(classicCover, FrameLayout.LayoutParams(dp(100), dp(100), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         stack.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
@@ -1070,14 +1078,19 @@ class MainActivity : Activity() {
             // where that room runs out the rest of the lift is taken from the cover itself (its bottom edge still rises by the full amount).
             val slack = ((free - side0) / 2).coerceAtLeast(0)
             val raise = minOf(slack, dp(COVER_RAISE_DP_OLD)) + dp(COVER_RAISE_STEP_DP)   // = what classic 8 really lifted (limited by the room) + 12dp more
-            val side = (side0 - (raise - slack).coerceAtLeast(0)).coerceAtLeast(0)
-            val topMargin = (slack - raise).coerceAtLeast(0)
+            var side = (side0 - (raise - slack).coerceAtLeast(0)).coerceAtLeast(0)
+            var topMargin = (slack - raise).coerceAtLeast(0)
+            if (UiMode.round) {   // Fusion 14: centred in the room between the title block and the progress
+                val space = dockTop - metaFrame.bottom
+                side = minOf(playerPanel.width - dp(48), space - dp(32)).coerceAtLeast(0)
+                topMargin = metaFrame.bottom + ((space - side) / 2).coerceAtLeast(0)
+            }
             if (lp.width != side || lp.height != side || lp.topMargin != topMargin) {
                 lp.width = side; lp.height = side; lp.topMargin = topMargin
                 classicCover.layoutParams = lp
             }
             val gridSide = ((playerPanel.width - dp(32) - dp(14)) / 2 - dp(6)).coerceAtLeast(dp(40))
-            val wantR = if (UiIcons.classic) 0f else side * dp(10).toFloat() / gridSide
+            val wantR = if (UiIcons.classic || UiMode.round) 0f else side * dp(10).toFloat() / gridSide
             if (classicCover.radiusPx != wantR) { classicCover.radiusPx = wantR; classicCover.invalidate() }
             if (side > 0 && classicSide != side) { classicSide = side; revealClassicCover() }
         }
@@ -1394,6 +1407,8 @@ class MainActivity : Activity() {
 
     /** Hifi 2.58: Adaptive (blurred cover backdrop) or Classic (no blur at all, also in the Blur widgets); both keep Dark and Light. */
     private var classicSide = 0
+    /** Fusion 14: Classic centres the Now Playing text; Blur and TINT keep it on the left. */
+    private val npCentred get() = classicUi && !UiMode.round
 
     /** Hifi 2.62: the Classic cover comes in softly (fade + a short slide up, like the mini player) once its size is known; never a jump. */
     private fun revealClassicCover() {
@@ -1416,7 +1431,7 @@ class MainActivity : Activity() {
         val bmp = playerCoverBitmap?.takeIf { !it.isRecycled }
         if (classicUi && bmp != null) {
             box.setImageBitmap(bmp)
-            box.foreground = if (isHiResNow()) HiResBadgeDrawable(this) else null
+            box.foreground = if (!UiMode.round && isHiResNow()) HiResBadgeDrawable(this) else null
             revealClassicCover()   // waits for the first layout when the size is not known yet
         } else {
             box.animate().cancel()
@@ -2813,7 +2828,7 @@ class MainActivity : Activity() {
         durationMs = 0
         titleView.text = track.title
         titleView.background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-        titleView.gravity = (if (classicUi) Gravity.CENTER_HORIZONTAL else Gravity.START) or Gravity.CENTER_VERTICAL
+        titleView.gravity = (if (npCentred) Gravity.CENTER_HORIZONTAL else Gravity.START) or Gravity.CENTER_VERTICAL
         titleView.setPadding(0, dp(2), 0, dp(1))
         artistView.text = track.artist
         albumView.text = track.album
@@ -3430,8 +3445,8 @@ class MainActivity : Activity() {
         val hires = isHiResNow()
         if (hires == hiResBadgeShown) return
         hiResBadgeShown = hires
-        hiResLogoView?.visibility = if (hires && !classicUi) View.VISIBLE else View.GONE
-        if (classicUi) classicCoverBox?.foreground = if (hires) HiResBadgeDrawable(this) else null
+        hiResLogoView?.visibility = if (hires && !npCentred) View.VISIBLE else View.GONE
+        if (classicUi) classicCoverBox?.foreground = if (hires && !UiMode.round) HiResBadgeDrawable(this) else null
         if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat()) else null
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }

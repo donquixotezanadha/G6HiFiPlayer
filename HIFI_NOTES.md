@@ -1131,3 +1131,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 13 (branch hifi-fusion-13, vc 647)
 - TINT: control accent reverted to Fusion 10 (user did not like the vivid controls of 11). The round widget progress ends of 12 stay.
+
+## Hifi Fusion 14 (branch hifi-fusion-14, vc 648)
+- TINT Now Playing: title / artist / album left aligned at the top with the Hi-Res logo on the right; circular cover (no badge) in the middle; then progress and controls. Blur and Classic unchanged.
