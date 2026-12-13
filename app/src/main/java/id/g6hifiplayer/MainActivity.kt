@@ -116,10 +116,7 @@ class MainActivity : Activity() {
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
     private val progressEnd: Int? get() = if (UiMode.mono) AlbumAccent.vivid(albumDark, lightTheme) else if (UiMode.round) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else null
-    private val accentColor get() = if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) progressEnd ?: softAccent else if (lightTheme) albumAccentLight else albumAccent
-    /** TINT: the calmer cover accent (start of the progress gradient, window colour); the controls use the vivid end ([progressEnd]). */
-    private val softAccent get() = BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme)
-    private val progressStart get() = if (UiMode.round) softAccent else accentColor
+    private val accentColor get() = if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the
     // text/button colour with the best contrast on it. This is the default ("Adaptive" in Setting).
@@ -961,7 +958,7 @@ class MainActivity : Activity() {
             max = durationMs.coerceAtLeast(1)
             progress = (player?.currentPosition?.toInt() ?: 0).coerceIn(0, max)
             // Hifi 1.43: no thumb; the track and played segment share the same rounded path, now 4dp thick (was 2dp).
-            progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, progressStart, dp(PROGRESS_THICKNESS_DP), progressEnd)
+            progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
             thumb = null
             thumbOffset = 0
             splitTrack = false
@@ -1242,7 +1239,7 @@ class MainActivity : Activity() {
      * Hifi 2.1: switches the accent (progress, playing marks, ripples, play icon of the mini player) and the dark window colour to the ones of the
      * cover. Pages that are built are re-tinted at once (or when Now Playing is left). Light keeps the old purple and surfaces.
      */
-    private fun miniProgressDrawable() = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, progressStart, dp(if (UiIcons.classic) 2 else 3), progressEnd)
+    private fun miniProgressDrawable() = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(if (UiIcons.classic) 2 else 3), progressEnd)
 
     private fun applyAccent(result: AlbumAccent.Result) {
         if (BackdropBlur.setTintFromCoverDark(result.tint)) {   // Hifi 2.73 classic 14: backgrounds follow the cover tint
@@ -1264,7 +1261,7 @@ class MainActivity : Activity() {
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
         if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(accentColor)
         if (::seek.isInitialized) {
-            seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, progressStart, dp(PROGRESS_THICKNESS_DP), progressEnd)
+            seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
             seek.invalidate()
         }
         if (::queueMiniProgress.isInitialized) { val m = queueMiniProgress.max; val pr = queueMiniProgress.progress; queueMiniProgress.progressDrawable = miniProgressDrawable(); queueMiniProgress.max = m; queueMiniProgress.progress = pr }
@@ -1305,7 +1302,7 @@ class MainActivity : Activity() {
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         if (::seek.isInitialized) {
             // Hifi 1.43: no thumb in both themes; only the rounded progress track is visible.
-            seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, progressStart, dp(PROGRESS_THICKNESS_DP), progressEnd)
+            seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
             seek.invalidate()
         }
         // Hifi 2.73 classic 69: the glow of the controls is gone; the round ripple recolours itself with the theme.
@@ -4126,7 +4123,7 @@ class MainActivity : Activity() {
         }
         return floatCacheVeil
     }
-    private fun floatingColor(): Int = if (UiMode.round) mixColors(veilSurface(), softAccent, 0.14f) or 0xFF000000.toInt() else if (UiMode.mono) (if (lightTheme) mixColors(playerSurface, playerInk, 0.12f) else BackdropBlur.windowDark()) else mixColors(pageVeilOpaque(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
+    private fun floatingColor(): Int = if (UiMode.round) mixColors(veilSurface(), accentColor, 0.14f) or 0xFF000000.toInt() else if (UiMode.mono) (if (lightTheme) mixColors(playerSurface, playerInk, 0.12f) else BackdropBlur.windowDark()) else mixColors(pageVeilOpaque(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
     private fun floatingBackground() = shape(floatingColor(), 16)
 
     /** Hifi 1.23: floating windows (Setting, long-press on an album) are as wide as the mini player card: screen minus 16dp on each side. */

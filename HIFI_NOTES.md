@@ -1128,3 +1128,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 12 (branch hifi-fusion-12, vc 646)
 - Widgets: progress bitmap follows the real bar width, so the round ends are no longer pointed (Blur and Tint; Classic stays flat).
+
+## Hifi Fusion 13 (branch hifi-fusion-13, vc 647)
+- TINT: control accent reverted to Fusion 10 (user did not like the vivid controls of 11). The round widget progress ends of 12 stay.
