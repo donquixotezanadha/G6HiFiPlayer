@@ -1149,3 +1149,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 19 (branch hifi-fusion-19, vc 653)
 - TINT glow: white (lighten) overlay of the background instead of the accent; Now Playing spread 24 -> 36dp.
+
+## Hifi Fusion 20 (branch hifi-fusion-20, vc 654)
+- TINT Dark glow = control accent (Light unchanged). CLASSIC: soft black drop shadow under the Now Playing cover only (no widgets).

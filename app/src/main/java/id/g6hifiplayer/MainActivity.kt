@@ -178,7 +178,7 @@ class MainActivity : Activity() {
     }
     /** Fusion 19: TINT glow around round covers = a white (lighten) overlay, so it is a lighter shade of whatever background is behind it.
      *  The alpha is the strength at the edge of the picture: stronger on the pale Light surface, weaker on the Dark one. */
-    private val glowColor get() = if (lightTheme) 0xB8FFFFFF.toInt() else 0x42FFFFFF
+    private val glowColor get() = if (lightTheme) 0xB8FFFFFF.toInt() else (accentColor and 0x00FFFFFF) or (0x66 shl 24)   // Fusion 20: Dark = the control accent
     private var accentVeil = 0
     private var appliedInkSig = 0
     private var pageRoot: LinearLayout? = null
@@ -1062,6 +1062,13 @@ class MainActivity : Activity() {
             visibility = View.INVISIBLE
         }
         classicCoverBox = classicCover
+        if (UiMode.mono) {   // Fusion 20: Classic: soft black drop shadow under the Now Playing cover
+            val pad = dp(CLASSIC_SHADOW_DP)
+            classicCover.shadowPx = pad
+            classicCover.shadowAlpha = { if (lightTheme) 0x66 else 0xA6 }
+            classicCover.setPadding(pad, pad, pad, pad)
+            classicCover.cropToPadding = true
+        }
         if (UiMode.round) {   // Fusion 16: TINT cover is a circle with a round accent shadow
             classicCover.haloPx = dp(TINT_HALO_DP)
             classicCover.haloColor = { glowColor }
@@ -1089,7 +1096,7 @@ class MainActivity : Activity() {
                 side = minOf(playerPanel.width - dp(48), space - dp(32)).coerceAtLeast(0)
                 topMargin = metaFrame.bottom + ((space - side) / 2).coerceAtLeast(0)
             }
-            val halo = if (UiMode.round && side > 0) dp(TINT_HALO_DP) else 0   // the view is larger than the cover by the shadow
+            val halo = if (side <= 0) 0 else if (UiMode.round) dp(TINT_HALO_DP) else if (UiMode.mono) dp(CLASSIC_SHADOW_DP) else 0   // the view is larger than the cover by the shadow
             val viewSide = side + 2 * halo
             val viewTop = topMargin - halo
             if (lp.width != viewSide || lp.height != viewSide || lp.topMargin != viewTop) {
@@ -1421,6 +1428,9 @@ class MainActivity : Activity() {
     /** Fusion 14: Classic centres the Now Playing text; Blur and TINT keep it on the left. */
     private val npCentred get() = classicUi && !UiMode.round
 
+    private fun coverBadge(): android.graphics.drawable.Drawable =
+        if (UiMode.mono) android.graphics.drawable.InsetDrawable(HiResBadgeDrawable(this), dp(CLASSIC_SHADOW_DP)) else HiResBadgeDrawable(this)
+
     /** Hifi 2.62: the Classic cover comes in softly (fade + a short slide up, like the mini player) once its size is known; never a jump. */
     private fun revealClassicCover() {
         val box = classicCoverBox ?: return
@@ -1442,7 +1452,7 @@ class MainActivity : Activity() {
         val bmp = playerCoverBitmap?.takeIf { !it.isRecycled }
         if (classicUi && bmp != null) {
             box.setImageBitmap(bmp)
-            box.foreground = if (!UiMode.round && isHiResNow()) HiResBadgeDrawable(this) else null
+            box.foreground = if (!UiMode.round && isHiResNow()) coverBadge() else null
             revealClassicCover()   // waits for the first layout when the size is not known yet
         } else {
             box.animate().cancel()
@@ -1455,13 +1465,43 @@ class MainActivity : Activity() {
         var radiusPx = 0f
         var haloPx = 0   // Fusion 16: > 0 = circular cover inside this margin, with a soft shadow of [haloColor] around it
         var haloColor: (() -> Int)? = null
+        var shadowPx = 0   // Fusion 20: > 0 = the (square) cover sits inside this margin with a drop shadow below it
+        var shadowAlpha: (() -> Int)? = null
+        private var shadowBitmap: android.graphics.Bitmap? = null
+        private var shadowKey = 0L
+        private val shadowPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val shadowDest = android.graphics.Rect()
+
+        /** Blur is drawn once into a quarter-size bitmap (mask filters do not work on the hardware canvas). */
+        private fun drawShadow(canvas: android.graphics.Canvas) {
+            val alpha = shadowAlpha?.invoke() ?: return
+            val w = width / 4; val h = height / 4
+            if (w <= 0 || h <= 0) return
+            val key = (width.toLong() shl 32) or (height.toLong() shl 8) or alpha.toLong()
+            var bmp = shadowBitmap
+            if (bmp == null || key != shadowKey) {
+                val unit = shadowPx / 4f / 32f   // 1dp of the design, in bitmap pixels
+                val p = shadowPx / 4f
+                bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = alpha shl 24
+                    maskFilter = android.graphics.BlurMaskFilter((16f * unit).coerceAtLeast(1f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                }
+                android.graphics.Canvas(bmp).drawRect(p + 8f * unit, p + 18f * unit, w - p - 8f * unit, h - p + 8f * unit, paint)
+                shadowBitmap = bmp; shadowKey = key
+            }
+            shadowDest.set(0, 0, width, height)
+            canvas.drawBitmap(bmp, null, shadowDest, shadowPaint)
+        }
+
         private val clip = android.graphics.Path()
         private val haloPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
         private val clearPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
         override fun onDraw(canvas: android.graphics.Canvas) {
             if (haloPx > 0) { drawRound(canvas); return }
+            if (shadowPx > 0 && drawable != null) drawShadow(canvas)
             clip.reset()
-            clip.addRoundRect(android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()), radiusPx, radiusPx, android.graphics.Path.Direction.CW)
+            clip.addRoundRect(android.graphics.RectF(shadowPx.toFloat(), shadowPx.toFloat(), (width - shadowPx).toFloat(), (height - shadowPx).toFloat()), radiusPx, radiusPx, android.graphics.Path.Direction.CW)
             val save = canvas.save()
             canvas.clipPath(clip)
             super.onDraw(canvas)
@@ -3502,7 +3542,7 @@ class MainActivity : Activity() {
         if (hires == hiResBadgeShown) return
         hiResBadgeShown = hires
         hiResLogoView?.visibility = if (hires && !npCentred) View.VISIBLE else View.GONE
-        if (classicUi) classicCoverBox?.foreground = if (hires && !UiMode.round) HiResBadgeDrawable(this) else null
+        if (classicUi) classicCoverBox?.foreground = if (hires && !UiMode.round) coverBadge() else null
         if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (!hires) null else if (UiMode.round) android.graphics.drawable.InsetDrawable(HiResBadgeDrawable(this, dp(11).toFloat(), circle = true), dp(TINT_MINI_HALO_DP)) else HiResBadgeDrawable(this, dp(11).toFloat())
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }
@@ -4676,6 +4716,8 @@ class MainActivity : Activity() {
         private const val TINT_RAISE_DP = 30
         /** Fusion 16: TINT: room around the round Now Playing cover for its shadow. */
         private const val TINT_HALO_DP = 36
+        /** Fusion 20: Classic: room around the Now Playing cover for its drop shadow. */
+        private const val CLASSIC_SHADOW_DP = 32
         private const val TINT_MINI_HALO_DP = 6
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
         private const val DOCK_GAP_DP = 14

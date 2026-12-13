@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover_2"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 269
+    private const val WIDGET_RENDER_VERSION = 270
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -867,7 +867,7 @@ object G6Widgets {
         val c = size / 2f
         // Fusion 19: the glow is a white (lighten) overlay of the widget background, not the accent
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isLightTheme(context)) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt()
+            color = if (isLightTheme(context)) 0xFFFFFFFF.toInt() else (accentNow and 0x00FFFFFF) or (0xB3 shl 24)
             maskFilter = android.graphics.BlurMaskFilter(size * 0.055f, android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
         canvas.drawCircle(c, c, c - inset, paint)
