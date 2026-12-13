@@ -1146,3 +1146,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 18 (branch hifi-fusion-18, vc 652)
 - TINT: background gradients reversed (Dark: lighter at top / left; Light: darker at bottom / right). 2x2 widget: no glow (cover stays round).
+
+## Hifi Fusion 19 (branch hifi-fusion-19, vc 653)
+- TINT glow: white (lighten) overlay of the background instead of the accent; Now Playing spread 24 -> 36dp.

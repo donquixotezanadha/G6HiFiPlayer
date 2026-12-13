@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover_2"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 268
+    private const val WIDGET_RENDER_VERSION = 269
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -856,7 +856,7 @@ object G6Widgets {
     // ---- cover ------------------------------------------------------------------------------
 
     /** Cover of the playing track with corner radius = [fraction] of its side (0.5 = circle), or a dark placeholder when there is none. */
-    /** Fusion 16: [shadow] = the round cover is drawn a little smaller, inside a soft glow of the vivid progress colour. */
+    /** Fusion 16: [shadow] = the round cover is drawn a little smaller, inside a soft glow (a lighter shade of the background). */
     private fun coverBitmap(context: Context, hasTrack: Boolean, fraction: Float, hires: Boolean, shadow: Boolean = false): Bitmap {
         val plain = plainCover(context, hasTrack, fraction, hires && !shadow)
         if (!shadow) return plain
@@ -865,8 +865,11 @@ object G6Widgets {
         val canvas = Canvas(out)
         val inset = size * 0.09f
         val c = size / 2f
-        val rgb = (progressEndNow ?: accentNow) and 0x00FFFFFF   // Fusion 17: glow in the vivid progress colour
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (0xFF shl 24) or rgb; setShadowLayer(size * 0.075f, 0f, 0f, (0x99 shl 24) or rgb) }
+        // Fusion 19: the glow is a white (lighten) overlay of the widget background, not the accent
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isLightTheme(context)) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt()
+            maskFilter = android.graphics.BlurMaskFilter(size * 0.055f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
         canvas.drawCircle(c, c, c - inset, paint)
         val target = RectF(inset, inset, size - inset, size - inset)
         canvas.drawBitmap(plain, null, target, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))

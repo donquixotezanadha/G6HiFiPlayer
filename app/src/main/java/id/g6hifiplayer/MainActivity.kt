@@ -176,8 +176,9 @@ class MainActivity : Activity() {
         while (BackdropBlur.contrast(out, bg) < 4.5 && f < 0.8f) { f += 0.05f; out = BackdropBlur.softWindow(base, if (lightTheme) Color.BLACK else Color.WHITE, f) }
         return out
     }
-    /** Fusion 17: TINT glow around round covers = the vivid right-hand colour of the progress bar. */
-    private val glowColor get() = progressEnd ?: accentColor
+    /** Fusion 19: TINT glow around round covers = a white (lighten) overlay, so it is a lighter shade of whatever background is behind it.
+     *  The alpha is the strength at the edge of the picture: stronger on the pale Light surface, weaker on the Dark one. */
+    private val glowColor get() = if (lightTheme) 0xB8FFFFFF.toInt() else 0x42FFFFFF
     private var accentVeil = 0
     private var appliedInkSig = 0
     private var pageRoot: LinearLayout? = null
@@ -1472,16 +1473,18 @@ class MainActivity : Activity() {
             val cx = width / 2f; val cy = height / 2f
             val r = width / 2f - haloPx
             if (r <= 0f) return
-            val rgb = (haloColor?.invoke() ?: 0) and 0x00FFFFFF
+            val glow = haloColor?.invoke() ?: 0
+            val peak = glow ushr 24
+            val rgb = glow and 0x00FFFFFF
             // Fusion 17: a glow, not a shadow: centred, strongest at the edge of the picture and fading out smoothly (squared curve)
             val outer = r + haloPx
             val edge = (r - haloPx * 0.1f) / outer
             val n = 8
             val colors = IntArray(n + 2); val pos = FloatArray(n + 2)
-            colors[0] = (GLOW_ALPHA shl 24) or rgb; pos[0] = 0f
+            colors[0] = (peak shl 24) or rgb; pos[0] = 0f
             for (i in 0..n) {
                 val t = i / n.toFloat()
-                colors[i + 1] = ((GLOW_ALPHA * (1f - t) * (1f - t)).toInt() shl 24) or rgb
+                colors[i + 1] = ((peak * (1f - t) * (1f - t)).toInt() shl 24) or rgb
                 pos[i + 1] = edge + (1f - edge) * t
             }
             haloPaint.shader = android.graphics.RadialGradient(cx, cy, outer, colors, pos, android.graphics.Shader.TileMode.CLAMP)
@@ -4672,9 +4675,8 @@ class MainActivity : Activity() {
         /** Fusion 15: TINT: title block and progress ride this much higher, so the gap under the status bar equals the gap under the icon row. */
         private const val TINT_RAISE_DP = 30
         /** Fusion 16: TINT: room around the round Now Playing cover for its shadow. */
-        private const val TINT_HALO_DP = 24
+        private const val TINT_HALO_DP = 36
         private const val TINT_MINI_HALO_DP = 6
-        private const val GLOW_ALPHA = 0x8C   // strength of the glow at the edge of a round cover
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
         private const val DOCK_GAP_DP = 14
         private const val DOCK_TOP_PAD_DP = 14
