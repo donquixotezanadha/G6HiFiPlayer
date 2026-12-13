@@ -251,12 +251,19 @@ internal object BackdropBlur {
     private fun lum(c: Int) = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
 
     /** Same lightness (luminance) and the same thinness (saturation) as [base], but the hue of the cover; a grey cover gives a plain grey. */
+    /** Fusion 2: Tint mode, Dark only: strong colours get up to 40% less tint. Pastel / weak colours (vividness <= 0.25) are unchanged; the very vivid ones,
+     *  already cut by the shared protection, get only a little extra so they do not turn grey. */
+    private fun darkVividSoft(): Float {
+        fun ss(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
+        return 1f - 0.40f * ss((tintVivid - 0.25f) / 0.25f) * (1f - 0.6f * ss((tintVivid - 0.65f) / 0.25f))
+    }
+
     private fun tinted(base: Int): Int {
         if (!UiMode.round) return base   // Classic: pure black / white and neutral greys
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(base, hsv)
         hsv[0] = tintHue
-        hsv[1] = (hsv[1] * (if (lum(base) > 128f) lightBaseK() * lightGain() * lightHueFactor() else tintK * TINT_GAIN_DARK)).coerceAtMost(1f)   // Hifi 2.73 classic round 12: tint gain 3.5 (round 11 = x1, round 12 = x2)
+        hsv[1] = (hsv[1] * (if (lum(base) > 128f) lightBaseK() * lightGain() * lightHueFactor() else tintK * TINT_GAIN_DARK * darkVividSoft())).coerceAtMost(1f)   // Hifi 2.73 classic round 12: tint gain 3.5 (round 11 = x1, round 12 = x2)
         val c = android.graphics.Color.HSVToColor(hsv)
         val y1 = lum(c)
         val f = if (y1 > 0.5f) lum(base) / y1 else 1f

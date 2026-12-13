@@ -4397,7 +4397,7 @@ class MainActivity : Activity() {
             minimumWidth = floatingWindowWidth()
             background = floatingBackground()
         }
-        listOf("BLUR" to UiMode.BLUR, "CLASSIC" to UiMode.CLASSIC, "ROUND" to UiMode.ROUND).forEach { (label, mode) ->
+        listOf("BLUR" to UiMode.BLUR, "CLASSIC" to UiMode.CLASSIC, "TINT" to UiMode.ROUND).forEach { (label, mode) ->
             panel.addView(action(label, UiMode.mode == mode) {
                 dialog.dismiss()
                 if (UiMode.mode != mode) {
