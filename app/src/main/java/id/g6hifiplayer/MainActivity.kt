@@ -1557,8 +1557,8 @@ class MainActivity : Activity() {
                 canvas.drawBitmap(bmp, srcRect, b, bitmapPaint)
             }
             if (UiMode.round && bitmap?.isRecycled == false) {   // Fusion 8: TINT = surface on top, darkened / lightened accent at the bottom
-                val key = (tintedVeil.toLong() shl 32) or ((b.top and 0xFFFF).toLong() shl 16) or (b.bottom and 0xFFFF).toLong()
-                if (key != gradientKey) { gradientKey = key; gradientPaint.shader = BackdropBlur.tintGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), tintedVeil, light, 0.40f) }
+                val key = (tintedVeil.toLong() shl 32) or ((b.width() and 0xFFFF).toLong() shl 16) or (b.height() and 0xFFFF).toLong()
+                if (key != gradientKey) { gradientKey = key; gradientPaint.shader = BackdropBlur.tintGradient(b.left.toFloat(), b.top.toFloat(), b.width().toFloat(), b.height().toFloat(), tintedVeil, light, false) }
                 canvas.drawRect(b, gradientPaint)
             } else
             canvas.drawColor(tintedVeil)   // Hifi 1.53: veil 60% -> 70%; Hifi 1.36: veil 50% -> 60% (still one flat layer, no gradient)

@@ -96,7 +96,7 @@ object G6Widgets {
     private const val K_TINT_COVER = "accent_tint_cover_2"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 261
+    private const val WIDGET_RENDER_VERSION = 262
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -616,7 +616,7 @@ object G6Widgets {
             }
             if (UiMode.round && (veilArgb ushr 24) == 0xFF) {   // Fusion 8: TINT = the darkened / lightened accent sits on the right
                 val paint = Paint(Paint.DITHER_FLAG)
-                paint.shader = BackdropBlur.tintGradient(0f, 0f, w.toFloat(), 0f, veilArgb, light, 0.35f)
+                paint.shader = BackdropBlur.tintGradient(0f, 0f, w.toFloat(), h.toFloat(), veilArgb, light, true)
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
             } else canvas.drawColor(veilArgb)
         }

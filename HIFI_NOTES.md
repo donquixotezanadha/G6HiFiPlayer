@@ -1119,3 +1119,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 ## Hifi Fusion 9 (branch hifi-fusion-9, vc 643)
 - CLASSIC Gradient widgets: the grey cover band moved to the left, fading to the right.
 - TINT, Light only: gradient mirrored (darker at top / left, lighter at bottom / right). Dark unchanged.
+
+## Hifi Fusion 10 (branch hifi-fusion-10, vc 644)
+- TINT mode only: gradient about half as strong, oval (radial) instead of straight. Same positions as Fusion 9.

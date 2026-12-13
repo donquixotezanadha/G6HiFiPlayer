@@ -92,25 +92,28 @@ internal object BackdropBlur {
     fun gradientEnd(surface: Int, light: Boolean): Int {
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(surface, hsv)
-        if (light) { if (hsv[1] >= 0.02f) hsv[1] = (hsv[1] * 2.2f).coerceAtMost(0.45f); hsv[2] *= 0.86f }
-        else hsv[2] = (hsv[2] + 0.20f).coerceAtMost(1f)
+        if (light) { if (hsv[1] >= 0.02f) hsv[1] = (hsv[1] * 1.6f).coerceAtMost(0.32f); hsv[2] *= 0.93f }   // Fusion 10: half as strong
+        else hsv[2] = (hsv[2] + 0.10f).coerceAtMost(1f)
         return android.graphics.Color.HSVToColor(hsv)
     }
 
-    /** Surface up to [from] of the way, then a soft (smoothstep) blend into [gradientEnd]. */
-    fun tintGradient(x0: Float, y0: Float, x1: Float, y1: Float, surface: Int, light: Boolean, from: Float): android.graphics.LinearGradient {
+    /** Fusion 10: an oval glow of [gradientEnd] fading (smoothstep) into the surface. App: from the bottom middle (Dark) / top middle (Light);
+     *  widget ([horizontal]): from the right middle (Dark) / left middle (Light). */
+    fun tintGradient(left: Float, top: Float, w: Float, h: Float, surface: Int, light: Boolean, horizontal: Boolean): android.graphics.Shader {
         val end = gradientEnd(surface, light)
-        val n = 8
-        val colors = IntArray(n + 2); val pos = FloatArray(n + 2)
-        colors[0] = surface; pos[0] = 0f
+        val n = 10
+        val colors = IntArray(n + 1); val pos = FloatArray(n + 1)
         for (i in 0..n) {
             val t = i / n.toFloat()
-            colors[i + 1] = softWindow(surface, end, t * t * (3f - 2f * t))
-            pos[i + 1] = from + (1f - from) * t
+            colors[i] = softWindow(surface, end, 1f - t * t * (3f - 2f * t))
+            pos[i] = t
         }
-        // Fusion 9: Light is mirrored (darker accent at the top / left), so in both themes the lighter end is at the bottom / right.
-        return if (light) android.graphics.LinearGradient(x1, y1, x0, y0, colors, pos, android.graphics.Shader.TileMode.CLAMP)
-        else android.graphics.LinearGradient(x0, y0, x1, y1, colors, pos, android.graphics.Shader.TileMode.CLAMP)
+        val glow = android.graphics.RadialGradient(0f, 0f, 1f, colors, pos, android.graphics.Shader.TileMode.CLAMP)
+        val m = android.graphics.Matrix()
+        if (horizontal) { m.setScale(w * 0.85f, h * 1.1f); m.postTranslate(left + if (light) 0f else w, top + h / 2f) }
+        else { m.setScale(w * 1.0f, h * 0.65f); m.postTranslate(left + w / 2f, top + if (light) 0f else h) }
+        glow.setLocalMatrix(m)
+        return glow
     }
 
     /** The progress colour shares the hue of the background, so it is moved away from it until it stands out. */
