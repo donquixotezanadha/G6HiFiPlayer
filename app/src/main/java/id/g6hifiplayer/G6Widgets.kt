@@ -55,10 +55,10 @@ object G6Widgets {
     }
 
     /** Hifi 2.67b: pure Classic, always on (the Adaptive / blur look is gone). */
-    private fun widgetInk(light: Boolean): Int = if (!light) 0xFFFFFFFF.toInt() else if (UiMode.classic) 0xFF000000.toInt() else 0xFF171720.toInt()
-    private fun widgetMuted(light: Boolean): Int = if (UiMode.classic) (if (light) 0xFF484848.toInt() else 0xFFA5A5A5.toInt()) else if (light) 0xFF484855.toInt() else 0xFFA4A4B2.toInt()
+    private fun widgetInk(light: Boolean): Int = if (!light) 0xFFFFFFFF.toInt() else if (UiMode.mono) 0xFF000000.toInt() else 0xFF171720.toInt()
+    private fun widgetMuted(light: Boolean): Int = if (UiMode.mono) (if (light) 0xFF484848.toInt() else 0xFFA5A5A5.toInt()) else if (UiMode.round) BackdropBlur.readableInk(surfaceNow, light, 0.75f, 4.5) else if (light) 0xFF484855.toInt() else 0xFFA4A4B2.toInt()
 
-    private fun isClassicUi(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = UiMode.classic
+    private fun isClassicUi(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = UiMode.mono
 
     private const val PREFS = "g6_widgets"
     private const val ART_FILE = "g6_widgets_art.jpg"
@@ -93,10 +93,10 @@ object G6Widgets {
     private const val K_ACCENT = "accent"            // Hifi 2.1: accent of the cover (AlbumAccent)
     private const val K_ACCENT_LIGHT = "accent_light"  // Hifi 2.6: Light accent (70% black + 30% cover colour)
     private const val K_TINT_LIGHT = "tint_light"      // Hifi 2.6: Light pastel of the cover colour (cards, buttons, veil)
-    private const val K_TINT_COVER = "accent_tint_cover"  // Round: background tint colour (dominant hue)
+    private const val K_TINT_COVER = "accent_tint_cover_2"  // Round: background tint colour (dominant hue)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 258
+    private const val WIDGET_RENDER_VERSION = 259
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -106,6 +106,8 @@ object G6Widgets {
     @Volatile private var cardColorNow = AlbumAccent.DEFAULT_DARK
     @Volatile private var progressEndNow: Int? = null
     @Volatile private var tintNow = AlbumAccent.DEFAULT_LIGHT_TINT   // Hifi 2.6: Light pastel, for the blur widget veil
+
+    @Volatile private var surfaceNow = Color.BLACK   // TINT: the widget background colour
 
     private fun syncAccent(context: Context, light: Boolean) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -119,7 +121,7 @@ object G6Widgets {
             storeAccent(prefs, result)
         }
         progressEndNow = null
-        if (UiMode.classic) {   // Classic / Round: pure theme accent, neutral or tinted card, gradient at the end of the progress
+        if (UiMode.mono) {   // Classic / Round: pure theme accent, neutral or tinted card, gradient at the end of the progress
             BackdropBlur.setTintFromCoverDark(prefs.getInt(K_TINT_COVER, AlbumAccent.DEFAULT_DARK))
             accentNow = if (light) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
             progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)
@@ -132,10 +134,19 @@ object G6Widgets {
             accentNow = prefs.getInt(K_ACCENT_LIGHT, AlbumAccent.DEFAULT_LIGHT_ACCENT)
             tintNow = tint
             cardColorNow = softCard(context, true)
+            syncTint(context, prefs, true)
             return
         }
         accentNow = prefs.getInt(K_ACCENT, AlbumAccent.DEFAULT_ACCENT)
         cardColorNow = softCard(context, false)
+        syncTint(context, prefs, false)
+    }
+
+    /** TINT (Simplified 207 Color): text on the flat surface and a vivid end of the progress that stands out from it. */
+    private fun syncTint(context: Context, prefs: android.content.SharedPreferences, light: Boolean) {
+        if (!UiMode.round) return
+        surfaceNow = widgetVeil(context, light)
+        progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)?.let { BackdropBlur.standOut(it, surfaceNow, light) }
     }
 
     // Hifi 3.0 blur 20 (the rule of blur 19 / simplified 10): the widget card / button colour = the widget's own veil colour (opaque) + 28% accent, so widgets match the windows of the app.
@@ -158,7 +169,7 @@ object G6Widgets {
     }
     private fun softCard(context: Context, light: Boolean): Int {
         val a = widgetVeil(context, light); val b = accentNow
-        fun ch(x: Int, y: Int) = (x + (y - x) * CARD_ACCENT).toInt().coerceIn(0, 255)
+        fun ch(x: Int, y: Int) = (x + (y - x) * (if (UiMode.round) 0.14f else CARD_ACCENT)).toInt().coerceIn(0, 255)
         return Color.rgb(ch(Color.red(a), Color.red(b)), ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)))
     }
 
@@ -556,7 +567,7 @@ object G6Widgets {
         val h = (cardH * scale).toInt().coerceAtLeast(32)
         val flat = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(flat)
-        if (UiMode.classic) {
+        if (UiMode.mono) {
             canvas.drawColor(if (light) BackdropBlur.CLASSIC_LIGHT else BackdropBlur.CLASSIC_DARK)
             if (hasTrack) {
                 // Hifi 2.60: Classic = the cover without colour, in a narrow grey band around the card grey, on the right half and fading out

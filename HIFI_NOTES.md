@@ -1106,3 +1106,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 5 (branch hifi-fusion-5, vc 639)
 - CLASSIC widgets: progress bar 3dp -> 4dp (still flat).
+
+## Hifi Fusion 6 (branch hifi-fusion-6, vc 640)
+- TINT mode only: the "Color" style of Simplified 207 (flat surface in the cover hue, no grey cover band, cover accent, readable text greys, vivid progress end, 14% accent windows / widget cards). Now Playing layout stays the Classic one (to be changed later). Blur and Classic unchanged.

@@ -72,7 +72,55 @@ internal object BackdropBlur {
      * grey covers with a small coloured detail stay exactly neutral (the v2.22 fix), colourful covers get a dark (Dark) or pastel (Light) tint
      * of their own colour, growing smoothly with the mean colourfulness of the blurred cover.
      */
+    /** Fusion 6: TINT = the "Color" background of Simplified 207: a plain surface in the accent hue of the cover, no blur. */
+    val colorMode: Boolean get() = UiMode.round
+
+    /** Accent softened (Light) or darkened (Dark), neutral for a grey cover; null without a cover. */
+    fun surfaceColor(soft: Bitmap?, light: Boolean): Int? {
+        if (soft == null || soft.isRecycled || soft.width <= 0 || soft.height <= 0) return null
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(AlbumAccent.from(soft).dark, hsv)
+        if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF161618.toInt()
+        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
+        val grey = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
+        val keep = if (light) 0.75f else 0.81f
+        fun calm(v: Int) = (grey + (v - grey) * keep).toInt().coerceIn(0, 255)
+        return android.graphics.Color.rgb(calm(android.graphics.Color.red(c)), calm(android.graphics.Color.green(c)), calm(android.graphics.Color.blue(c)))
+    }
+
+    /** The progress colour shares the hue of the background, so it is moved away from it until it stands out. */
+    fun standOut(colour: Int, bg: Int, light: Boolean): Int {
+        var f = 0f; var out = colour
+        while (contrast(out, bg) < 2.2 && f < 0.8f) { f += 0.05f; out = softWindow(colour, if (light) android.graphics.Color.BLACK else android.graphics.Color.WHITE, f) }
+        return out or (0xFF shl 24)
+    }
+
+    /** WCAG relative luminance and contrast ratio. */
+    fun luminance(colour: Int): Double {
+        fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(android.graphics.Color.red(colour)) + 0.7152 * lin(android.graphics.Color.green(colour)) + 0.0722 * lin(android.graphics.Color.blue(colour))
+    }
+    fun contrast(a: Int, b: Int): Double {
+        val la = luminance(a); val lb = luminance(b)
+        return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+    }
+
+    /** Ink mixed into [bg] at [frac] and raised in 5% steps until the contrast against bg reaches [minContrast]. */
+    fun readableInk(bg: Int, light: Boolean, frac: Float, minContrast: Double): Int {
+        val ink = if (light) 0xFF171720.toInt() else android.graphics.Color.WHITE
+        var f = frac; var c = softWindow(bg, ink, f)
+        while (contrast(c, bg) < minContrast && f < 1f) { f = minOf(1f, f + 0.05f); c = softWindow(bg, ink, f) }
+        return c
+    }
+
+    /** [bg] with [share] of [accent] mixed in. */
+    fun softWindow(bg: Int, accent: Int, share: Float): Int = android.graphics.Color.rgb(
+        (android.graphics.Color.red(bg) * (1 - share) + android.graphics.Color.red(accent) * share).toInt().coerceIn(0, 255),
+        (android.graphics.Color.green(bg) * (1 - share) + android.graphics.Color.green(accent) * share).toInt().coerceIn(0, 255),
+        (android.graphics.Color.blue(bg) * (1 - share) + android.graphics.Color.blue(accent) * share).toInt().coerceIn(0, 255)) or 0xFF000000.toInt()
+
     fun veilColor(soft: Bitmap?, light: Boolean): Int {
+        if (colorMode) surfaceColor(soft, light)?.let { return it or (0xFF shl 24) }
         val neutralAlpha = if (light) lightVeilAlpha(soft) else darkVeilAlpha(soft)
         val neutral = if (light) 0xFFFFFF else 0x000000
         if (soft == null || soft.isRecycled) return (neutralAlpha shl 24) or neutral

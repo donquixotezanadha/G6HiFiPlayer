@@ -115,8 +115,8 @@ class MainActivity : Activity() {
     private var albumDark = AlbumAccent.DEFAULT_DARK
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
-    private val progressEnd: Int? get() = if (classicUi) AlbumAccent.vivid(albumDark, lightTheme) else null
-    private val accentColor get() = if (classicUi) (if (lightTheme) Color.BLACK else Color.WHITE) else if (lightTheme) albumAccentLight else albumAccent
+    private val progressEnd: Int? get() = if (UiMode.mono) AlbumAccent.vivid(albumDark, lightTheme) else if (UiMode.round) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, veilSurface(), lightTheme) } else null
+    private val accentColor get() = if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the
     // text/button colour with the best contrast on it. This is the default ("Adaptive" in Setting).
@@ -137,20 +137,45 @@ class MainActivity : Activity() {
     private var firstCoverRevealDone = false
     private val BG get() = if (lightTheme) LIGHT_SURFACE else playerSurface
     // Hifi 2.2: the dark greys follow the darkened accent of the cover (the old greys stay for covers without colour / no cover).
-    private val hasAlbumTint get() = !classicUi && if (lightTheme) albumTint != AlbumAccent.DEFAULT_LIGHT_TINT else albumDark != AlbumAccent.DEFAULT_DARK
+    private val hasAlbumTint get() = !UiMode.mono && if (lightTheme) albumTint != AlbumAccent.DEFAULT_LIGHT_TINT else albumDark != AlbumAccent.DEFAULT_DARK
     private val CARD get() = if (lightTheme) (if (hasAlbumTint) withAlpha(albumTint, 0xCC) else 0xCCFFFFFF.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.BLACK, 0.35f), 0xCC) else 0xCC101014.toInt()
-    private val ART get() = if (lightTheme) (if (hasAlbumTint) mixColors(albumTint, Color.BLACK, 0.06f) or 0xFF000000.toInt() else if (classicUi) 0xFFE9E9E9.toInt() else 0xFFE9E9F0.toInt()) else if (hasAlbumTint) mixColors(albumDark, Color.BLACK, 0.20f) or 0xFF000000.toInt() else if (classicUi) 0xFF191919.toInt() else 0xFF181820.toInt()
-    private val LINE get() = if (lightTheme) (if (hasAlbumTint) 0x1F000000 else if (classicUi) 0x1A000000 else 0xCCE1E1EC.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.WHITE, 0.10f), 0xCC) else if (classicUi) 0xCC292929.toInt() else 0xCC292932.toInt()
+    private val ART get() = if (lightTheme) (if (hasAlbumTint) mixColors(albumTint, Color.BLACK, 0.06f) or 0xFF000000.toInt() else if (UiMode.mono) 0xFFE9E9E9.toInt() else 0xFFE9E9F0.toInt()) else if (hasAlbumTint) mixColors(albumDark, Color.BLACK, 0.20f) or 0xFF000000.toInt() else if (UiMode.mono) 0xFF191919.toInt() else 0xFF181820.toInt()
+    private val LINE get() = if (lightTheme) (if (hasAlbumTint) 0x1F000000 else if (UiMode.mono) 0x1A000000 else 0xCCE1E1EC.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.WHITE, 0.10f), 0xCC) else if (UiMode.mono) 0xCC292929.toInt() else 0xCC292932.toInt()
     /**
      * Veil over the blurred cover. Hifi 2.22: neutral in both themes (black 70% in Dark, white in Light; Light adds [BackdropBlur.lightVeilAlpha] over a black cover),
      * never the accent colour: the cover colour shows only in the blur itself, the accent only in surfaces, buttons and progress.
      */
     private fun backdropVeil(): Int = if (lightTheme) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()
-    private val WHITE get() = if (lightTheme) (if (classicUi) Color.BLACK else 0xFF171720.toInt()) else playerInk
+    private val WHITE get() = if (lightTheme) (if (UiMode.mono) Color.BLACK else 0xFF171720.toInt()) else playerInk
     // Hifi 1.22: Light grey text 0xFF686875 -> 0xFF484855 (darker). Dark is unchanged (0xFFA4A4B2).
     // Classic = pure black / white icons; Blur and Round = the soft bluish grey
-    private val ICON_SOFT get() = if (UiMode.mode == UiMode.CLASSIC) (if (lightTheme) Color.BLACK else Color.WHITE) else if (lightTheme) 0xFF60606D.toInt() else 0xFF93939F.toInt()
-    private val MUTED get() = if (classicUi) (if (lightTheme) 0xFF484848.toInt() else 0xFFA5A5A5.toInt()) else if (lightTheme) 0xFF484855.toInt() else 0xFFA4A4B2.toInt()
+    private val ICON_SOFT get() = if (UiMode.mode == UiMode.CLASSIC) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) readableInk(0.65f, 3.0) else if (lightTheme) 0xFF60606D.toInt() else 0xFF93939F.toInt()
+    private val MUTED get() = if (UiMode.mono) (if (lightTheme) 0xFF484848.toInt() else 0xFFA5A5A5.toInt()) else if (UiMode.round) readableInk(0.75f, 4.5) else if (lightTheme) 0xFF484855.toInt() else 0xFFA4A4B2.toInt()
+    /** Build 2.10: grey of the "+" / "x" buttons in the lists; TINT treats them like the icons. */
+    private val ACTION_GREY get() = if (UiMode.mono) 0xFF8E8E8E.toInt() else if (UiMode.round) ICON_SOFT else 0xFF8E8E98.toInt()
+    private var veilCacheFor: android.graphics.Bitmap? = null
+    private var veilCache = 0
+    private var veilCacheLight = false
+    /** TINT: the flat colour behind the text (white / black when there is no cover). */
+    private fun veilSurface(): Int {
+        val b = darkBackdropBitmap
+        if (veilCache == 0 || b !== veilCacheFor || lightTheme != veilCacheLight) {
+            veilCacheFor = b; veilCacheLight = lightTheme
+            veilCache = BackdropBlur.surfaceColor(b, lightTheme) ?: if (lightTheme) Color.WHITE else Color.BLACK
+        }
+        return veilCache
+    }
+    private fun readableInk(frac: Float, minContrast: Double): Int = BackdropBlur.readableInk(veilSurface(), lightTheme, frac, minContrast)
+    /** A fixed signal colour (verdict green / orange) moved towards black (Light) or white (Dark) until it reads on the TINT surface. */
+    private fun readableSignal(base: Int): Int {
+        if (!UiMode.round) return base
+        val bg = veilSurface()
+        var f = 0f; var out = base
+        while (BackdropBlur.contrast(out, bg) < 4.5 && f < 0.8f) { f += 0.05f; out = BackdropBlur.softWindow(base, if (lightTheme) Color.BLACK else Color.WHITE, f) }
+        return out
+    }
+    private var accentVeil = 0
+    private var appliedInkSig = 0
     private var pageRoot: LinearLayout? = null
     private var tabsPaletteDirty = false
     private var paletteVersion = 0   // Hifi 2.73 classic 120: counts palette changes; the kept Album grid is only reused when it was built / re-tinted with the current palette
@@ -466,13 +491,13 @@ class MainActivity : Activity() {
     private fun buildUi() {
         buildingUi = true
         // Hifi 2.20: the last blurred cover is saved on disk (about 96 px), so the splash and the player draw the real backdrop from the first frame.
-        if (classicUi && !startupSplashShown && classicStartBitmap == null) {
+        if (UiMode.mono && !startupSplashShown && classicStartBitmap == null) {
             try {
                 val c = java.io.File(filesDir, "last_cover.jpg")
                 if (playerCoverBitmap == null && c.isFile) classicStartBitmap = BitmapFactory.decodeFile(c.absolutePath)
             } catch (_: Throwable) { }
         }
-        if (!classicUi && !startupSplashShown && darkBackdropBitmap == null) {
+        if (!UiMode.mono && !startupSplashShown && darkBackdropBitmap == null) {
             try {
                 val f = java.io.File(filesDir, "last_backdrop.png")
                 if (f.isFile) darkBackdropBitmap = BitmapFactory.decodeFile(f.absolutePath)
@@ -1222,7 +1247,9 @@ class MainActivity : Activity() {
             tabsPaletteDirty = true
             scheduleIdleRetint()
         }
-        if (result.accent == albumAccent && result.dark == albumDark && result.lightAccent == albumAccentLight && result.lightTint == albumTint) return
+        val veilNow = if (UiMode.round) veilSurface() else 0   // TINT: the text colours follow the surface, also when the accent stays the same
+        if (result.accent == albumAccent && result.dark == albumDark && result.lightAccent == albumAccentLight && result.lightTint == albumTint && veilNow == accentVeil) return
+        accentVeil = veilNow
         albumAccent = result.accent
         albumDark = result.dark
         albumAccentLight = result.lightAccent
@@ -1238,6 +1265,7 @@ class MainActivity : Activity() {
         if (::queueMiniProgress.isInitialized) { val m = queueMiniProgress.max; val pr = queueMiniProgress.progress; queueMiniProgress.progressDrawable = miniProgressDrawable(); queueMiniProgress.max = m; queueMiniProgress.progress = pr }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         if (buildingUi) return
+        if (UiMode.round) applyPlayerPalette(playerSurface)
         if (currentPage == "player") { tabsPaletteDirty = true; scheduleIdleRetint() } else { paletteVersion++; retintPages() }
     }
 
@@ -1245,8 +1273,10 @@ class MainActivity : Activity() {
     private fun applyPlayerPalette(@Suppress("UNUSED_PARAMETER") requestedSurface: Int) {
         if (!::playerBottomDock.isInitialized) return
         val targetSurface = if (lightTheme) LIGHT_SURFACE else DARK_SURFACE
-        if (appliedPlayerSurface == targetSurface) return
+        val inkSig = MUTED * 31 + ICON_SOFT   // TINT: the secondary colours change with the cover
+        if (appliedPlayerSurface == targetSurface && appliedInkSig == inkSig) return
         appliedPlayerSurface = targetSurface
+        appliedInkSig = inkSig
         playerSurface = targetSurface
         playerInk = if (lightTheme) Color.BLACK else Color.WHITE
         val ink = playerInk
@@ -1435,13 +1465,13 @@ class MainActivity : Activity() {
 
     private fun newDarkDrawable(): DarkBackdropDrawable =
         DarkBackdropDrawable(lightTheme).also {
-            if (classicUi) it.classicBitmap = playerCoverBitmap ?: classicStartBitmap else { it.bitmap = darkBackdropBitmap; it.veil = backdropVeil() }
+            if (UiMode.mono) it.classicBitmap = playerCoverBitmap ?: classicStartBitmap else { it.bitmap = darkBackdropBitmap; it.veil = backdropVeil() }
             darkDrawables.add(it)
         }
 
     /** Called with the cover that is on screen (or null when the track has none); repaints every Classic backdrop. */
     private fun updateDarkBackdrop(source: android.graphics.Bitmap?) {
-        if (classicUi) {
+        if (UiMode.mono) {
             if (source != null && source === darkBackdropSource?.get()) return
             darkBackdropSource = source?.let { java.lang.ref.WeakReference(it) }
             saveClassicCoverToDisk(source)
@@ -1490,7 +1520,7 @@ class MainActivity : Activity() {
         override fun draw(canvas: android.graphics.Canvas) {
             val b = bounds
             if (b.width() <= 0 || b.height() <= 0) return
-            if (UiMode.classic) {   // Hifi 2.61: Classic = solid theme colour; the colourless cover with the Now Playing fade sits at the top of every page
+            if (UiMode.mono) {   // Hifi 2.61: Classic = solid theme colour; the colourless cover with the Now Playing fade sits at the top of every page
                 canvas.drawColor(if (light) BackdropBlur.CLASSIC_LIGHT else BackdropBlur.CLASSIC_DARK)
                 classicBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { bmp ->
                     val w = b.width().toFloat()
@@ -1511,7 +1541,7 @@ class MainActivity : Activity() {
                     canvas.restoreToCount(save)
                 }
             }
-            if (UiMode.classic) return
+            if (UiMode.mono) return
             canvas.drawColor(if (light) LIGHT_SURFACE else DARK_SURFACE)
             bitmap?.takeIf { !it.isRecycled }?.let { bmp ->
                 val scale = maxOf(b.width() / bmp.width.toFloat(), b.height() / bmp.height.toFloat())
@@ -3209,7 +3239,7 @@ class MainActivity : Activity() {
         if (bitmap != null && !isFinishing) {
             playerCoverBitmap = bitmap; playerCoverView?.bitmap = bitmap; artPlaceholder.visibility = View.GONE
             classicStartBitmap = null
-            if (classicUi) darkDrawables.forEach { it.classicBitmap = bitmap }
+            if (UiMode.mono) darkDrawables.forEach { it.classicBitmap = bitmap }
             updateClassicCover()
                         // Classic theme: the cover is softened and darkened behind every page instead of recolouring them.
             updateDarkBackdrop(bitmap)
@@ -3423,8 +3453,8 @@ class MainActivity : Activity() {
         val device = if (jack) "headset" else "speaker"
         // Hifi 2.57: Light uses deeper green / orange (the bright Dark ones had almost no contrast on the pale Light backdrop);
         // the grey part (headset / speaker) is the same MUTED grey as the rest of the info text in both themes (it was the Dark grey in Light).
-        val green = if (lightTheme) 0xFF1FBF63.toInt() else 0xFF5BD98C.toInt()   // Hifi 2.73 classic 21: Light green a bit more vivid (5BD98C was too pale on pure white); Dark unchanged
-        val orange = 0xFFFFA040.toInt()   // same orange as the unmatched rows of LOG AUDIO PATH
+        val green = readableSignal(if (lightTheme) 0xFF1FBF63.toInt() else 0xFF5BD98C.toInt())   // Hifi 2.73 classic 21: Light green a bit more vivid (5BD98C was too pale on pure white); Dark unchanged
+        val orange = readableSignal(0xFFFFA040.toInt())   // same orange as the unmatched rows of LOG AUDIO PATH
         val grey = MUTED
         // Build 2.0: row 1 = file type + source -> output (no headset / speaker here).
         // Row 2 = route verdict + headset / speaker + a grey note about the data. Both rows are one line and scroll when too long.
@@ -4084,7 +4114,7 @@ class MainActivity : Activity() {
         }
         return floatCacheVeil
     }
-    private fun floatingColor(): Int = if (classicUi) (if (lightTheme) mixColors(playerSurface, playerInk, 0.12f) else BackdropBlur.windowDark()) else mixColors(pageVeilOpaque(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
+    private fun floatingColor(): Int = if (UiMode.round) mixColors(veilSurface(), accentColor, 0.14f) or 0xFF000000.toInt() else if (UiMode.mono) (if (lightTheme) mixColors(playerSurface, playerInk, 0.12f) else BackdropBlur.windowDark()) else mixColors(pageVeilOpaque(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
     private fun floatingBackground() = shape(floatingColor(), 16)
 
     /** Hifi 1.23: floating windows (Setting, long-press on an album) are as wide as the mini player card: screen minus 16dp on each side. */
@@ -4569,8 +4599,7 @@ class MainActivity : Activity() {
         private const val LIGHT_PROGRESS_TRACK_GREY = 0x2E000000   // Hifi 2.6: mirror of the Dark track (white 18%): black 18%
         /** Hifi 1.43: progress track thickness (2dp before; 4dp = bolder). */
         private val PROGRESS_THICKNESS_DP get() = if (UiIcons.classic) 3 else 4
-        /** Build 2.10: grey of the "+" / "x" buttons in the lists. Build 2.11: the gap above the progress times and the transport hit areas are back to the Build 2.8 values. */
-        private val ACTION_GREY get() = if (classicUi) 0xFF8E8E8E.toInt() else 0xFF8E8E98.toInt()
+        /** Build 2.11: the gap above the progress times and the transport hit areas are back to the Build 2.8 values. */
         private const val PROGRESS_TOP_GAP_DP = DOCK_GAP_DP
         private const val TRANSPORT_SIDE_DP = 56   // Hifi 1.52: 52 -> 56 (icon 32 -> 36dp)
         private const val TRANSPORT_PLAY_DP = 66   // Hifi 1.52: 60 -> 66 (icon 38 -> 44dp)
@@ -4585,10 +4614,10 @@ class MainActivity : Activity() {
         private const val THUMB_PX = 512
         private const val PREWARM_ALBUMS = 48
         /** Classic theme page colour (the original black). */
-        private val DARK_SURFACE get() = if (UiMode.classic) BackdropBlur.CLASSIC_DARK else 0xFF000000.toInt()
+        private val DARK_SURFACE get() = if (UiMode.mono) BackdropBlur.CLASSIC_DARK else 0xFF000000.toInt()
         /** Hifi 2.58: Classic UI = no blur anywhere (plain theme surface behind the pages, flat Blur widgets). Adaptive (default) = blurred cover backdrop. */
         @Volatile private var classicUi = false
-        private val LIGHT_SURFACE get() = if (UiMode.classic) BackdropBlur.CLASSIC_LIGHT else 0xFFF8F8FC.toInt()
+        private val LIGHT_SURFACE get() = if (UiMode.mono) BackdropBlur.CLASSIC_LIGHT else 0xFFF8F8FC.toInt()
         /** Grey cover band: Round uses its own, slightly different strength. */
         private fun bandTone(light: Boolean) = if (UiMode.round) BackdropBlur.classicTone(light, 0.75f, 0.97f, 0.07f, 0.28f) else BackdropBlur.classicTone(light, 0.75f, 1.0f, 0.0f, 0.24f)
         private val AUDIO_EXTENSIONS = setOf("mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "aiff", "aif", "ape", "dsf", "dff", "wma", "3gp", "amr")

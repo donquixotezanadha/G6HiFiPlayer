@@ -70,7 +70,7 @@ internal object AlbumAccent {
                     avgR += r; avgG += g; avgB += b
                     Color.colorToHSV(p, hsv)
                     if (hsv[2] >= 0.12f) seen++
-                    if (UiMode.mode == UiMode.BLUR) { if (hsv[1] < 0.08f || hsv[2] < 0.20f) continue }
+                    if (UiMode.mode != UiMode.CLASSIC) { if (hsv[1] < 0.08f || hsv[2] < 0.20f) continue }
                     else if (hsv[1] < MIN_SATURATION || hsv[2] < MIN_VALUE) continue
                     val bin = ((hsv[0] / 360f) * HUE_BINS).toInt().coerceIn(0, HUE_BINS - 1)
                     val wgt = hsv[1] * hsv[2]
@@ -87,7 +87,7 @@ internal object AlbumAccent {
         if (total == 0) return NEUTRAL
 
         var best = -1
-        if (UiMode.mode == UiMode.BLUR) {
+        if (UiMode.mode != UiMode.CLASSIC) {
             // Blur: the dominant colour by area, at least 10% of the non-black samples.
             var bestN = 0
             for (b in 0 until HUE_BINS) {
@@ -208,7 +208,7 @@ internal object AlbumAccent {
         val hsv = FloatArray(3)
         Color.colorToHSV(dark, hsv)
         if (hsv[1] < 0.2f) return null
-        return hslToColor(hsv[0], 0.88f, if (light) 0.45f else 0.62f)
+        return hslToColor(hsv[0], if (UiMode.round) 0.7f else 0.88f, if (light) 0.45f else 0.62f)
     }
 
     private fun hslToColor(h: Float, s: Float, l: Float): Int {
