@@ -1125,3 +1125,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 11 (branch hifi-fusion-11, vc 645)
 - TINT mode only: controls (player, mini player, widgets, playing marks) use the vivid right-hand colour of the progress bar. The progress gradient and window colours are unchanged; grey covers keep the normal accent.
+
+## Hifi Fusion 12 (branch hifi-fusion-12, vc 646)
+- Widgets: progress bitmap follows the real bar width, so the round ends are no longer pointed (Blur and Tint; Classic stays flat).
