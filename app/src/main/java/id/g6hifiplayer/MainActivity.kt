@@ -176,6 +176,8 @@ class MainActivity : Activity() {
         while (BackdropBlur.contrast(out, bg) < 4.5 && f < 0.8f) { f += 0.05f; out = BackdropBlur.softWindow(base, if (lightTheme) Color.BLACK else Color.WHITE, f) }
         return out
     }
+    /** Fusion 17: TINT glow around round covers = the vivid right-hand colour of the progress bar. */
+    private val glowColor get() = progressEnd ?: accentColor
     private var accentVeil = 0
     private var appliedInkSig = 0
     private var pageRoot: LinearLayout? = null
@@ -1061,7 +1063,7 @@ class MainActivity : Activity() {
         classicCoverBox = classicCover
         if (UiMode.round) {   // Fusion 16: TINT cover is a circle with a round accent shadow
             classicCover.haloPx = dp(TINT_HALO_DP)
-            classicCover.haloColor = { accentColor }
+            classicCover.haloColor = { glowColor }
             classicCover.setPadding(dp(TINT_HALO_DP), dp(TINT_HALO_DP), dp(TINT_HALO_DP), dp(TINT_HALO_DP))
             classicCover.scaleType = ImageView.ScaleType.CENTER_CROP
             classicCover.cropToPadding = true
@@ -1270,6 +1272,7 @@ class MainActivity : Activity() {
         if (result.accent == albumAccent && result.dark == albumDark && result.lightAccent == albumAccentLight && result.lightTint == albumTint && veilNow == accentVeil) return
         accentVeil = veilNow
         classicCoverBox?.let { box -> box.post { box.invalidate() } }
+        if (::queueMiniArt.isInitialized) queueMiniArt.post { queueMiniArt.invalidate() }
         albumAccent = result.accent
         albumDark = result.dark
         albumAccentLight = result.lightAccent
@@ -1298,6 +1301,7 @@ class MainActivity : Activity() {
         appliedPlayerSurface = targetSurface
         appliedInkSig = inkSig
         classicCoverBox?.invalidate()
+        if (::queueMiniArt.isInitialized) queueMiniArt.invalidate()
         playerSurface = targetSurface
         playerInk = if (lightTheme) Color.BLACK else Color.WHITE
         val ink = playerInk
@@ -1469,13 +1473,19 @@ class MainActivity : Activity() {
             val r = width / 2f - haloPx
             if (r <= 0f) return
             val rgb = (haloColor?.invoke() ?: 0) and 0x00FFFFFF
+            // Fusion 17: a glow, not a shadow: centred, strongest at the edge of the picture and fading out smoothly (squared curve)
             val outer = r + haloPx
-            val down = haloPx * 0.15f
-            haloPaint.shader = android.graphics.RadialGradient(cx, cy + down, outer - down,
-                intArrayOf((0x99 shl 24) or rgb, (0x99 shl 24) or rgb, (0x40 shl 24) or rgb, rgb),
-                floatArrayOf(0f, (r - haloPx * 0.2f) / (outer - down), (r + haloPx * 0.35f) / (outer - down), 1f),
-                android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawCircle(cx, cy + down, outer - down, haloPaint)
+            val edge = (r - haloPx * 0.1f) / outer
+            val n = 8
+            val colors = IntArray(n + 2); val pos = FloatArray(n + 2)
+            colors[0] = (GLOW_ALPHA shl 24) or rgb; pos[0] = 0f
+            for (i in 0..n) {
+                val t = i / n.toFloat()
+                colors[i + 1] = ((GLOW_ALPHA * (1f - t) * (1f - t)).toInt() shl 24) or rgb
+                pos[i + 1] = edge + (1f - edge) * t
+            }
+            haloPaint.shader = android.graphics.RadialGradient(cx, cy, outer, colors, pos, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, outer, haloPaint)
             // the picture, cut to a circle with a smooth edge
             val layer = canvas.saveLayer(cx - r, cy - r, cx + r, cy + r, null)
             super.onDraw(canvas)
@@ -1727,14 +1737,21 @@ class MainActivity : Activity() {
             isFocusable = true
             setOnClickListener { slideToPage("player", true) }   // Hifi 2.73 classic 114: touching the mini player brings Now Playing in sliding up
         }
-        queueMiniArt = ImageView(this).apply {
+        val miniHalo = if (UiMode.round) dp(TINT_MINI_HALO_DP) else 0   // Fusion 17: TINT: round cover (52dp) with a glow around it
+        queueMiniArt = (if (UiMode.round) ClassicCoverView(this).also { it.haloPx = miniHalo; it.haloColor = { glowColor } } else ImageView(this)).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            val miniR = if (UiMode.round) 26 else coverR(8)   // Fusion 16: TINT: circle (52dp view)
-            themed { background = shape(ART, miniR) }
-            roundCorners(miniR)
+            if (UiMode.round) {
+                cropToPadding = true
+                themed { background = android.graphics.drawable.InsetDrawable(shape(ART, 26), miniHalo) }
+            } else {
+                themed { background = shape(ART, coverR(8)) }
+                roundCorners(coverR(8))
+            }
             contentDescription = "Currently playing artwork"
         }
-        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52), dp(52)))
+        if (UiMode.round) { mini.clipChildren = false; mini.clipToPadding = false }
+        // the glow reaches into the card padding: the view is larger than the cover, negative margins keep the layout as before
+        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52) + 2 * miniHalo, dp(52) + 2 * miniHalo).apply { setMargins(-miniHalo, -miniHalo, -miniHalo, -miniHalo) })
         val miniInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(8), 0)
@@ -3483,7 +3500,7 @@ class MainActivity : Activity() {
         hiResBadgeShown = hires
         hiResLogoView?.visibility = if (hires && !npCentred) View.VISIBLE else View.GONE
         if (classicUi) classicCoverBox?.foreground = if (hires && !UiMode.round) HiResBadgeDrawable(this) else null
-        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat(), circle = UiMode.round) else null
+        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (!hires) null else if (UiMode.round) android.graphics.drawable.InsetDrawable(HiResBadgeDrawable(this, dp(11).toFloat(), circle = true), dp(TINT_MINI_HALO_DP)) else HiResBadgeDrawable(this, dp(11).toFloat())
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }
 
@@ -4656,6 +4673,8 @@ class MainActivity : Activity() {
         private const val TINT_RAISE_DP = 30
         /** Fusion 16: TINT: room around the round Now Playing cover for its shadow. */
         private const val TINT_HALO_DP = 24
+        private const val TINT_MINI_HALO_DP = 6
+        private const val GLOW_ALPHA = 0x8C   // strength of the glow at the edge of a round cover
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
         private const val DOCK_GAP_DP = 14
         private const val DOCK_TOP_PAD_DP = 14

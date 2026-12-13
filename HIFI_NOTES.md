@@ -1140,3 +1140,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 16 (branch hifi-fusion-16, vc 650)
 - TINT: round covers in the mini player and widgets; round accent shadow on the Now Playing cover and on the covers of the 4x1, 2x2 and Gradient 4x2 widgets. Simple widget: round, no shadow. Blur and Classic unchanged.
+
+## Hifi Fusion 17 (branch hifi-fusion-17, vc 651)
+- TINT: the cover shadow is now a smooth centred glow in the vivid progress colour (Now Playing, widgets) and was added to the mini player.
