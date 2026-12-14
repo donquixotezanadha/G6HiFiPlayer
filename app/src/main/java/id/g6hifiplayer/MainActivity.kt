@@ -2447,7 +2447,7 @@ class MainActivity : Activity() {
      * Pulled past the right end (the last cover next to the tile) or the left end, the row springs back to the regular grid spacing.
      */
     private inner class AlbumStripScroller(ctx: Context) : FrameLayout(ctx) {
-        private val pitch = dp(63)        // classic 24: gap between the albums 6dp (cover 57 + 6)
+        private val pitch = dp(66)        // Simplified Fusion 7: gap between the albums 9dp (cover 57 + 9; was 6dp)
         private val pitchOld = dp(69)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
         private val coverW = dp(57)   // simplified 113: mini bar +10% again (covers 52 -> 57dp, bar 81 -> 89dp)
         private var count = 0

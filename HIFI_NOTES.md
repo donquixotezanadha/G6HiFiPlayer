@@ -1770,3 +1770,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 6 (branch hifi-simplified-fusion-6, vc 662, from Fusion 5)
 - Mini bar, all modes: "<" smaller (6x10dp, 2.2 / 1.4dp); the straight cut is now a 32dp soft fade that ends 34dp from the screen edge; the last album rests clear of the fade.
+
+## Hifi Simplified Fusion 7 (branch hifi-simplified-fusion-7, vc 663, from Fusion 6)
+- Mini bar, all modes: gap between the albums 6 -> 9dp.
