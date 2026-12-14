@@ -47,9 +47,10 @@ object G6Widgets {
      * thought the theme was Dark. They now read the real file first (and the old name as a fallback).
      */
     private fun isLightTheme(context: Context): Boolean {
+        UiMode.refresh(context)
         for (name in arrayOf("id.g6hifiplayer.MainActivity", "MainActivity")) {
             val p = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-            if (p.contains("light_theme")) return p.getBoolean("light_theme", true)
+            if (p.contains("light_theme")) return UiMode.classic || p.getBoolean("light_theme", true)
         }
         return true   // Hifi 2.27: Light is the default at first install
     }
@@ -105,33 +106,41 @@ object G6Widgets {
 
     // Hifi 3.0 simplified 11: widgets use the same colour rules as the app: veil colour = dominant colour of the saved cover (cached by file time),
     // secondary text / icons readable on it, card / button colour = veil + 14% accent.
-    @Volatile private var veilNow = 0
+    @Volatile private var veilLightNow = 0
+    @Volatile private var veilDarkNow = 0
     private var veilStamp = -1L
+    private var veilMode = -1
     private fun syncVeil(context: Context) {
+        UiMode.refresh(context)
         val f = File(context.filesDir, ART_FILE)
         val stamp = if (f.exists()) f.lastModified() else 0L
-        if (stamp == veilStamp) return
-        veilStamp = stamp
-        veilNow = 0
+        if (stamp == veilStamp && veilMode == UiMode.mode) return
+        veilStamp = stamp; veilMode = UiMode.mode
+        veilLightNow = 0; veilDarkNow = 0
         if (stamp == 0L) return
         val raw = try { BitmapFactory.decodeFile(f.absolutePath) } catch (_: Throwable) { null } ?: return
         val soft = BackdropBlur.soft(raw)
         raw.recycle()
-        veilNow = BackdropBlur.dominantColor(soft) ?: 0
+        veilLightNow = (if (UiMode.tint) BackdropBlur.surfaceColor(soft, true) else BackdropBlur.dominantColor(soft)) ?: 0
+        veilDarkNow = (if (UiMode.tint) BackdropBlur.surfaceColor(soft, false) else BackdropBlur.dominantColor(soft)) ?: 0
         soft?.recycle()
     }
-    private fun bgNow(light: Boolean) = if (veilNow == 0) (if (light) Color.WHITE else Color.BLACK) else veilNow
-    private fun mutedNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.75f, 4.5)
-    private fun iconSoftNow(light: Boolean) = BackdropBlur.readableInk(bgNow(light), light, 0.65f, 3.0)
+    private fun bgNow(light: Boolean): Int { val v = if (light) veilLightNow else veilDarkNow; return if (v == 0) (if (light) Color.WHITE else Color.BLACK) else v }
+    private fun deepNow(light: Boolean): Int = if (UiMode.tint) BackdropBlur.gradientEnd(bgNow(light), light) else bgNow(light)
+    private fun inkNow(light: Boolean): Int = if (!light) 0xFFFFFFFF.toInt() else if (UiMode.classic) 0xFF000000.toInt() else 0xFF171720.toInt()
+    private fun mutedNow(light: Boolean) = if (UiMode.classic) 0xFF484848.toInt() else BackdropBlur.readableInk(deepNow(light), light, 0.75f, 4.5)
+    private fun iconSoftNow(light: Boolean) = if (UiMode.classic) Color.BLACK else BackdropBlur.readableInk(deepNow(light), light, 0.65f, 3.0)
     /** simplified 163: the play box of the widgets = the most vivid colour of the cover (grey cover: the normal accent); its icon is dark on a light box, white on a dark one. */
     private fun playBoxNow(): Int = (progressEndNow ?: accentNow) or 0xFF000000.toInt()
     /** simplified 166: the icon follows the theme accent; only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon (dark on a light box, white on a dark one). */
     private fun playInkNow(): Int {
         val box = playBoxNow(); val ink = accentNow
+        if (UiMode.classic) return ink
+        if (UiMode.tint && BackdropBlur.contrast(ink, box) < 2.5) return if (BackdropBlur.contrast(Color.WHITE, box) >= BackdropBlur.contrast(0xFF101014.toInt(), box)) Color.WHITE else 0xFF101014.toInt()
         fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
         return if (progressEndNow == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
     }
-    private fun softCardNow(light: Boolean) = BackdropBlur.softWindow(bgNow(light), accentNow, 0.14f)
+    private fun softCardNow(light: Boolean) = if (UiMode.classic) BackdropBlur.cardLight() else BackdropBlur.softWindow(bgNow(light), accentNow, 0.14f)
 
     private fun syncAccent(context: Context, light: Boolean) {
         syncVeil(context)
@@ -146,17 +155,24 @@ object G6Widgets {
             storeAccent(prefs, result)
         }
         progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)   // simplified 163: vivid cover colour = end of the progress gradient and the colour of the play box
+        if (UiMode.classic) {   // the same play box / progress end as the app: the vivid cover colour lightened
+            val base = progressEndNow ?: 0xFF808080.toInt()
+            fun ch(a: Int) = (a + (255 - a) * 0.5f).toInt().coerceIn(0, 255)
+            progressEndNow = Color.rgb(ch(Color.red(base)), ch(Color.green(base)), ch(Color.blue(base)))
+        } else if (UiMode.tint) progressEndNow = progressEndNow?.let { BackdropBlur.standOut(it, deepNow(light), light) }
         if (light) {
             val tint = prefs.getInt(K_TINT_LIGHT, AlbumAccent.DEFAULT_LIGHT_TINT)
-            accentNow = prefs.getInt(K_ACCENT_LIGHT, AlbumAccent.DEFAULT_LIGHT_ACCENT)
+            accentNow = if (UiMode.classic) Color.BLACK else prefs.getInt(K_ACCENT_LIGHT, AlbumAccent.DEFAULT_LIGHT_ACCENT)
+            if (UiMode.tint) accentNow = BackdropBlur.standOut(accentNow, deepNow(true), true)
             tintNow = tint
-            cardColorNow = if (tint == AlbumAccent.DEFAULT_LIGHT_TINT) LIGHT_CARD else {
+            cardColorNow = if (UiMode.classic || tint == AlbumAccent.DEFAULT_LIGHT_TINT) LIGHT_CARD else {
                 fun ch(a: Int) = (a * 0.95f).toInt().coerceIn(0, 255)
                 Color.rgb(ch(Color.red(tint)), ch(Color.green(tint)), ch(Color.blue(tint)))
             }
             return
         }
         accentNow = prefs.getInt(K_ACCENT, AlbumAccent.DEFAULT_ACCENT)
+        if (UiMode.tint) accentNow = BackdropBlur.standOut(accentNow, deepNow(false), false)
         cardColorNow = prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK)
     }
 
@@ -454,12 +470,12 @@ object G6Widgets {
             setImageViewBitmap(R.id.w_art, cover)
             setTextViewText(R.id.w_title, title)
             setTextViewText(R.id.w_artist, artist)
-            setTextColor(R.id.w_title, if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt())
+            setTextColor(R.id.w_title, inkNow(light))
             setTextColor(R.id.w_artist, mutedNow(light))
             // Hifi 2.62: Classic UI: the card has the mini player / floating window colour (Dark 0xFF1E1E1E, Light 0xFFDADADD), not the cover accent
             setInt(R.id.w_card_bg, "setColorFilter", if (isClassicUi(context)) (if (light) BackdropBlur.cardLight() else BackdropBlur.windowDark()) else softCardNow(light))   // Hifi 2.1: darkened accent colour of the cover (Light: grey 0xFFDADADD)
             if (isClassicUi(context)) setViewPadding(R.id.w_card, (12 * density).toInt(), (10 * density).toInt(), (14 * density).toInt(), (10 * density).toInt())   // Hifi 2.72: Classic: play button 8dp further right (end padding 22 -> 14dp)
-            val iconTint = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
+            val iconTint = inkNow(light)
             setViewVisibility(R.id.w_artist, if (hasTrack && artist.isNotEmpty()) View.VISIBLE else View.GONE)
             setImageViewResource(R.id.w_play, if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
             setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 1.85: like the mini player's play button (Hifi 2.1: accent of the cover)
@@ -495,7 +511,7 @@ object G6Widgets {
         setTextViewTextSize(R.id.w_duration, android.util.TypedValue.COMPLEX_UNIT_SP, 12f * scale)
         setViewPadding(R.id.w_gap1, 0, gap, 0, 0)
         setViewPadding(R.id.w_gap2, 0, gap, 0, 0)
-        val ink = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
+        val ink = inkNow(light)
         val muted = mutedNow(light)
         setTextViewText(R.id.w_title, title)
         setTextViewText(R.id.w_artist, artist)
@@ -524,7 +540,7 @@ object G6Widgets {
     private fun buildSimple4x1(
         context: Context, title: String, artist: String, album: String, hasTrack: Boolean, cover: Bitmap, light: Boolean
     ): RemoteViews = RemoteViews(context.packageName, R.layout.g6_widget_simple_4x1).apply {
-        val ink = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
+        val ink = inkNow(light)
         val muted = mutedNow(light)
         setImageViewBitmap(R.id.w_art, cover)
         setTextViewText(R.id.w_title, title)
@@ -556,6 +572,31 @@ object G6Widgets {
         val h = (cardH * scale).toInt().coerceAtLeast(32)
         val flat = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(flat)
+        if (UiMode.classic) {   // classic 7: Classic widget background: the colourless cover on the right half, fading out towards the left into the plain card colour
+            canvas.drawColor(if (light) BackdropBlur.CLASSIC_LIGHT else BackdropBlur.CLASSIC_DARK)
+            if (hasTrack) {
+                val file = File(context.filesDir, ART_FILE)
+                val raw = if (file.exists()) try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null } else null
+                if (raw != null) {
+                    val right = (w * 0.80f); val rw = right   // classic 8: the cover is on the LEFT and fades out towards the right
+                    val k = maxOf(rw / raw.width.toFloat(), h / raw.height.toFloat())
+                    val sw = (rw / k).toInt().coerceIn(1, raw.width); val sh = (h / k).toInt().coerceIn(1, raw.height)
+                    val sx = (raw.width - sw) / 2; val sy = (raw.height - sh) / 2
+                    val layer = canvas.saveLayer(0f, 0f, right, h.toFloat(), null)
+                    val tone = Paint(Paint.FILTER_BITMAP_FLAG)
+                    tone.colorFilter = BackdropBlur.classicTone(light, 0.80f, 1.0f, 0.0f, 0.20f)
+                    canvas.drawBitmap(raw, android.graphics.Rect(sx, sy, sx + sw, sy + sh), RectF(0f, 0f, right, h.toFloat()), tone)
+                    val mask = Paint()
+                    mask.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+                    mask.shader = android.graphics.LinearGradient(0f, 0f, right, 0f, -0x1, 0x00FFFFFF, Shader.TileMode.CLAMP)
+                    canvas.drawRect(0f, 0f, right, h.toFloat(), mask)
+                    canvas.restoreToCount(layer)
+                    raw.recycle()
+                }
+            }
+            flat.density = (scale * 1000).toInt()
+            return flat
+        }
         canvas.drawColor(if (light) 0xFFF8F8FC.toInt() else 0xFF000000.toInt())
         var veilArgb = if (light) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()   // Hifi 2.50: same veil as the player (neutral, tinted only by a colourful cover)
         var withCover = false
@@ -576,7 +617,12 @@ object G6Widgets {
                 withCover = true
             }
         }
-        if (withCover) {
+        if (withCover && UiMode.tint) {   // TINT: flat surface with the soft gradient instead of the blurred cover
+            canvas.drawColor(veilArgb)
+            val p = Paint()
+            p.shader = BackdropBlur.tintGradient(0f, 0f, w.toFloat(), h.toFloat(), veilArgb, light, true)
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        } else if (withCover) {
             // simplified 137: 50% of the normal veil at the left end of the widget, growing to 100% at the right end (smooth blend between 35% and 65% of the width)
             val rgb = veilArgb and 0x00FFFFFF; val al = veilArgb ushr 24
             val half = tintedFull(al, rgb)
@@ -633,7 +679,7 @@ object G6Widgets {
         setTextViewTextSize(R.id.w_duration, android.util.TypedValue.COMPLEX_UNIT_SP, 12f * scale)
         setViewPadding(R.id.w_gap1, 0, gap, 0, 0)
         setViewPadding(R.id.w_gap2, 0, gap, 0, 0)
-        val ink = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
+        val ink = inkNow(light)
         val muted = mutedNow(light)
         setBlurBackground(background)
         setImageViewBitmap(R.id.w_art, cover)
@@ -670,7 +716,8 @@ object G6Widgets {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = color
-        Canvas(bmp).drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), size * 0.28f, size * 0.28f, paint)
+        if (UiMode.classic) Canvas(bmp).drawOval(RectF(0f, 0f, size.toFloat(), size.toFloat()), paint)
+        else Canvas(bmp).drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), size * 0.28f, size * 0.28f, paint)
         return bmp
     }
 
@@ -678,7 +725,7 @@ object G6Widgets {
         context: Context, innerHeightDp: Float, title: String, artist: String, hasTrack: Boolean,
         playing: Boolean, position: Int, duration: Int, background: Bitmap, light: Boolean
     ): RemoteViews = RemoteViews(context.packageName, R.layout.g6_widget_blur_4x1).apply {
-        val ink = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
+        val ink = inkNow(light)
         val muted = mutedNow(light)
         setBlurBackground(background)
         setTextViewText(R.id.w_title, title)
@@ -723,7 +770,7 @@ object G6Widgets {
         syncAccent(context, light)
         val icon = if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s)
         val widget2x2Icon = if (playing) UiIcons.pick(R.drawable.g6_w_ic_pause_2x2) else UiIcons.pick(R.drawable.g6_w_ic_play_2x2)
-        val iconTint = if (light) 0xFF171720.toInt() else 0xFFFFFFFF.toInt()
+        val iconTint = inkNow(light)
         val ids4 = manager.getAppWidgetIds(ComponentName(context, G6Widget4x1Provider::class.java))
         if (ids4.isNotEmpty()) {
             val views = RemoteViews(context.packageName, R.layout.g6_widget_4x1).apply {
@@ -781,7 +828,7 @@ object G6Widgets {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val radius = height / 2f   // Hifi 2.72: flat square progress bar in Classic
+        val radius = if (UiMode.classic) 0f else height / 2f   // Hifi 2.72: flat square progress bar in Classic
         paint.color = if (light) 0x2E000000 else unplayedTrackColour()   // Hifi 2.4: unplayed part = colour of the selected track row in the app
         canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, paint)
         val filled = (width * progress.coerceIn(0, 100) / 100f).coerceIn(0f, width.toFloat())

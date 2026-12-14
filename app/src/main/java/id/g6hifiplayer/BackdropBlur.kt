@@ -139,7 +139,59 @@ internal object BackdropBlur {
         return l >= 0.30
     }
 
+    /** Fusion 6: TINT = the "Color" background of Simplified 207: a plain surface in the accent hue of the cover, no blur. */
+    val colorMode: Boolean get() = UiMode.tint
+
+    /** Accent softened (Light) or darkened (Dark), neutral for a grey cover; null without a cover. */
+    fun surfaceColor(soft: Bitmap?, light: Boolean): Int? {
+        if (soft == null || soft.isRecycled || soft.width <= 0 || soft.height <= 0) return null
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(AlbumAccent.from(soft).dark, hsv)
+        if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF161618.toInt()
+        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
+        val grey = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
+        val keep = if (light) 0.75f else 0.81f
+        fun calm(v: Int) = (grey + (v - grey) * keep).toInt().coerceIn(0, 255)
+        return android.graphics.Color.rgb(calm(android.graphics.Color.red(c)), calm(android.graphics.Color.green(c)), calm(android.graphics.Color.blue(c)))
+    }
+
+    /** Fusion 8: the bottom (app) / right (widget) end of the TINT background: the same hue as the surface, darkened in Light and lightened in Dark. */
+    fun gradientEnd(surface: Int, light: Boolean): Int {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(surface, hsv)
+        if (light) { if (hsv[1] >= 0.02f) hsv[1] = (hsv[1] * 1.6f).coerceAtMost(0.32f); hsv[2] *= 0.93f }   // Fusion 10: half as strong
+        else hsv[2] = (hsv[2] + 0.10f).coerceAtMost(1f)
+        return android.graphics.Color.HSVToColor(hsv)
+    }
+
+    /** Fusion 10: an oval glow of [gradientEnd] fading (smoothstep) into the surface. Fusion 18 (all reversed): app from the top middle (Dark) / bottom middle (Light);
+     *  widget ([horizontal]): from the left middle (Dark) / right middle (Light). */
+    fun tintGradient(left: Float, top: Float, w: Float, h: Float, surface: Int, light: Boolean, horizontal: Boolean): android.graphics.Shader {
+        val end = gradientEnd(surface, light)
+        val n = 10
+        val colors = IntArray(n + 1); val pos = FloatArray(n + 1)
+        for (i in 0..n) {
+            val t = i / n.toFloat()
+            colors[i] = softWindow(surface, end, 1f - t * t * (3f - 2f * t))
+            pos[i] = t
+        }
+        val glow = android.graphics.RadialGradient(0f, 0f, 1f, colors, pos, android.graphics.Shader.TileMode.CLAMP)
+        val m = android.graphics.Matrix()
+        if (horizontal) { m.setScale(w * 0.85f, h * 1.1f); m.postTranslate(left + if (light) w else 0f, top + h / 2f) }
+        else { m.setScale(w * 1.0f, h * 0.65f); m.postTranslate(left + w / 2f, top + if (light) h else 0f) }
+        glow.setLocalMatrix(m)
+        return glow
+    }
+
+    /** The progress colour shares the hue of the background, so it is moved away from it until it stands out. */
+    fun standOut(colour: Int, bg: Int, light: Boolean): Int {
+        var f = 0f; var out = colour
+        while (contrast(out, bg) < 2.2 && f < 0.8f) { f += 0.05f; out = softWindow(colour, if (light) android.graphics.Color.BLACK else android.graphics.Color.WHITE, f) }
+        return out or (0xFF shl 24)
+    }
+
     fun veilColor(soft: Bitmap?, light: Boolean): Int {
+        if (UiMode.tint) surfaceColor(soft, light)?.let { return it or (0xFF shl 24) }
         // Hifi 3.0 simplified 5: the veil IS the dominant colour of the cover (like the Android 9 media notification: background = the most populous
         // colour of the artwork, ink white or black by contrast). Strong (75%, simplified 6; was 84%), the blur still shows through. No grey/white/black neutral veil,
         // no cover-dependent strength. A cover without any picture keeps the plain white / black veil. The old code below is no longer reached.

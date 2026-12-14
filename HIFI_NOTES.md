@@ -1744,3 +1744,10 @@ AUTO CLOSE line removed from the audio log; the auto close itself is unchanged.
 - Hifi 3.0 simplified 215 (vc 632, from 214): three dots 10dp under the top edge of cover 2; dots moved from the page panel into the stage (just above the header/page, under the windows) so no ancestor clips the icon / ripple.
 
 - Hifi 3.0 simplified 216 (vc 656, from 215): queue top 8dp lower (bottom stays), progress + counters 4dp lower (middle of the new room), cover unchanged.
+
+## Hifi Simplified Fusion 1 (branch hifi-simplified-fusion-1, vc 657, id id.hifi.player.simplified.fusion)
+One app from Simplified 216 with three looks, chosen in the three-dots window (MODE row); a change restarts the app, paused. No manual theme.
+- BLUR: Simplified 216 as it is.
+- CLASSIC: white only, grey cover band, Classic icons, flat progress (same thickness), round play box, square playing dots, Classic widgets. No cover shadow (postponed).
+- TINT: Hifi Fusion Tint colouring (flat cover-hue surface + soft oval gradient, Light/Dark follows the cover), Blur icons, widgets follow.
+All covers flat square (2x2 widget stays round). Theme sweep animation in all modes (CLASSIC: on a change of cover colour).

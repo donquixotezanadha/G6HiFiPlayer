@@ -55,16 +55,15 @@ internal class EqualizerView(context: Context, barColor: Int) : View(context) {
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         val bars = if (UiIcons.classic) 4 else 3
-        val gap = w * 0.14f
-        val fullW = (w - gap * (bars - 1)) / bars
         val classic = UiIcons.classic
-        val barW = if (classic) fullW * 0.62f else fullW   // Hifi 2.73: Classic bars are flat and a little thinner
-        val left0 = if (classic) (w - (barW * bars + gap * (bars - 1))) / 2f else 0f
+        // Fusion 7: Classic = four square dots at rest; the bars grow upwards from that square while playing.
+        val barW = if (classic) w * 0.16f else (w - w * 0.14f * (bars - 1)) / bars
+        val gap = if (classic) (w - barW * bars) / (bars - 1) else w * 0.14f
         val offsets = floatArrayOf(0f, 0.25f, 0.5f, 0.75f)
         for (i in 0 until bars) {
-            val level = if (playing) 0.25f + 0.75f * abs(sin((phase + offsets[i]) * Math.PI.toFloat())) else 0.25f
-            val barH = h * level
-            val left = left0 + i * (barW + gap)
+            val swing = if (playing) abs(sin((phase + offsets[i]) * Math.PI.toFloat())) else 0f
+            val barH = if (classic) barW + (h - barW) * swing else h * (0.25f + 0.75f * swing)
+            val left = i * (barW + gap)
             rect.set(left, h - barH, left + barW, h)
             if (classic) canvas.drawRect(rect, paint) else canvas.drawRoundRect(rect, barW / 2f, barW / 2f, paint)
         }

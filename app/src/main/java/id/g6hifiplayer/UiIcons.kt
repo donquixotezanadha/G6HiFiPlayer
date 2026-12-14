@@ -10,11 +10,8 @@ internal object UiIcons {
     @Volatile var classic: Boolean = false   // Hifi 3.0 blur 5: the Blur (rounded) icons
 
     fun refresh(context: Context) {
-        for (name in arrayOf("id.g6hifiplayer.MainActivity", "MainActivity")) {
-            val p = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-            if (p.contains("ui_classic")) { classic = false; return }
-        }
-        classic = false
+        UiMode.refresh(context)
+        classic = UiMode.classic   // Fusion: the sharp Classic icons only in CLASSIC
     }
 
     fun pick(id: Int): Int = if (!classic) id else when (id) {

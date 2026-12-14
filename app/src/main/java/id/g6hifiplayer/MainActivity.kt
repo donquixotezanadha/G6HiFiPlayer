@@ -125,8 +125,8 @@ class MainActivity : Activity() {
     private var albumDark = AlbumAccent.DEFAULT_DARK
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
-    private val progressEnd: Int? get() = AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
-    private val accentColor get() = if (lightTheme) albumAccentLight else albumAccent
+    private val progressEnd: Int? get() = if (UiMode.classic) playBoxColor() else if (UiMode.tint) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
+    private val accentColor get() = if (UiMode.classic) Color.BLACK else if (UiMode.tint) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the
     // text/button colour with the best contrast on it. This is the default ("Adaptive" in Setting).
@@ -147,34 +147,38 @@ class MainActivity : Activity() {
     private var firstCoverRevealDone = false
     private val BG get() = if (lightTheme) LIGHT_SURFACE else playerSurface
     // Hifi 2.2: the dark greys follow the darkened accent of the cover (the old greys stay for covers without colour / no cover).
-    private val hasAlbumTint get() = if (lightTheme) albumTint != AlbumAccent.DEFAULT_LIGHT_TINT else albumDark != AlbumAccent.DEFAULT_DARK
+    private val hasAlbumTint get() = !UiMode.classic && if (lightTheme) albumTint != AlbumAccent.DEFAULT_LIGHT_TINT else albumDark != AlbumAccent.DEFAULT_DARK
     private val CARD get() = if (lightTheme) (if (hasAlbumTint) withAlpha(albumTint, 0xCC) else 0xCCFFFFFF.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.BLACK, 0.35f), 0xCC) else 0xCC101014.toInt()
     private val ART get() = if (lightTheme) (if (hasAlbumTint) mixColors(albumTint, Color.BLACK, 0.06f) or 0xFF000000.toInt() else 0xFFE9E9F0.toInt()) else if (hasAlbumTint) mixColors(albumDark, Color.BLACK, 0.20f) or 0xFF000000.toInt() else 0xFF181820.toInt()
-    private val LINE get() = if (lightTheme) (if (hasAlbumTint) 0x1F000000 else 0xCCE1E1EC.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.WHITE, 0.10f), 0xCC) else 0xCC292932.toInt()
+    private val LINE get() = if (lightTheme) (if (hasAlbumTint) 0x1F000000 else if (UiMode.classic) 0x1A000000 else 0xCCE1E1EC.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.WHITE, 0.10f), 0xCC) else 0xCC292932.toInt()
     /**
      * Veil over the blurred cover. Hifi 2.22: neutral in both themes (black 70% in Dark, white in Light; Light adds [BackdropBlur.lightVeilAlpha] over a black cover),
      * never the accent colour: the cover colour shows only in the blur itself, the accent only in surfaces, buttons and progress.
      */
     private fun backdropVeil(): Int = if (lightTheme) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()
-    private val WHITE get() = if (lightTheme) 0xFF171720.toInt() else playerInk
+    private val WHITE get() = if (UiMode.classic) Color.BLACK else if (lightTheme) 0xFF171720.toInt() else playerInk
     // Hifi 1.22: Light grey text 0xFF686875 -> 0xFF484855 (darker). Dark is unchanged (0xFFA4A4B2).
     // Hifi 3.0 simplified 9: secondary text and icons are no longer fixed greys (they were made for a neutral surface and turned unreadable on a coloured veil).
     // They are the main ink (white / near-black) mixed into the veil colour: text 75%, icons 65%, pushed towards the full ink until the WCAG contrast against
     // the veil colour reaches 4.5 (text) / 3.0 (icons).
-    private val ICON_SOFT get() = readableInk(0.65f, 3.0)
-    private val MUTED get() = readableInk(0.75f, 4.5)
+    private val ICON_SOFT get() = if (UiMode.classic) Color.BLACK else readableInk(0.65f, 3.0)
+    private val MUTED get() = if (UiMode.classic) 0xFF484848.toInt() else readableInk(0.75f, 4.5)
     /** Hifi 3.0 simplified 10: the "+" / "x" buttons in the lists have no background, so they are treated exactly like the icons (was a fixed grey 8E8E98). */
     private val ACTION_GREY get() = ICON_SOFT
     private var veilCacheFor: android.graphics.Bitmap? = null
     private var veilCache = 0
+    private var veilCacheLight = false
+    /** TINT: text and controls are checked against the strongest end of the gradient; other modes against the surface itself. */
+    private fun tintDeep(): Int = if (UiMode.tint) BackdropBlur.gradientEnd(veilSurface(), lightTheme) else veilSurface()
     /** The colour behind the text = the dominant cover colour (the veil, 75% over the blur); white / black when there is no cover. */
     private fun veilSurface(): Int {
         val b = darkBackdropBitmap
-        if (b !== veilCacheFor) { veilCacheFor = b; veilCache = BackdropBlur.dominantColor(b) ?: 0 }
+        if (UiMode.classic) return Color.WHITE
+        if (b !== veilCacheFor || lightTheme != veilCacheLight) { veilCacheFor = b; veilCacheLight = lightTheme; veilCache = BackdropBlur.surfaceColor(b, lightTheme) ?: 0 }
         return if (veilCache == 0) (if (lightTheme) Color.WHITE else Color.BLACK) else veilCache
     }
     private fun readableInk(frac: Float, minContrast: Double): Int {
-        val bg = veilSurface()
+        val bg = tintDeep()
         val ink = if (lightTheme) 0xFF171720.toInt() else Color.WHITE
         var f = frac
         var c = mixColors(bg, ink, f)
@@ -183,7 +187,7 @@ class MainActivity : Activity() {
     }
     /** A fixed signal colour (verdict green / orange) moved towards black (Light) or white (Dark) until it reads on the veil (up to contrast [minContrast]). */
     private fun readableSignal(base: Int, minContrast: Double): Int {
-        val bg = veilSurface()
+        val bg = tintDeep()
         val target = if (lightTheme) Color.BLACK else Color.WHITE
         var f = 0f
         var c = base
@@ -272,6 +276,22 @@ class MainActivity : Activity() {
     private lateinit var playView: ImageView
     private var pendingLogDots: View? = null
     private var playBoxView: PlayBoxView? = null
+    private var headerIconOverCover: Int? = null
+    private fun headerIconColor(): Int = headerIconOverCover ?: ICON_SOFT
+    /** CLASSIC: the three dots lie over the second cover: white on a dark picture, black on a light one. */
+    private fun refreshHeaderIconTint() {
+        if (!UiMode.classic) return
+        val bm = playerCoverView?.nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
+        headerIconOverCover = if (bm == null) null else {
+            val q = minOf(bm.width, bm.height); val ox = (bm.width - q) / 2; val oy = (bm.height - q) / 2
+            var sum = 0.0; var n = 0
+            val x0 = (q * 0.70f).toInt(); val y1 = (q * 0.30f).toInt()
+            var y = 0
+            while (y < y1) { var x = x0; while (x < q) { val c = bm.getPixel(ox + x, oy + y); sum += 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c); n++; x += 2 }; y += 2 }
+            if (n == 0) null else if (sum / n / 255.0 * 0.75 > 0.45) Color.BLACK else Color.WHITE
+        }
+        (pendingLogDots as? ImageView)?.setColorFilter(headerIconColor())
+    }
     private lateinit var statusView: TextView
     private lateinit var seek: SeekBar
     private lateinit var elapsed: TextView
@@ -453,10 +473,10 @@ class MainActivity : Activity() {
     }
 
     private fun restyleClearButtons() {
-        for (b in clearButtons) (b as? TextView)?.setTextColor(accentColor)   // simplified 181: the x has the accent colour like previous / next
+        for (b in clearButtons) { (b as? TextView)?.setTextColor(accentColor); (b as? ImageView)?.setColorFilter(accentColor) }   // simplified 181: the x has the accent colour like previous / next
         for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30),
-            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(selectedHighlight()) },   // simplified 182: the see-through colour of the playing track
-            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK) })   // simplified 176: round box, plain round ripple
+            GradientDrawable().apply { shape = if (UiMode.classic) GradientDrawable.RECTANGLE else GradientDrawable.OVAL; setColor(selectedHighlight()) },   // simplified 182: the see-through colour of the playing track
+            GradientDrawable().apply { shape = if (UiMode.classic) GradientDrawable.RECTANGLE else GradientDrawable.OVAL; setColor(Color.BLACK) }).also { if (UiMode.classic) it.radius = dp(60) }   // simplified 176: round box, plain round ripple
     }
 
     private var rowRemoving = false
@@ -739,7 +759,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Build 3.17: one launcher entry only; the theme comes from the saved preference (starting window is disabled).
-        val savedLightTheme = getPreferences(MODE_PRIVATE).getBoolean("light_theme", true)
+        UiMode.refresh(this)
+        val savedLightTheme = UiMode.classic || getPreferences(MODE_PRIVATE).getBoolean("light_theme", true)   // Fusion: CLASSIC is white only
         setTheme(if (savedLightTheme) R.style.Theme_G6HiFiPlayer else R.style.Theme_G6HiFiPlayer_Dark)
         super.onCreate(savedInstanceState)
         // Hifi 3.0 simplified 13: a crash is written to a plain text file (Android/data/<app id>/files/crash.txt, readable with the file manager) before the app closes
@@ -905,7 +926,7 @@ class MainActivity : Activity() {
             val scrim = View(this).apply { visibility = View.GONE; isClickable = true; setOnClickListener { slideToPage("player", slideX = -1) } }
             albumScrim = scrim
             val popup = AlbumPopupView(this).apply { visibility = View.GONE; isClickable = true }
-            val bg = View(this).apply { background = newDarkDrawable() }
+            val bg = View(this).apply { background = newDarkDrawable().also { d -> if (UiMode.classic) d.classicBitmap = null else d.windowColor = { floatingColor() } } }
             albumPopupBg = bg
             popup.addView(bg, FrameLayout.LayoutParams(dp(100), dp(100)))
             val ps = ScrollView(this).apply { clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
@@ -1109,7 +1130,7 @@ class MainActivity : Activity() {
             val thickness = thicknessPx.coerceAtLeast(1).coerceAtMost(b.height())
             val top = b.top + (b.height() - thickness) / 2f
             val bottom = top + thickness
-            val radius = if (classicUi) 0f else thickness / 2f   // Hifi 2.72: flat square progress bar in Classic
+            val radius = if (classicUi || UiMode.classic) 0f else thickness / 2f   // Hifi 2.72: flat square progress bar in Classic
             rect.set(b.left.toFloat(), top, b.right.toFloat(), bottom)
             paint.color = trackColor
             paint.alpha = android.graphics.Color.alpha(trackColor)
@@ -1241,7 +1262,7 @@ class MainActivity : Activity() {
             setImageResource(R.drawable.ic_more_vert)
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(18), dp(14), dp(19), dp(15))   // simplified 23: like the Album tab: the 3 x 15dp dots are CENTRED in the 40 x 44dp box (touch area + ripple centred on the icon)
-            themed { setColorFilter(MUTED) }
+            themed { setColorFilter(if (UiMode.classic) headerIconColor() else MUTED) }
             circleRipple()
             contentDescription = "Audio path log"
             isClickable = true; isFocusable = true
@@ -1367,7 +1388,12 @@ class MainActivity : Activity() {
             addView(playView, FrameLayout.LayoutParams(dp(PLAY_BOX_DP), dp(PLAY_BOX_DP), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) })
             // simplified 176: left of the play box: Clear queue (round x), previous, next (the icons of the older builds)
             clearButtons.clear()
-            val clearBtn = text("×", 26f, accentColor, true).apply { gravity = Gravity.CENTER; isClickable = true; isFocusable = true; setOnClickListener { if (playbackOrder.size > 1) clearQueueNow() }; contentDescription = "Clear queue list"; setPadding(0, 0, 0, dp(2)) }   // the same x as the queue rows, a little bigger
+            val clearBtn: View = if (UiMode.classic) ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_x); scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(15), dp(15), dp(15), dp(15)); setColorFilter(accentColor)
+                isClickable = true; isFocusable = true; contentDescription = "Clear queue list"
+                setOnClickListener { if (playbackOrder.size > 1) clearQueueNow() }
+            } else text("×", 26f, accentColor, true).apply { gravity = Gravity.CENTER; isClickable = true; isFocusable = true; setOnClickListener { if (playbackOrder.size > 1) clearQueueNow() }; contentDescription = "Clear queue list"; setPadding(0, 0, 0, dp(2)) }
             clearButtons.add(clearBtn); frontClearBtn = clearBtn
             restyleClearButtons()
             val leftRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; clipChildren = false }
@@ -1848,6 +1874,7 @@ class MainActivity : Activity() {
     }
 
     private fun adaptThemeToCover() {
+        if (UiMode.classic) return   // CLASSIC: white only
         val want = coverWantsLight() ?: return
         if (want == lightTheme || themeSwitchPending) return
         themeSwitchPending = true
@@ -1916,14 +1943,14 @@ class MainActivity : Activity() {
     }
 
     private fun newDarkDrawable(): DarkBackdropDrawable =
-        DarkBackdropDrawable(lightTheme).also { it.bitmap = darkBackdropBitmap; it.veil = backdropVeil(); darkDrawables.add(it) }
+        DarkBackdropDrawable(lightTheme).also { it.bitmap = darkBackdropBitmap; it.classicBitmap = playerCoverBitmap; it.veil = backdropVeil(); darkDrawables.add(it) }
 
     /** Called with the cover that is on screen (or null when the track has none); repaints every Classic backdrop. */
     private fun updateDarkBackdrop(source: android.graphics.Bitmap?) {
         if (source != null && source === darkBackdropSource?.get() && darkBackdropBitmap != null) return
         darkBackdropSource = source?.let { java.lang.ref.WeakReference(it) }
         darkBackdropBitmap = source?.let { softCoverForBackdrop(it) }
-        darkDrawables.forEach { it.bitmap = darkBackdropBitmap }
+        darkDrawables.forEach { it.bitmap = darkBackdropBitmap; it.classicBitmap = source }
         saveBackdropToDisk(darkBackdropBitmap)
     }
 
@@ -1940,11 +1967,42 @@ class MainActivity : Activity() {
         private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
         private val veilPaint = android.graphics.Paint()
         var topEase = false
+        var windowColor: (() -> Int)? = null   // TINT: the album window sits one step off the page colour
+        var classicBitmap: android.graphics.Bitmap? = null   // CLASSIC: the grey cover band
+            set(value) { field = value; invalidateSelf() }
+        private val classicMask = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+        private val gradientPaint = android.graphics.Paint()
         private val srcRect = android.graphics.Rect()
 
         override fun draw(canvas: android.graphics.Canvas) {
             val b = bounds
             if (b.width() <= 0 || b.height() <= 0) return
+            if (UiMode.classic) {
+                canvas.drawColor(Color.WHITE)
+                classicBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { bmp ->
+                    val w = b.width().toFloat(); val top = b.top.toFloat()
+                    val bandH = (b.height() * CLASSIC_BAND_FRACTION).coerceAtLeast(w)
+                    val bottom = top + bandH
+                    val k = maxOf(w / bmp.width, bandH / bmp.height)
+                    val sw = (w / k).toInt().coerceIn(1, bmp.width); val sh = (bandH / k).toInt().coerceIn(1, bmp.height)
+                    val sx = (bmp.width - sw) / 2; val sy = (bmp.height - sh) / 2
+                    val save = canvas.saveLayer(b.left.toFloat(), top, b.left + w, bottom, null)
+                    bitmapPaint.colorFilter = BackdropBlur.classicTone(true, 0.75f, 1.0f, 0.0f, 0.24f)
+                    canvas.drawBitmap(bmp, android.graphics.Rect(sx, sy, sx + sw, sy + sh), android.graphics.RectF(b.left.toFloat(), top, b.left + w, bottom), bitmapPaint)
+                    bitmapPaint.colorFilter = null
+                    classicMask.shader = BackdropBlur.fadeShader(top, bottom, NowPlayingCoverView.BOTTOM_FADE)
+                    canvas.drawRect(b.left.toFloat(), top, b.left + w, bottom, classicMask)
+                    canvas.restoreToCount(save)
+                }
+                return
+            }
+            if (UiMode.tint && bitmap?.isRecycled == false) {   // TINT: flat surface + soft oval gradient, no blur
+                windowColor?.let { canvas.drawColor(it()); return }
+                canvas.drawColor(tintedVeil)
+                gradientPaint.shader = BackdropBlur.tintGradient(b.left.toFloat(), b.top.toFloat(), b.width().toFloat(), b.height().toFloat(), tintedVeil, light, false)
+                canvas.drawRect(b, gradientPaint)
+                return
+            }
             canvas.drawColor(if (light) LIGHT_SURFACE else DARK_SURFACE)
             bitmap?.takeIf { !it.isRecycled }?.let { bmp ->
                 val scale = maxOf(b.width() / bmp.width.toFloat(), b.height() / bmp.height.toFloat())
@@ -2014,7 +2072,7 @@ class MainActivity : Activity() {
             val startCol = (a and 0x00FFFFFF) or (((0xFF * (1f - progress)).toInt()) shl 24)
             paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, startCol, a or (0xFF shl 24), android.graphics.Shader.TileMode.CLAMP)
             // simplified 169: the right corners stay round; the left corners flatten while the box grows (paused = round on every side), so the fade has no rounded end
-            val rl = 16f * d * (1f - progress); val rr = 16f * d
+            val rr = if (UiMode.classic) h / 2f else 16f * d; val rl = rr * (1f - progress)   // CLASSIC: a circle at rest
             boxPath.reset(); boxPath.addRoundRect(rect, floatArrayOf(rl, rl, rr, rr, rr, rr, rl, rl), android.graphics.Path.Direction.CW)
             canvas.drawPath(boxPath, paint)
         }
@@ -2918,6 +2976,8 @@ class MainActivity : Activity() {
                 attachPlaybackListener(live, activeTrack)
                 showMetadata(activeTrack.uri, activeTrack)
                 loadArtwork(activeTrack)
+                if (::queueRows.isInitialized) renderQueueRows()   // a restarted screen takes over the running player: draw the queue again
+                updateAlbumStrip()
                 syncPlaybackIcon(live.isPlaying)
                 if (prepared) {
                     durationMs = live.duration.takeIf { it > 0L && it <= Int.MAX_VALUE }?.toInt() ?: 0
@@ -3507,7 +3567,7 @@ class MainActivity : Activity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
         row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-        val addQueue = iconAction("+") { addToQueue(entry.index) }.apply { textSize = 22f; setTextColor(ACTION_GREY); contentDescription = "Add ${t.title} to queue" }
+        val addQueue: View = if (UiMode.classic) iconImageAction(R.drawable.ic_plus) { addToQueue(entry.index) }.apply { contentDescription = "Add ${t.title} to queue" } else iconAction("+") { addToQueue(entry.index) }.apply { textSize = 22f; setTextColor(ACTION_GREY); contentDescription = "Add ${t.title} to queue" }
         row.addView(addQueue, LinearLayout.LayoutParams(dp(40), dp(44)))
         row.setOnClickListener {
             val albumOrder = tracks.withIndex().filter { it.value.folder == t.folder }.map { it.index }
@@ -3518,7 +3578,7 @@ class MainActivity : Activity() {
         loadArtworkInto(cover, t)
     }
     /** Build 2.3/2.4: one song of the opened album: number, title, a grey line with file type + year (+ artist when it differs), playing bars on the right. */
-    private class AlbumRowMark(val index: Int, val row: View, val number: TextView, val title: TextView, val bars: EqualizerView, val action: TextView? = null, val occurrence: Int = -1)
+    private class AlbumRowMark(val index: Int, val row: View, val number: TextView, val title: TextView, val bars: EqualizerView, val action: View? = null, val occurrence: Int = -1)
     private val albumPlayingMarks = ArrayList<AlbumRowMark>()
     /** Build 2.5: the queue list uses the same row design as the album list, so it has its own playing marks. */
     private val queuePlayingMarks = ArrayList<AlbumRowMark>()
@@ -3542,7 +3602,8 @@ class MainActivity : Activity() {
             m.title.setTextColor(if (current) accentColor else WHITE)
             m.number.setTextColor(if (current) accentColor else MUTED)
             // Build 2.10: the queue's "x" is grey except on the selected track, where it keeps the accent.
-            m.action?.setTextColor(if (current) accentColor else ACTION_GREY)
+            (m.action as? ImageView)?.setColorFilter(if (current) accentColor else ACTION_GREY)
+            (m.action as? TextView)?.setTextColor(if (current) accentColor else ACTION_GREY)
             if (queuePlayingMarks.contains(m)) {
                 val pl = m.row.paddingLeft; val pt = m.row.paddingTop; val pr = m.row.paddingRight; val pb = m.row.paddingBottom
                 m.row.background = android.graphics.drawable.InsetDrawable(EdgeFadeHighlightDrawable(if (current) selectedHighlight() else Color.TRANSPARENT), dp(22), 0, dp(22), 0)
@@ -3662,7 +3723,7 @@ class MainActivity : Activity() {
         row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
         val bars = EqualizerView(this, accentColor).apply { visibility = View.INVISIBLE }
         row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
-        val addQueue = iconAction("+") { addToQueue(entry.index) }.apply { textSize = 22f; setTextColor(ACTION_GREY); contentDescription = "Add ${t.title} to queue" }
+        val addQueue: View = if (UiMode.classic) iconImageAction(R.drawable.ic_plus) { addToQueue(entry.index) }.apply { contentDescription = "Add ${t.title} to queue" } else iconAction("+") { addToQueue(entry.index) }.apply { textSize = 22f; setTextColor(ACTION_GREY); contentDescription = "Add ${t.title} to queue" }
         row.addView(addQueue, LinearLayout.LayoutParams(dp(40), dp(36)))
         val rowHook = trackRowHook
         row.setOnClickListener {
@@ -3989,10 +4050,13 @@ class MainActivity : Activity() {
     }
     /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
     /** simplified 162: the play box takes the most vivid colour of the cover (the same vivid colour as the Classic progress bar: saturation 0.88, lightness 0.62 dark / 0.45 light); a grey cover keeps the normal accent. */
-    private fun playBoxColor(): Int = (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()
+    private fun playBoxColor(): Int = if (UiMode.classic) mixColors(AlbumAccent.vivid(albumDark, lightTheme) ?: 0xFF808080.toInt(), Color.WHITE, 0.5f) or 0xFF000000.toInt()
+        else if (UiMode.tint) (progressEnd ?: accentColor) or 0xFF000000.toInt() else (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()
     /** simplified 166: the icon follows the theme (dark in a light theme, light in a dark one); only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon. */
     private fun playBoxInk(): Int {
         val box = playBoxColor(); val ink = accentColor
+        if (UiMode.classic) return ink
+        if (UiMode.tint && BackdropBlur.contrast(ink, box) < 2.5) return if (BackdropBlur.contrast(Color.WHITE, box) >= BackdropBlur.contrast(0xFF101014.toInt(), box)) Color.WHITE else 0xFF101014.toInt()
         fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
         return if (AlbumAccent.vivid(albumDark, lightTheme) == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
     }
@@ -4408,16 +4472,17 @@ class MainActivity : Activity() {
         val w = decor.width; val h = decor.height
         if (w <= 0 || h <= 0 || decor.windowVisibility != View.VISIBLE) return false
         val soft = softCoverForBackdrop(bitmap) ?: return false
-        val newLight = BackdropBlur.dominantColor(soft)?.let { BackdropBlur.prefersDarkInk(it) } ?: return false
-        val next = BackdropBlur.dominantColor(soft) ?: return false
-        val old = veilSurface()
+        val newLight = UiMode.classic || (BackdropBlur.dominantColor(soft)?.let { BackdropBlur.prefersDarkInk(it) } ?: return false)
+        // CLASSIC stays white: the sweep follows the change of the cover's own colour
+        val next = if (UiMode.classic) BackdropBlur.dominantColor(soft) ?: return false else BackdropBlur.surfaceColor(soft, newLight) ?: return false
+        val old = if (UiMode.classic) BackdropBlur.dominantColor(darkBackdropBitmap) ?: return false else veilSurface()
         val distance = Math.abs(Color.red(old) - Color.red(next)) + Math.abs(Color.green(old) - Color.green(next)) + Math.abs(Color.blue(old) - Color.blue(next))
         if (newLight == lightTheme && distance <= 24) return false
         val shot = try {
             android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { decor.draw(android.graphics.Canvas(it)) }
         } catch (_: Throwable) { return false }
         themeAnimating = true
-        val overlay = WipeView(this, shot, resources.displayMetrics.density * 120f).apply { isClickable = true }
+        val overlay = WipeView(this, shot, resources.displayMetrics.density * (if (UiMode.tint) 56f else 120f)).apply { isClickable = true }
         decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
         playerCoverView?.cancelAdvance()
         show()
@@ -4622,7 +4687,7 @@ class MainActivity : Activity() {
     }
 
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
-    private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
+    private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm; refreshHeaderIconTint() } } }
     private var lastNextIndex = -1
     private val nextCover2Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next2Bitmap = bm } } }
     private var shownCoverIndex = -1
@@ -4643,11 +4708,11 @@ class MainActivity : Activity() {
             }
         }
         lastNextIndex = if (at >= 0) playbackOrder.getOrNull(at + 1) ?: -1 else -1
-        if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
+        if (nextTrack == null) { playerCoverView?.nextBitmap = null; refreshHeaderIconTint(); return }
         val key = "thumb:" + nextTrack.uri.toString()
         val cached = bitmapArtworkCache.get(key)
-        if (cached != null && !cached.isRecycled) { playerCoverView?.nextBitmap = cached; return }
-        playerCoverView?.nextBitmap = null
+        if (cached != null && !cached.isRecycled) { playerCoverView?.nextBitmap = cached; refreshHeaderIconTint(); return }
+        playerCoverView?.nextBitmap = null; refreshHeaderIconTint()
         loadArtworkInto(nextCoverProbe, nextTrack)
     }
 
@@ -5026,6 +5091,15 @@ class MainActivity : Activity() {
     }
 
     /** Hifi 3.0 blur 5: Blur's own text glyph buttons ("+" and "x") in the lists. */
+    /** CLASSIC: the Classic "+" / "x" pictures instead of text glyphs. */
+    private fun iconImageAction(icon: Int, padH: Int = dp(14) + halfDp(), click: () -> Unit) = ImageView(this).apply {
+        setImageResource(icon)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        setPadding(padH, dp(10), padH, dp(10))
+        circleRipple()
+        setColorFilter(ACTION_GREY)
+        isClickable = true; isFocusable = true; setOnClickListener { click() }
+    }
     private fun iconAction(label: String, click: () -> Unit) = text(label, 20f, WHITE, true).apply {
         gravity = Gravity.CENTER
         circleRipple()
@@ -5082,7 +5156,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(22), dp(3), dp(22), dp(3))   // simplified 190: row height -4dp (5 -> 3dp); simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
+                setPadding(dp(22), dp(3), if (UiMode.classic) dp(13) else dp(22), dp(3))   // simplified 190: row height -4dp (5 -> 3dp); simplified 155: the 22dp gap is the row's own padding now (the list is full width); simplified 146: the text of the queue fills the whole side gap (the queue is not a floating window any more)
                 isClickable = true
                 isFocusable = true
                 rowRipple(insetDp = 22, fade = true)   // simplified 169: the ripple fades left and right like the highlight
@@ -5126,8 +5200,9 @@ class MainActivity : Activity() {
                     }.start()
                 }
             }
-            val remove = iconAction("×") { doRemove() }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }   // simplified 156: the x is flush right again (right end at the gap edge); its ripple is only as big as the x itself (never cut)
-            row.addView(remove, LinearLayout.LayoutParams(dp(32), dp(36)))
+            val remove: View = if (UiMode.classic) iconImageAction(R.drawable.ic_x, dp(9)) { doRemove() }.apply { setColorFilter(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
+                else iconAction("×") { doRemove() }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }
+            row.addView(remove, LinearLayout.LayoutParams(if (UiMode.classic) dp(28) else dp(32), dp(36)))
             // simplified 180: swipe a row to the right = remove it (same as the x); the row follows the finger, past 35% of the width (or a quick flick) it goes
             run {
                 var dx0 = 0f; var dy0 = 0f; var drag = false; var t0 = 0L
@@ -5281,7 +5356,7 @@ class MainActivity : Activity() {
                 setPadding(dp(14), 0, dp(10), 0)
                 // simplified 42: the same rounded icon family as the player (filled rounded triangle like the play button; "+" = the "x" turned 45 degrees, same stroke)
                 addView(ImageView(this@MainActivity).apply {
-                    setImageResource(if (icon == R.drawable.ic_play_outline) R.drawable.ic_play_s else R.drawable.ic_plus_24)
+                    setImageResource(if (UiMode.classic) (if (icon == R.drawable.ic_play_outline) icon else R.drawable.ic_plus) else if (icon == R.drawable.ic_play_outline) R.drawable.ic_play_s else R.drawable.ic_plus_24)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setColorFilter(WHITE); themed { setColorFilter(WHITE) }
                 }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(10) })   // simplified 44: 22 -> 16dp (close to the old text glyph)
@@ -5445,7 +5520,7 @@ class MainActivity : Activity() {
      * accent colour mixed in, opaque. A soft step away from the background in both themes (was: Dark = darkened cover colour, Light = pastel / grey mix, which was
      * sometimes much stronger than the page and sometimes the same as it).
      */
-    private fun floatingColor(): Int = mixColors(veilSurface(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
+    private fun floatingColor(): Int = if (UiMode.classic) mixColors(Color.WHITE, Color.BLACK, 0.12f) or 0xFF000000.toInt() else mixColors(veilSurface(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
     private fun floatingBackground() = shape(floatingColor(), 16)
 
     /** Hifi 1.23: floating windows (Setting, long-press on an album) are as wide as the mini player card: screen minus 16dp on each side. */
@@ -5564,6 +5639,22 @@ class MainActivity : Activity() {
             minimumHeight = windowH
             background = floatingBackground()
         }
+        // Fusion: the three looks; a change restarts the app (playback stays paused at the same spot)
+        panel.addView(text("MODE", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
+            LinearLayout.LayoutParams(-1, dp(38)))
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("BLUR", "CLASSIC", "TINT").forEachIndexed { n, label ->
+            if (n > 0) modes.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+            modes.addView(action(label, UiMode.mode == n) {
+                if (UiMode.mode != n) {
+                    getPreferences(MODE_PRIVATE).edit().putInt(UiMode.KEY, n).commit()
+                    UiMode.mode = n
+                    dialog.dismiss()
+                    restartApp()
+                }
+            }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        }
+        panel.addView(modes, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         panel.addView(text("LOG AUDIO PATH", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
         panel.addView(audioPathLogView(), LinearLayout.LayoutParams(-1, 0, 1f))
@@ -5575,6 +5666,29 @@ class MainActivity : Activity() {
         dialog.window?.setLayout(floatingWindowWidth(), windowH)
         dialog.window?.setDimAmount(0.55f)
         popIn(panel, anchor)
+    }
+
+    /** simplified 201: full restart: save the track, position and queue, release the player, then start a new process (it comes back paused). */
+    private fun restartApp() {
+        try { player?.pause() } catch (_: Exception) { }
+        persistPlaybackState(force = true)
+        persistQueueState()
+        handler.removeCallbacks(ticker)
+        try { queueStateExecutor.shutdown(); queueStateExecutor.awaitTermination(1, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Exception) { }
+        getPreferences(MODE_PRIVATE).edit().commit()
+        getSharedPreferences("g6_widgets", MODE_PRIVATE).edit().remove("widget_render_version").commit()   // the widgets are drawn anew in the new look
+        playerListener?.let { l -> try { player?.removeListener(l) } catch (_: Exception) { } }
+        playerListener = null
+        player = null
+        currentIndex = -1   // nothing may be saved again from here on (the player is gone, its position would read 0)
+        PlaybackKeepAliveService.setPlaybackStoppedCallback { }   // the normal "closed" path would close the window instead of restarting it
+        try { startService(Intent(this, PlaybackKeepAliveService::class.java).setAction(PlaybackKeepAliveService.ACTION_EXIT)) } catch (_: Exception) { }
+        try { G6Widgets.renderAll(this) } catch (_: Exception) { }
+        val app = applicationContext
+        handler.postDelayed({
+            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            Runtime.getRuntime().exit(0)
+        }, 800L)
     }
 
     /** Album -> Now Playing (tapping the mini player, Back, play actions): a quick fade (Hifi 2.15; the sideways slide and the swipe gesture are gone). */
@@ -5959,7 +6073,7 @@ class MainActivity : Activity() {
         private val DARK_SURFACE get() = 0xFF000000.toInt()   // Hifi 2.73 classic 14: Classic Dark base with the thin tint of the cover
         /** Hifi 2.58: Classic UI = no blur anywhere (plain theme surface behind the pages, flat Blur widgets). Adaptive (default) = blurred cover backdrop. */
         @Volatile private var classicUi = false
-        private val LIGHT_SURFACE get() = 0xFFF8F8FC.toInt()   // Hifi 2.73 classic 14: Light base with the thin tint of the cover
+        private val LIGHT_SURFACE get() = if (UiMode.classic) 0xFFFFFFFF.toInt() else 0xFFF8F8FC.toInt()   // Hifi 2.73 classic 14: Light base with the thin tint of the cover
         private val AUDIO_EXTENSIONS = setOf("mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "aiff", "aif", "ape", "dsf", "dff", "wma", "3gp", "amr")
     }
 }
