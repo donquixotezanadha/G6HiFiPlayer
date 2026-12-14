@@ -1751,3 +1751,7 @@ One app from Simplified 216 with three looks, chosen in the three-dots window (M
 - CLASSIC: white only, grey cover band, Classic icons, flat progress (same thickness), round play box, square playing dots, Classic widgets. No cover shadow (postponed).
 - TINT: Hifi Fusion Tint colouring (flat cover-hue surface + soft oval gradient, Light/Dark follows the cover), Blur icons, widgets follow.
 All covers flat square (2x2 widget stays round). Theme sweep animation in all modes (CLASSIC: on a change of cover colour).
+
+## Hifi Simplified Fusion 2 (branch hifi-simplified-fusion-2, vc 658, from Fusion 1)
+- Widgets, BLUR and TINT: the progress bar keeps round ends (Hifi Fusion 12: bitmap as wide as the bar in each widget, 4px per dp).
+- CLASSIC, player and widgets: progress is one flat colour (the play box colour; grey cover: black), no gradient.

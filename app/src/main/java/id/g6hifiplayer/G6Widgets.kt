@@ -93,7 +93,7 @@ object G6Widgets {
     private const val K_TINT_LIGHT = "tint_light"      // Hifi 2.6: Light pastel of the cover colour (cards, buttons, veil)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 257
+    private const val WIDGET_RENDER_VERSION = 258
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -102,6 +102,7 @@ object G6Widgets {
     @Volatile private var accentNow = AlbumAccent.DEFAULT_ACCENT
     @Volatile private var cardColorNow = AlbumAccent.DEFAULT_DARK
     @Volatile private var progressEndNow: Int? = null
+    @Volatile private var classicBarNow: Int? = null   // Simplified Fusion 2: CLASSIC progress = this one flat colour (null = grey cover: theme accent)
     @Volatile private var tintNow = AlbumAccent.DEFAULT_LIGHT_TINT   // Hifi 2.6: Light pastel, for the blur widget veil
 
     // Hifi 3.0 simplified 11: widgets use the same colour rules as the app: veil colour = dominant colour of the saved cover (cached by file time),
@@ -158,7 +159,9 @@ object G6Widgets {
         if (UiMode.classic) {   // the same play box / progress end as the app: the vivid cover colour lightened
             val base = progressEndNow ?: 0xFF808080.toInt()
             fun ch(a: Int) = (a + (255 - a) * 0.5f).toInt().coerceIn(0, 255)
+            val colored = progressEndNow != null
             progressEndNow = Color.rgb(ch(Color.red(base)), ch(Color.green(base)), ch(Color.blue(base)))
+            classicBarNow = if (colored) progressEndNow else null
         } else if (UiMode.tint) progressEndNow = progressEndNow?.let { BackdropBlur.standOut(it, deepNow(light), light) }
         if (light) {
             val tint = prefs.getInt(K_TINT_LIGHT, AlbumAccent.DEFAULT_LIGHT_TINT)
@@ -310,17 +313,16 @@ object G6Widgets {
         } else 0
         val light = isLightTheme(app)
         syncAccent(app, light)
-        val bitmap = progressBitmap(progress, light)
         try {
             if (ids4.isNotEmpty()) {
                 val views = RemoteViews(app.packageName, R.layout.g6_widget_4x1).apply {
-                    setImageViewBitmap(R.id.w_progress, bitmap)
+                    setImageViewBitmap(R.id.w_progress, progressBitmap(app, R.layout.g6_widget_4x1, progress, light))
                 }
                 manager.partiallyUpdateAppWidget(ids4, views)
             }
             if (idsText.isNotEmpty()) {
                 val views = RemoteViews(app.packageName, R.layout.g6_widget_text_4x2).apply {
-                    setImageViewBitmap(R.id.w_progress, bitmap)
+                    setImageViewBitmap(R.id.w_progress, progressBitmap(app, R.layout.g6_widget_text_4x2, progress, light))
                     setTextViewText(R.id.w_elapsed, timeLabel(position))
                     setTextViewText(R.id.w_duration, timeLabel(duration))
                 }
@@ -328,13 +330,13 @@ object G6Widgets {
             }
             if (idsBlur.isNotEmpty()) {
                 val views = RemoteViews(app.packageName, R.layout.g6_widget_blur_4x1).apply {
-                    setImageViewBitmap(R.id.w_progress, bitmap)
+                    setImageViewBitmap(R.id.w_progress, progressBitmap(app, R.layout.g6_widget_blur_4x1, progress, light))
                 }
                 manager.partiallyUpdateAppWidget(idsBlur, views)
             }
             if (idsBlur2.isNotEmpty()) {
                 val views = RemoteViews(app.packageName, R.layout.g6_widget_blur_4x2).apply {
-                    setImageViewBitmap(R.id.w_progress, bitmap)
+                    setImageViewBitmap(R.id.w_progress, progressBitmap(app, R.layout.g6_widget_blur_4x2, progress, light))
                     setTextViewText(R.id.w_elapsed, timeLabel(position))
                     setTextViewText(R.id.w_duration, timeLabel(duration))
                 }
@@ -479,7 +481,7 @@ object G6Widgets {
             setViewVisibility(R.id.w_artist, if (hasTrack && artist.isNotEmpty()) View.VISIBLE else View.GONE)
             setImageViewResource(R.id.w_play, if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
             setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 1.85: like the mini player's play button (Hifi 2.1: accent of the cover)
-            setImageViewBitmap(R.id.w_progress, progressBitmap(if (duration > 0) ((position.coerceAtLeast(0).toLong() * 100L) / duration.toLong()).toInt().coerceIn(0, 100) else 0, light))
+            setImageViewBitmap(R.id.w_progress, progressBitmap(context, layout, if (duration > 0) ((position.coerceAtLeast(0).toLong() * 100L) / duration.toLong()).toInt().coerceIn(0, 100) else 0, light))
             setInt(R.id.w_play, "setBackgroundResource", if (light) R.drawable.g6_w_rip_52x56_l else R.drawable.g6_w_rip_52x56_d)   // Hifi 2.73 classic 70: soft round touch ripple
             setOnClickPendingIntent(R.id.w_play, actionIntent(context, G6Widget4x1Provider::class.java, 4202, "toggle"))
             setOnClickPendingIntent(R.id.w_art, openPlayerIntent(context, 4204))   // Hifi 1.87: only the cover opens Now Playing
@@ -526,8 +528,7 @@ object G6Widgets {
         setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 2.31: every widget control uses the accent like the mini player
         setTextViewText(R.id.w_elapsed, timeLabel(position))
         setTextViewText(R.id.w_duration, timeLabel(duration))
-        setImageViewBitmap(R.id.w_progress, progressBitmap(
-            if (duration > 0) ((position.coerceAtLeast(0).toLong() * 100L) / duration.toLong()).toInt().coerceIn(0, 100) else 0,
+        setImageViewBitmap(R.id.w_progress, progressBitmap(context, R.layout.g6_widget_text_4x2, if (duration > 0) ((position.coerceAtLeast(0).toLong() * 100L) / duration.toLong()).toInt().coerceIn(0, 100) else 0,
             light
         ))
         setInt(R.id.w_open_player, "setBackgroundResource", if (light) R.drawable.g6_w_rip_pill_l else R.drawable.g6_w_rip_pill_d)   // Hifi 2.73 classic 70
@@ -694,8 +695,7 @@ object G6Widgets {
         setInt(R.id.w_play, "setColorFilter", accentNow)   // Hifi 2.31: every widget control uses the accent like the mini player
         setTextViewText(R.id.w_elapsed, timeLabel(position))
         setTextViewText(R.id.w_duration, timeLabel(duration))
-        setImageViewBitmap(R.id.w_progress, progressBitmap(
-            if (duration > 0) ((position.coerceAtLeast(0).toLong() * 100L) / duration.toLong()).toInt().coerceIn(0, 100) else 0,
+        setImageViewBitmap(R.id.w_progress, progressBitmap(context, R.layout.g6_widget_blur_4x2, if (duration > 0) ((position.coerceAtLeast(0).toLong() * 100L) / duration.toLong()).toInt().coerceIn(0, 100) else 0,
             light
         ))
         setInt(R.id.w_play, "setBackgroundResource", if (light) R.drawable.g6_w_rip_oval_l else R.drawable.g6_w_rip_oval_d)   // Hifi 2.73 classic 71: same soft ripple as the other widgets
@@ -743,8 +743,7 @@ object G6Widgets {
         setImageViewBitmap(R.id.w_play_bg, playSquare(playBoxNow()))   // simplified 163: vivid cover colour
         setImageViewResource(R.id.w_play, if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
         setInt(R.id.w_play, "setColorFilter", playInkNow())   // Hifi 2.31: every widget control uses the accent like the mini player
-        setImageViewBitmap(R.id.w_progress, progressBitmap(
-            if (duration > 0) ((position.coerceAtLeast(0).toLong() * 100L) / duration.toLong()).toInt().coerceIn(0, 100) else 0,
+        setImageViewBitmap(R.id.w_progress, progressBitmap(context, R.layout.g6_widget_blur_4x1, if (duration > 0) ((position.coerceAtLeast(0).toLong() * 100L) / duration.toLong()).toInt().coerceIn(0, 100) else 0,
             light
         ))
         setInt(R.id.w_play, "setBackgroundResource", if (light) R.drawable.g6_w_rip_sq_l else R.drawable.g6_w_rip_sq_d)   // Hifi 2.73 classic 71: ripple on the rounded play square
@@ -822,19 +821,47 @@ object G6Widgets {
     /** Hifi 2.5: same as LINE in the app: white at 18%, so the card colour shows through. */
     private fun unplayedTrackColour(): Int = 0x2EFFFFFF
 
-    private fun progressBitmap(progress: Int, light: Boolean): Bitmap {
-        val width = 400
-        val height = 10
+    /** Fusion 12: width (dp) of the progress bar in the widget of [layout], from the launcher's size of that widget. */
+    private fun progressWidthDp(context: Context, layout: Int): Float {
+        val manager = AppWidgetManager.getInstance(context)
+        val provider = when (layout) {
+            R.layout.g6_widget_text_4x2 -> G6WidgetText4x2Provider::class.java
+            R.layout.g6_widget_blur_4x1 -> G6WidgetBlur4x1Provider::class.java
+            R.layout.g6_widget_blur_4x2 -> G6WidgetBlur4x2Provider::class.java
+            else -> G6Widget4x1Provider::class.java
+        }
+        val id = try { manager.getAppWidgetIds(ComponentName(context, provider)).firstOrNull() } catch (_: Exception) { null }
+        val options: Bundle? = id?.let { try { manager.getAppWidgetOptions(it) } catch (_: Exception) { null } }
+        val w = (options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0).let { if (it > 0) it else 320 }
+        val h = (options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0).let { if (it > 0) it else 70 }
+        // paddings, cover and buttons of each layout
+        val used = when (layout) {
+            R.layout.g6_widget_text_4x2 -> 40f
+            R.layout.g6_widget_blur_4x1 -> 40f + 28f + 12f + 0.60f * blurInnerHeightDp(manager, id ?: 0)
+            R.layout.g6_widget_blur_4x2 -> 40f + 32f
+            else -> 40f + 34f + 10f + 52f + (h - 32).coerceAtLeast(40)
+        }
+        return (w - used).coerceIn(80f, 600f)
+    }
+
+    /** The bitmap keeps the proportions of the 4dp bar (4 px per dp), so the round ends stay round when the view stretches it. */
+    private fun progressBitmap(context: Context, layout: Int, progress: Int, light: Boolean): Bitmap {
+        val width = (progressWidthDp(context, layout) * 4f).toInt()
+        val height = 16
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val radius = if (UiMode.classic) 0f else height / 2f   // Hifi 2.72: flat square progress bar in Classic
         paint.color = if (light) 0x2E000000 else unplayedTrackColour()   // Hifi 2.4: unplayed part = colour of the selected track row in the app
         canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, paint)
-        val filled = (width * progress.coerceIn(0, 100) / 100f).coerceIn(0f, width.toFloat())
+        var filled = (width * progress.coerceIn(0, 100) / 100f).coerceIn(0f, width.toFloat())
+        if (!UiMode.classic && filled > 0f) filled = filled.coerceAtLeast(height.toFloat())   // a whole round end from the first percent
         if (filled > 0f) {
-            paint.color = accentNow   // Hifi 2.1: accent of the cover (Light: the old purple)
-            progressEndNow?.let { paint.shader = android.graphics.LinearGradient(0f, 0f, filled, 0f, accentNow, it, Shader.TileMode.CLAMP) }   // Hifi 2.73 classic 19
+            if (UiMode.classic) paint.color = classicBarNow ?: accentNow   // Simplified Fusion 2: one flat colour, no gradient
+            else {
+                paint.color = accentNow   // Hifi 2.1: accent of the cover (Light: the old purple)
+                progressEndNow?.let { paint.shader = android.graphics.LinearGradient(0f, 0f, filled, 0f, accentNow, it, Shader.TileMode.CLAMP) }   // Hifi 2.73 classic 19
+            }
             canvas.drawRoundRect(RectF(0f, 0f, filled, height.toFloat()), radius, radius, paint)
             paint.shader = null
         }
