@@ -1155,3 +1155,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 21 (branch hifi-fusion-21, vc 655)
 - TINT: Now Playing, mini player and widgets back to the Fusion 13 layout (rounded square covers, text below the cover, Hi-Res badge on the cover); glow removed. Gradients and Classic unchanged.
+
+## Hifi Fusion 22 (branch hifi-fusion-22, vc 666, from Fusion 21)
+- All three modes: the queue window opens with the selected track at the top (no scroll motion; extra room under the list near its end).

@@ -3887,6 +3887,30 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Fusion 22: the queue window opens with the selected track as its first row, placed before the first frame (no scroll motion).
+     * Near the end of the list, room is added under the last row so that the selected track can still reach the top.
+     */
+    private fun showPlayingAtTop(scroll: ScrollView) {
+        scroll.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            private var passes = 0
+            override fun onPreDraw(): Boolean {
+                val row = queuePlayingMarks.firstOrNull { it.index == currentIndex && it.bars.visibility == View.VISIBLE }?.row
+                if (row != null && scroll.height > 0 && row.parent === queueRows) {
+                    val contentBottom = queueRows.height - queueRows.paddingBottom
+                    val room = (scroll.height - (contentBottom - row.top)).coerceAtLeast(0)
+                    if (room > queueRows.paddingBottom && passes++ < 3) {
+                        queueRows.setPadding(queueRows.paddingLeft, queueRows.paddingTop, queueRows.paddingRight, room)
+                        return false   // lay out again with the extra room, then place the row
+                    }
+                    scroll.scrollTo(0, row.top)
+                }
+                scroll.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
+    }
+
     private fun openQueueWindow() {
         if (!::queueRows.isInitialized || queueDialog?.isShowing == true) return
         val dialog = AlertDialog.Builder(this).create()
@@ -3905,6 +3929,7 @@ class MainActivity : Activity() {
             playbackQueue = emptyList()
             playbackOrder = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
             persistQueueState()
+            queueRows.setPadding(queueRows.paddingLeft, queueRows.paddingTop, queueRows.paddingRight, 0)   // Fusion 22: drop the room made for the top position
             renderQueueRows()
             Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
         }, LinearLayout.LayoutParams(dp(82), dp(36)))
@@ -3920,7 +3945,10 @@ class MainActivity : Activity() {
         }
         panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })   // Hifi 2.73 classic 64: more room under CLEAR
         dialog.setView(panel)
+        val bottomBefore = queueRows.paddingBottom
+        showPlayingAtTop(scroll)
         dialog.setOnDismissListener {
+            queueRows.setPadding(queueRows.paddingLeft, queueRows.paddingTop, queueRows.paddingRight, bottomBefore)
             (queueRows.parent as? ViewGroup)?.removeView(queueRows)
             if (queueDialog === dialog) queueDialog = null
         }
