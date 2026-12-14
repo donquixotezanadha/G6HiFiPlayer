@@ -1229,6 +1229,7 @@ class MainActivity : Activity() {
         metadata.addView(albumView, LinearLayout.LayoutParams(-1, -2))
         val metaFrame = FrameLayout(this)
         metaFrame.addView(metadata, FrameLayout.LayoutParams(-1, -2))
+        metaBlockView = metadata
         // simplified 20: the log button (three dots, same design as the Album tab) sits UNDER the Hi-Res logo layer, at the same place: hidden while the logo shows, visible without it.
         val logDots = ImageView(this).apply {
             setImageResource(R.drawable.ic_more_vert)
@@ -4681,6 +4682,32 @@ class MainActivity : Activity() {
     private var lastNextIndex = -1
     private val nextCover2Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next2Bitmap = bm } } }
     private var shownCoverIndex = -1
+    // Simplified Fusion 8: on a track change title / artist / album come up from below as one block, with the time and curve of the queue glide
+    private var metaBlockView: View? = null
+    private var metaAnim: android.animation.ValueAnimator? = null
+    private fun slideMetaUp() {
+        val block = metaBlockView ?: return
+        metaAnim?.cancel()
+        if (currentPage != "player" || !block.isShown) return
+        val travel = dp(32).toFloat()
+        fun apply(p: Float) {
+            val y = travel * (1f - p)
+            block.translationY = y
+            block.alpha = p
+            // it comes out of its own bottom line, so it never runs over the progress bar
+            block.clipBounds = if (p >= 1f) null else android.graphics.Rect(0, 0, block.width, (block.height - y).toInt().coerceAtLeast(0))
+        }
+        apply(0f)
+        metaAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = COVER_MAIN_MS
+            interpolator = COVER_EASE
+            addUpdateListener { apply(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { apply(1f) }
+            })
+            start()
+        }
+    }
     private fun updateNextCover() {
         val at = playbackOrder.indexOf(currentIndex)
         val nextTrack = if (at >= 0) playbackOrder.getOrNull(at + 1)?.let { tracks.getOrNull(it) } else null
@@ -4708,6 +4735,7 @@ class MainActivity : Activity() {
 
     private fun loadArtwork(t: Track) {
         if (shownCoverIndex >= 0 && currentIndex != shownCoverIndex && currentIndex == playbackOrder.getOrNull(playbackOrder.indexOf(shownCoverIndex) + 1)) playerCoverView?.beginAdvance()   // the song that follows starts: the covers move (simplified 160: judged against the cover that is shown)
+        if (shownCoverIndex >= 0 && currentIndex != shownCoverIndex) slideMetaUp()
         shownCoverIndex = currentIndex
         updateNextCover()
         val token = ++artToken

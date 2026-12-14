@@ -1773,3 +1773,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 7 (branch hifi-simplified-fusion-7, vc 663, from Fusion 6)
 - Mini bar, all modes: gap between the albums 6 -> 9dp.
+
+## Hifi Simplified Fusion 8 (branch hifi-simplified-fusion-8, vc 664, from Fusion 7) - TRIAL
+- All modes: on a track change title / artist / album slide up together (32dp, fade, out of their own bottom line), same 700ms and curve as the queue glide and the main cover.
+- If it feels like too many animations, go back to Fusion 7.
