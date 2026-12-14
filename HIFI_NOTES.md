@@ -1777,3 +1777,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 8 (branch hifi-simplified-fusion-8, vc 664, from Fusion 7) - TRIAL
 - All modes: on a track change title / artist / album slide up together (32dp, fade, out of their own bottom line), same 700ms and curve as the queue glide and the main cover.
 - If it feels like too many animations, go back to Fusion 7.
+
+## Hifi Simplified Fusion 9 (branch hifi-simplified-fusion-9, vc 665, from Fusion 8) - TRIAL
+- Track change: queue glide, title block and all covers run 700ms with the same curve and end together (cover run 940 -> 700). Title travels 42dp (one queue row).
+- The old main cover no longer slides left: it fades in place under the new one.

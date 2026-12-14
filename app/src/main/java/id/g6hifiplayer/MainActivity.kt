@@ -65,7 +65,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 private const val COVER_MAIN_MS = 700L   // 2 -> 1, the leaving cover and the queue glide
-private const val COVER_RUN_MS = 940L    // the whole cover change (the last slot lands here)
+private const val COVER_RUN_MS = COVER_MAIN_MS   // Simplified Fusion 9: covers, title and queue all land together (was 940, the last slot later)
 /** classic 28: a gentler start than SOFT_LAND for the big cover movement (it was over before the eye caught it). */
 /** Simplified Fusion 3 (old layout back): the main cover takes at most this share of the screen width; the title under it limits the height. */
 private const val COVER_WIDTH_SHARE = 0.72f
@@ -2286,17 +2286,16 @@ class MainActivity : Activity() {
                 fun ease(ms: Float): Float = if (dragging) animT else COVER_EASE.getInterpolation((animT * COVER_RUN_MS / ms).coerceIn(0f, 1f))
                 val t = ease(COVER_MAIN_MS.toFloat())
                 // the song after the next one grows into the second place (slower, it lands last)
-                slot(ease(820f), snapIn2, snapIn2Hi, outBadge)
+                slot(t, snapIn2, snapIn2Hi, outBadge)
+                // the old main cover: stays where it is and fades, the new one covers it (Simplified Fusion 9: no slide to the left)
+                if (so != null && !so.isRecycled && !holdActive) {
+                    tmpRect.set(left, top, left + side, top + side)
+                    cover(so, tmpRect, animPaint, 1f - t * t, snapOutHi, outBadge, 0f)
+                }
                 // 2 -> 1: the second cover grows into the main place
                 val sl = c2L; val sr = c2L + cn
                 tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
                 cover(si, tmpRect, animPaint, 1f, snapInHi, inBadge, 1f - t)
-                // outgoing (the old main cover): slides out to the left and fades
-                if (so != null && !so.isRecycled && !holdActive) {
-                    val dxo = -travelPx * t
-                    tmpRect.set(left + dxo, top, left + side + dxo, top + side)
-                    cover(so, tmpRect, animPaint, 1f - t * t, snapOutHi, outBadge, 0f)
-                }
                 return
             }
             seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes; seenNext2 = next2Bitmap; seenNext2Hi = next2HiRes; seenNext3 = next3Bitmap; seenNext3Hi = next3HiRes
@@ -4689,7 +4688,7 @@ class MainActivity : Activity() {
         val block = metaBlockView ?: return
         metaAnim?.cancel()
         if (currentPage != "player" || !block.isShown) return
-        val travel = dp(32).toFloat()
+        val travel = dp(42).toFloat()   // Simplified Fusion 9: one queue row, the same distance as the queue glide
         fun apply(p: Float) {
             val y = travel * (1f - p)
             block.translationY = y
