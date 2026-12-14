@@ -1755,3 +1755,7 @@ All covers flat square (2x2 widget stays round). Theme sweep animation in all mo
 ## Hifi Simplified Fusion 2 (branch hifi-simplified-fusion-2, vc 658, from Fusion 1)
 - Widgets, BLUR and TINT: the progress bar keeps round ends (Hifi Fusion 12: bitmap as wide as the bar in each widget, 4px per dp).
 - CLASSIC, player and widgets: progress is one flat colour (the play box colour; grey cover: black), no gradient.
+
+## Hifi Simplified Fusion 3 (branch hifi-simplified-fusion-3, vc 659, from Fusion 2)
+All modes, the layout of Simplified 195b / 208 (before builds 209-216) is back: title / artist / album under the covers; main cover smaller with the second cover (0.9, dimmed) behind it;
+the three dots alone in the free column at the right; the small queue starts at the NEXT song again (the playing row is above the cut). Mini bar unchanged.

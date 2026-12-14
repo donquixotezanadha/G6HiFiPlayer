@@ -67,8 +67,8 @@ import java.util.concurrent.Executors
 private const val COVER_MAIN_MS = 700L   // 2 -> 1, the leaving cover and the queue glide
 private const val COVER_RUN_MS = 940L    // the whole cover change (the last slot lands here)
 /** classic 28: a gentler start than SOFT_LAND for the big cover movement (it was over before the eye caught it). */
-/** simplified 209: the main cover = this share of the screen width (mockup). */
-private const val COVER_WIDTH_SHARE = 0.74f
+/** Simplified Fusion 3 (old layout back): the main cover takes at most this share of the screen width; the title under it limits the height. */
+private const val COVER_WIDTH_SHARE = 0.72f
 private val COVER_EASE = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
 /** animation pass: fast start, long soft landing before the target (one curve for all movements). */
 private val SOFT_LAND = android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
@@ -278,22 +278,6 @@ class MainActivity : Activity() {
     private lateinit var playView: ImageView
     private var pendingLogDots: View? = null
     private var playBoxView: PlayBoxView? = null
-    private var headerIconOverCover: Int? = null
-    private fun headerIconColor(): Int = headerIconOverCover ?: ICON_SOFT
-    /** CLASSIC: the three dots lie over the second cover: white on a dark picture, black on a light one. */
-    private fun refreshHeaderIconTint() {
-        if (!UiMode.classic) return
-        val bm = playerCoverView?.nextBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
-        headerIconOverCover = if (bm == null) null else {
-            val q = minOf(bm.width, bm.height); val ox = (bm.width - q) / 2; val oy = (bm.height - q) / 2
-            var sum = 0.0; var n = 0
-            val x0 = (q * 0.70f).toInt(); val y1 = (q * 0.30f).toInt()
-            var y = 0
-            while (y < y1) { var x = x0; while (x < q) { val c = bm.getPixel(ox + x, oy + y); sum += 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c); n++; x += 2 }; y += 2 }
-            if (n == 0) null else if (sum / n / 255.0 * 0.75 > 0.45) Color.BLACK else Color.WHITE
-        }
-        (pendingLogDots as? ImageView)?.setColorFilter(headerIconColor())
-    }
     private lateinit var statusView: TextView
     private lateinit var seek: SeekBar
     private lateinit var elapsed: TextView
@@ -340,23 +324,8 @@ class MainActivity : Activity() {
     private val QUEUE_ABOVE_BAR_DP = 46 + GROUP_RISE_DP + 12   // simplified 144: the queue area is 12dp longer at the bottom (its top stays)
     private fun barOutlineTopPx() = bottomInsetPx + dp(MINI_H_DP) - dp(6)
     /** simplified 141b: the queue list sits between the progress and the controls: its host is only as tall as the visible list (1.5 rows); its bottom = the bottom of the placeholder in the dock (measured, queueHostBottomPx). */
-    private fun queueHostHeight() = dp(QUEUE_ABOVE_BAR_DP + 32 - 4) + queueExtraPx   // simplified 216: the queue top is 8dp lower in total (4dp from the progress moving down + these 4dp); the bottom stays   // simplified 145: the list area starts at the top of the old handle (32dp above the old list top): it is the only queue area, fully scrollable
+    private fun queueHostHeight() = dp(QUEUE_ABOVE_BAR_DP + 32)   // the list area starts at the top of the old handle; it is the only queue area, fully scrollable
     private var queueHostBottomPx = 0
-    /** simplified 209: the progress bar sits 23dp under the cover (cover = COVER_WIDTH_SHARE of the width); the queue (placeholder + list area) takes the difference, its bottom stays. */
-    private var queueExtraPx = 0
-    private fun fitProgressToCover() {
-        val z = seekZoneRef ?: return; val cv = playerCoverView ?: return
-        if (!z.isShown || z.height <= 0 || cv.width <= 0 || currentPage != "player") return
-        val a = IntArray(2); val c = IntArray(2); z.getLocationInWindow(a); cv.getLocationInWindow(c)
-        val seekTop = a[1] + dp(22)
-        val target = c[1] + resources.getIdentifier("status_bar_height", "dimen", "android").let { id -> if (id > 0) resources.getDimensionPixelSize(id) else dp(24) } + dp(12) + (cv.width * COVER_WIDTH_SHARE).toInt() + dp(27)   // simplified 216: 23 -> 27: the progress is 4dp lower, the middle of the 8dp the queue top came down
-        val diff = seekTop - target
-        if (Math.abs(diff) <= dp(2)) return
-        val next = (queueExtraPx + diff).coerceIn(-dp(40), dp(220))
-        if (next == queueExtraPx) return
-        queueExtraPx = next
-        updateQueueExtent()
-    }
     private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx - dp(LIST_TOP_DP)
     /** simplified 50: the content of the queue (header + list) sits QUEUE_DROP_DP lower inside the section, the cut above it stays; the controls came down by the same amount, so the placeholder in the dock is that much shorter. */
     private val QUEUE_DROP_DP = 10
@@ -432,8 +401,8 @@ class MainActivity : Activity() {
     private fun updateQueueExtent() {
         val section = queueSectionView ?: return   // the placeholder in the Now Playing dock: same size as before, the real section is drawn above it
         val lp = section.layoutParams as? LinearLayout.LayoutParams ?: return
-        if (lp.height != queueSectionBasePx + dp(12) + queueExtraPx || lp.bottomMargin != 0) {   // simplified 141b: the placeholder sits between the progress and the controls: no overlap with the bar any more   // simplified 144: +12dp at the bottom
-            lp.height = queueSectionBasePx + dp(12) + queueExtraPx; lp.bottomMargin = 0
+        if (lp.height != queueSectionBasePx + dp(12) || lp.bottomMargin != 0) {   // simplified 141b: the placeholder sits between the progress and the controls: no overlap with the bar any more   // simplified 144: +12dp at the bottom
+            lp.height = queueSectionBasePx + dp(12); lp.bottomMargin = 0
             section.layoutParams = lp
         }
         // the real (only) queue section, over both pages
@@ -951,12 +920,12 @@ class MainActivity : Activity() {
         coverView.topInset = 0
         coverView.limitTop = statusBarInset   // simplified 127: the rounded cover starts 10dp under the status bar (same gap as the mini bar above the navigation bar)
         coverView.titleTopProvider = {
-            val t = seekZoneRef   // simplified 209: the cover ends 23dp above the progress bar (the title group is gone): the area ends 12dp lower than this value
-            if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] + dp(22) - dp(15) }   // simplified 216: 11 -> 15: the cover keeps its place while the progress is 4dp lower
+            val t = playerTitleRow
+            if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] }
         }
         coverView.hiRes = isHiResNow()
         coverView.onAdvance = { playNext() }
-        coverView.post { seekZoneRef?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
+        coverView.post { playerTitleRow?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         queueStageRef = stage
         installAlbumDrop(stage)
@@ -1257,14 +1226,13 @@ class MainActivity : Activity() {
         metadata.addView(artistView, LinearLayout.LayoutParams(-1, -2))
         metadata.addView(albumView, LinearLayout.LayoutParams(-1, -2))
         val metaFrame = FrameLayout(this)
-        metadata.visibility = View.INVISIBLE   // simplified 209: title / artist / album lines are gone (the playing track is the first queue row); invisible keeps their place so the three dots stay where they were
         metaFrame.addView(metadata, FrameLayout.LayoutParams(-1, -2))
         // simplified 20: the log button (three dots, same design as the Album tab) sits UNDER the Hi-Res logo layer, at the same place: hidden while the logo shows, visible without it.
         val logDots = ImageView(this).apply {
             setImageResource(R.drawable.ic_more_vert)
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(18), dp(14), dp(19), dp(15))   // simplified 23: like the Album tab: the 3 x 15dp dots are CENTRED in the 40 x 44dp box (touch area + ripple centred on the icon)
-            themed { setColorFilter(if (UiMode.classic) headerIconColor() else MUTED) }
+            themed { setColorFilter(if (UiMode.classic) ICON_SOFT else MUTED) }
             circleRipple()
             contentDescription = "Audio path log"
             isClickable = true; isFocusable = true
@@ -1424,7 +1392,7 @@ class MainActivity : Activity() {
         handler.post { queueMiniHost?.addOnLayoutChangeListener(liftListener) }
         // height: keeps the title block where it was in build 15 (derived: old queue 54dp + info block, minus the three G gaps and the shorter info -> 2 x info block + 24dp)
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP) + dp(GROUP_RISE_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
-        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx + dp(12) + queueExtraPx).apply { topMargin = dp(16) })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
+        bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx + dp(12)).apply { topMargin = dp(16) })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
         bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (2.5f * resources.displayMetrics.density).toInt() })   // simplified 173: 10.5 -> 2.5dp (queue and everything above move 8dp down, the covers grow by 8dp); simplified 144: 22.5 -> 10.5 (the queue placeholder is 12dp longer, controls stay)   // simplified 143: controls 26dp lower (gap to the bar was too big), the queue 11.5dp lower   // simplified 141b: order = progress, queue (with its fade), controls, mini bar
         bottomDock.addView(View(this), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)).apply { topMargin = -dp(20) })
         updateQueueExtent()
@@ -1439,20 +1407,20 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        // simplified 191: the three dots sit level with the title line (they followed the top of the page before)
+        // Simplified Fusion 3: the three dots stand alone in the free column right of the second cover, not on top of any cover
         run {
-            val logI = pendingLogDots; val tv = titleView
+            val logI = pendingLogDots
             fun align() {
-                // simplified 214: the dots sit just under the top edge of the second cover (visual top = 10dp below it)
                 val cv = playerCoverView
-                val st = queueStageRef; if (logI == null || cv == null || st == null || st.height <= 0) return
-                val ct = cv.secondCoverTop() ?: return
+                val st = queueStageRef; if (logI == null || cv == null || st == null || st.height <= 0 || logI.width <= 0) return
+                val spot = cv.dotsSpot() ?: return
                 val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); st.getLocationInWindow(c)
-                logI.translationY = (a[1] - c[1]) + ct + dp(10) - dp(2) - dp(14)
+                logI.translationX = (a[0] - c[0]) + spot.x - (logI.left + logI.width / 2f)
+                logI.translationY = (a[1] - c[1]) + spot.y - (logI.top + logI.height / 2f)
             }
-            tv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
+            logI?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
             playerPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
-            playerPanel.post { align(); playerCoverView?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }; seekZoneRef?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() } }
+            playerPanel.post { align(); playerCoverView?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }; playerTitleRow?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() } }
         }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
@@ -1467,7 +1435,6 @@ class MainActivity : Activity() {
         classicSide = 0
         playerPanel.addView(classicCover, FrameLayout.LayoutParams(dp(100), dp(100), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         stack.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
-            playerPanel.post { fitProgressToCover() }
             val dockTop = top + dp(DOCK_TOP_PAD_DP)
             // Hifi 2.73 classic 5 (fixed in 6): bigger than 2.73 classic 4 on every screen: less room kept above the title (12dp instead of 26dp,
             // the Hi-Res badge is on the cover now), the title block sits 13dp lower, and the side gap is 16dp instead of 20dp.
@@ -2251,8 +2218,8 @@ class MainActivity : Activity() {
         private val clipPath = android.graphics.Path()
         private val srcSquare = android.graphics.Rect()
 
-        /** simplified 214: top edge of the second cover in this view's coordinates (the three dots / header icons sit just under it); null while the geometry is not known. */
-        fun secondCoverTop(): Float? {
+        /** Simplified Fusion 3: centre of the three dots, in this view's coordinates: the middle of the column right of the second cover, 54dp under the top of the main cover. */
+        fun dotsSpot(): android.graphics.PointF? {
             val tt = titleTopProvider?.invoke()?.toFloat() ?: return null
             val d = resources.displayMetrics.density
             val areaTop = limitTop + 12f * d
@@ -2260,7 +2227,8 @@ class MainActivity : Activity() {
             if (availH < 40f * d || width <= 0) return null
             val side = minOf(availH, width * COVER_WIDTH_SHARE)
             val top = areaTop + (availH - side) / 2f
-            return top + (side - side * 0.9f) / 2f
+            val secondRight = (width + 22f * d + side) / 2f
+            return android.graphics.PointF((secondRight + width) / 2f, top + 54f * d)
         }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
@@ -2288,15 +2256,16 @@ class MainActivity : Activity() {
             // classic 15: the next songs sit SIDE BY SIDE (equal size, no stacking among them); only the playing cover lies on top of the first of them
             val cn = side * 0.9f   // classic 16: every next cover keeps the size of the old second cover (0.9 of the main one)
             val cTop = top + (side - cn) / 2f
-            val c2L = w - cn; val pitch = cn   // simplified 213: no 1dp gap between the covers any more   // the second cover lies half under the playing cover; the third follows right after it and runs off the screen edge
-            fun slot(i: Int, shift: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable) {
+            val c2L = (w + left + side) / 2f - cn; val pitch = cn   // Simplified Fusion 3: the second cover lies partly under the playing one and leaves a free column at the right for the three dots
+            fun slot(i: Int, shift: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable, alpha: Float = 1f) {
                 val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
                 val l = c2L + pitch * i + shift
                 tmpRect.set(l, cTop, l + cn, cTop + cn)
                 val q = minOf(b.width, b.height); tmpSrc.set((b.width - q) / 2, (b.height - q) / 2, (b.width - q) / 2 + q, (b.height - q) / 2 + q)
-                canvas.drawBitmap(b, tmpSrc, tmpRect, bitmapPaint)
-                if (hi) { badge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); badge.draw(canvas) }
-                canvas.drawRect(tmpRect, scrimPaint)
+                val al = (255 * alpha.coerceIn(0f, 1f)).toInt()
+                bitmapPaint.alpha = al; canvas.drawBitmap(b, tmpSrc, tmpRect, bitmapPaint); bitmapPaint.alpha = 255
+                if (hi) { badge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); badge.setAlpha(al); badge.draw(canvas); badge.setAlpha(255) }
+                scrimPaint.alpha = (0x66 * alpha.coerceIn(0f, 1f)).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
             }
             if (animT > 0f && si != null && !si.isRecycled) {
                 // 2 -> 1 (and the leaving cover) land first, 3 -> 2 later, 4 -> 3 last: the covers visibly push along even when they are the same picture
@@ -2304,7 +2273,7 @@ class MainActivity : Activity() {
                 val t = ease(COVER_MAIN_MS.toFloat())
                 // 4 -> 3: the fourth song slides in from the right; 3 -> 2: the third slides left into the second place (same size)
                 // simplified 212: only two covers on top; the song after the next one slides in from the screen edge into the second place (slower, it lands last)
-                slot(1, -pitch * ease(820f), snapIn2, snapIn2Hi, outBadge)
+                ease(820f).let { e -> slot(0, 0.12f * side * (1f - e), snapIn2, snapIn2Hi, outBadge, e) }   // Simplified Fusion 3: it fades into the second place with a short slide, not crossing the dots column
                 // 2 -> 1: the second cover grows into the main place
                 val sl = c2L; val sr = c2L + cn
                 tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
@@ -3643,7 +3612,7 @@ class MainActivity : Activity() {
         val parent = row.parent as? ViewGroup
         val idxRow = parent?.indexOfChild(row) ?: -1
         val hasNext = parent != null && idxRow < parent.childCount - 1 && parent.getChildAt(idxRow + 1) !== frontClearBtn   // simplified 171: the Clear pill at the end of the list is not a next song
-        return row.top   // simplified 210: no title above the progress any more: the small queue starts at the PLAYING track (not the next one)
+        return if (hasNext) row.top + row.height else row.top   // Simplified Fusion 3: the title is back, so the small queue starts at the NEXT song again
     }
 
     /** simplified 156: a short list (2-3 songs) could not scroll far enough, so the playing track ended up half cut at the top. The playing track is then shown WHOLE at the main place (the top), like a single track: the list gets the room below it it needs. */
@@ -4689,7 +4658,7 @@ class MainActivity : Activity() {
     }
 
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
-    private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm; refreshHeaderIconTint() } } }
+    private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
     private var lastNextIndex = -1
     private val nextCover2Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next2Bitmap = bm } } }
     private var shownCoverIndex = -1
@@ -4710,11 +4679,11 @@ class MainActivity : Activity() {
             }
         }
         lastNextIndex = if (at >= 0) playbackOrder.getOrNull(at + 1) ?: -1 else -1
-        if (nextTrack == null) { playerCoverView?.nextBitmap = null; refreshHeaderIconTint(); return }
+        if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
         val key = "thumb:" + nextTrack.uri.toString()
         val cached = bitmapArtworkCache.get(key)
-        if (cached != null && !cached.isRecycled) { playerCoverView?.nextBitmap = cached; refreshHeaderIconTint(); return }
-        playerCoverView?.nextBitmap = null; refreshHeaderIconTint()
+        if (cached != null && !cached.isRecycled) { playerCoverView?.nextBitmap = cached; return }
+        playerCoverView?.nextBitmap = null
         loadArtworkInto(nextCoverProbe, nextTrack)
     }
 
