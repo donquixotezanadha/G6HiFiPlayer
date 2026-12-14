@@ -93,7 +93,7 @@ object G6Widgets {
     private const val K_TINT_LIGHT = "tint_light"      // Hifi 2.6: Light pastel of the cover colour (cards, buttons, veil)
     private const val K_ACCENT_DARK = "accent_dark"  // Hifi 2.1: darkened accent = card / button colour of the dark widgets
     private const val K_RENDER_VERSION = "widget_render_version"
-    private const val WIDGET_RENDER_VERSION = 258
+    private const val WIDGET_RENDER_VERSION = 259
     private const val PROGRESS_CACHE_INTERVAL_MS = 5_000L
 
     private val lock = Any()
@@ -870,7 +870,7 @@ object G6Widgets {
 
     /** Cover of the playing track with corner radius = [fraction] of its side (0.5 = circle), or a dark placeholder when there is none. */
     private fun coverBitmap(context: Context, hasTrack: Boolean, requestedFraction: Float, hires: Boolean): Bitmap {
-        val fraction = if (requestedFraction >= 0.5f) requestedFraction else 0f   // simplified 157: flat cover in the widgets; simplified 167: the 2x2 keeps its round cover (it is a circle by design)
+        val fraction = if (requestedFraction >= 0.5f || !UiMode.classic) requestedFraction else 0f   // Simplified Fusion 4: rounded widget covers in BLUR / TINT   // simplified 157: flat cover in the widgets; simplified 167: the 2x2 keeps its round cover (it is a circle by design)
         if (hasTrack) {
             val file = File(context.filesDir, ART_FILE)
             if (file.exists()) {

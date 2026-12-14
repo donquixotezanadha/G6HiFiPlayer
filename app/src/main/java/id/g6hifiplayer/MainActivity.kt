@@ -69,6 +69,8 @@ private const val COVER_RUN_MS = 940L    // the whole cover change (the last slo
 /** classic 28: a gentler start than SOFT_LAND for the big cover movement (it was over before the eye caught it). */
 /** Simplified Fusion 3 (old layout back): the main cover takes at most this share of the screen width; the title under it limits the height. */
 private const val COVER_WIDTH_SHARE = 0.72f
+/** Simplified Fusion 4: an entering cover starts at this share of its size and grows. */
+private const val ENTER_FROM = 0.55f
 private val COVER_EASE = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
 /** animation pass: fast start, long soft landing before the target (one curve for all movements). */
 private val SOFT_LAND = android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
@@ -2090,12 +2092,12 @@ class MainActivity : Activity() {
             post(entryStarter)
             invalidate()
         }
-        private fun entryShift(i: Int, base: Float, w: Float): Float {
-            if (i < entrySlot || entryT >= 1f || base >= w) return 0f
+        /** How far a new cover of slot [i] has grown (0..1); 1 when nothing is coming in. */
+        private fun entryGrow(i: Int): Float {
+            if (i < entrySlot || entryT >= 1f) return 1f
             val lag = (i - entrySlot) * 0.18f
             val p = ((entryT - lag) / (1f - lag)).coerceIn(0f, 1f)
-            val e = COVER_EASE.getInterpolation(p)
-            return (w - base) * (1f - e)
+            return COVER_EASE.getInterpolation(p)
         }
         private var snapIn3: android.graphics.Bitmap? = null
         private var snapIn3Hi = false
@@ -2249,7 +2251,7 @@ class MainActivity : Activity() {
             val left = 22f * d; val top = areaTop + (availH - side) / 2f   // classic 23: the whole row sits 22dp from the left edge again (level with the title)
 
             dstRect.set(left, top, left + side, top + side)
-            val r = 0f   // simplified 157: flat cover (square corners)
+            val r = if (UiMode.classic) 0f else 16f * d   // Simplified Fusion 4: rounded again in BLUR / TINT, flat in CLASSIC
             hitRect.set(left, top, w, top + side)
             travelPx = side + left
             val so = snapOut; val si = snapIn
@@ -2257,43 +2259,47 @@ class MainActivity : Activity() {
             val cn = side * 0.9f   // classic 16: every next cover keeps the size of the old second cover (0.9 of the main one)
             val cTop = top + (side - cn) / 2f
             val c2L = (w + left + side) / 2f - cn; val pitch = cn   // Simplified Fusion 3: the second cover lies partly under the playing one and leaves a free column at the right for the three dots
-            fun slot(i: Int, shift: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable, alpha: Float = 1f) {
-                val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
-                val l = c2L + pitch * i + shift
-                tmpRect.set(l, cTop, l + cn, cTop + cn)
-                val q = minOf(b.width, b.height); tmpSrc.set((b.width - q) / 2, (b.height - q) / 2, (b.width - q) / 2 + q, (b.height - q) / 2 + q)
+            // every cover is drawn inside its own (rounded) outline, so the corners stay while it moves or grows
+            fun cover(b: android.graphics.Bitmap, rect: android.graphics.RectF, paint: android.graphics.Paint, alpha: Float, hi: Boolean, badge: HiResBadgeDrawable, dim: Float) {
                 val al = (255 * alpha.coerceIn(0f, 1f)).toInt()
-                bitmapPaint.alpha = al; canvas.drawBitmap(b, tmpSrc, tmpRect, bitmapPaint); bitmapPaint.alpha = 255
-                if (hi) { badge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); badge.setAlpha(al); badge.draw(canvas); badge.setAlpha(255) }
-                scrimPaint.alpha = (0x66 * alpha.coerceIn(0f, 1f)).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
+                val q = minOf(b.width, b.height); tmpSrc.set((b.width - q) / 2, (b.height - q) / 2, (b.width - q) / 2 + q, (b.height - q) / 2 + q)
+                val sv = canvas.save()
+                clipPath.reset(); clipPath.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW)
+                canvas.clipPath(clipPath)
+                paint.alpha = al; canvas.drawBitmap(b, tmpSrc, rect, paint); paint.alpha = 255
+                if (hi) { badge.setBounds(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt()); badge.setAlpha(al); badge.draw(canvas); badge.setAlpha(255) }
+                if (dim > 0f) { scrimPaint.alpha = (0x66 * dim.coerceIn(0f, 1f)).toInt(); canvas.drawRect(rect, scrimPaint); scrimPaint.alpha = 0x66 }
+                canvas.restoreToCount(sv)
+            }
+            // Simplified Fusion 4: a cover that comes in does not slide any more: it grows in its own place (grow = 0..1 of the eased movement)
+            fun slot(grow: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable) {
+                val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
+                val g = grow.coerceIn(0f, 1f)
+                val half = cn * (ENTER_FROM + (1f - ENTER_FROM) * g) / 2f
+                val cx = c2L + cn / 2f; val cy = cTop + cn / 2f
+                tmpRect.set(cx - half, cy - half, cx + half, cy + half)
+                cover(b, tmpRect, bitmapPaint, g, hi, badge, g)
             }
             if (animT > 0f && si != null && !si.isRecycled) {
                 // 2 -> 1 (and the leaving cover) land first, 3 -> 2 later, 4 -> 3 last: the covers visibly push along even when they are the same picture
                 fun ease(ms: Float): Float = if (dragging) animT else COVER_EASE.getInterpolation((animT * COVER_RUN_MS / ms).coerceIn(0f, 1f))
                 val t = ease(COVER_MAIN_MS.toFloat())
-                // 4 -> 3: the fourth song slides in from the right; 3 -> 2: the third slides left into the second place (same size)
-                // simplified 212: only two covers on top; the song after the next one slides in from the screen edge into the second place (slower, it lands last)
-                ease(820f).let { e -> slot(0, 0.12f * side * (1f - e), snapIn2, snapIn2Hi, outBadge, e) }   // Simplified Fusion 3: it fades into the second place with a short slide, not crossing the dots column
+                // the song after the next one grows into the second place (slower, it lands last)
+                slot(ease(820f), snapIn2, snapIn2Hi, outBadge)
                 // 2 -> 1: the second cover grows into the main place
                 val sl = c2L; val sr = c2L + cn
                 tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
-                val iq = minOf(si.width, si.height); tmpSrc.set((si.width - iq) / 2, (si.height - iq) / 2, (si.width - iq) / 2 + iq, (si.height - iq) / 2 + iq)
-                canvas.drawBitmap(si, tmpSrc, tmpRect, animPaint)
-                if (snapInHi) { inBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); inBadge.draw(canvas) }
-                scrimPaint.alpha = (0x66 * (1f - t)).toInt(); canvas.drawRect(tmpRect, scrimPaint); scrimPaint.alpha = 0x66
+                cover(si, tmpRect, animPaint, 1f, snapInHi, inBadge, 1f - t)
                 // outgoing (the old main cover): slides out to the left and fades
                 if (so != null && !so.isRecycled && !holdActive) {
-                    val oq = minOf(so.width, so.height); tmpSrc.set((so.width - oq) / 2, (so.height - oq) / 2, (so.width - oq) / 2 + oq, (so.height - oq) / 2 + oq)
                     val dxo = -travelPx * t
                     tmpRect.set(left + dxo, top, left + side + dxo, top + side)
-                    animPaint.alpha = (255 * (1f - t * t)).toInt()
-                    canvas.drawBitmap(so, tmpSrc, tmpRect, animPaint); animPaint.alpha = 255
-                    if (snapOutHi) { outBadge.setBounds(tmpRect.left.toInt(), tmpRect.top.toInt(), tmpRect.right.toInt(), tmpRect.bottom.toInt()); outBadge.setAlpha((255 * (1f - t * t)).toInt()); outBadge.draw(canvas); outBadge.setAlpha(255) }
+                    cover(so, tmpRect, animPaint, 1f - t * t, snapOutHi, outBadge, 0f)
                 }
                 return
             }
             seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes; seenNext2 = next2Bitmap; seenNext2Hi = next2HiRes; seenNext3 = next3Bitmap; seenNext3Hi = next3HiRes
-            slot(0, entryShift(0, c2L, w), nextBitmap, nextHiRes, nextBadge)
+            slot(entryGrow(0), nextBitmap, nextHiRes, nextBadge)
             val sq = minOf(bmp.width, bmp.height)
             val sx = (bmp.width - sq) / 2; val sy = (bmp.height - sq) / 2
             srcSquare.set(sx, sy, sx + sq, sy + sq)
@@ -2745,11 +2751,11 @@ class MainActivity : Activity() {
             val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
             val hiRes = entries.any { (it.value.bitDepth ?: 0) >= 24 }
             val cell = ClassicCoverView(this).apply {
-                if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(12).toFloat())   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
-                radiusPx = 0f   // simplified 157: flat cover (square corners); simplified 150: 7 -> 10dp; simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
+                if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(12).toFloat(), circle = !UiMode.classic)   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
+                radiusPx = if (UiMode.classic) 0f else dp(MINI_H_DP).toFloat()   // Simplified Fusion 4: circle covers in the mini bar (BLUR / TINT)   // simplified 150: 7 -> 10dp; simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 0)   // simplified 157: flat
-                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), 0))
+                background = shape(ART, if (UiMode.classic) 0 else MINI_H_DP)
+                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), if (UiMode.classic) 0 else MINI_H_DP))
                 isClickable = true; isFocusable = true
                 contentDescription = "Open album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {
@@ -3298,8 +3304,8 @@ class MainActivity : Activity() {
             val bigCover = ImageView(this).apply {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 0)
-                roundCorners(0)   // simplified 157: flat cover
+                background = shape(ART, coverR(14))
+                roundCorners(coverR(14))   // Simplified Fusion 4: rounded again in BLUR / TINT
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(bigCover, entries.map { it.value })
@@ -3380,8 +3386,8 @@ class MainActivity : Activity() {
             }.apply {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS   // Hifi 2.73 classic 90: a centre-cropped cover never draws outside its square, whatever the parents clip
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, 0)
-                roundCorners(0)   // simplified 157: flat cover
+                background = shape(ART, coverR(14))
+                roundCorners(coverR(14))   // Simplified Fusion 4: rounded again in BLUR / TINT
                 contentDescription = "Artwork $album"
             }
             applyAlbumHiResBadge(cover, entries.map { it.value })
@@ -3522,7 +3528,7 @@ class MainActivity : Activity() {
             isFocusable = true
             rowRipple(insetDp = 8)
         }
-        val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; themed { background = shape(ART, 0) } }
+        val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; themed { background = shape(ART, coverR(8)) }; roundCorners(coverR(8)) }
         applyTrackHiResBadge(cover, t)
         row.addView(cover, LinearLayout.LayoutParams(dp(54), dp(54)))
         val details = LinearLayout(this).apply {
@@ -5379,8 +5385,8 @@ class MainActivity : Activity() {
                         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = super.onMeasure(widthMeasureSpec, widthMeasureSpec)
                     }.apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
-                        background = shape(ART, 0)
-                        roundCorners(0)   // simplified 157: flat cover
+                        background = shape(ART, coverR(11))
+                        roundCorners(coverR(11))   // Simplified Fusion 4: rounded again in BLUR / TINT
                     }
                     cell.addView(mini, LinearLayout.LayoutParams(cellWidth, cellWidth))
                     cell.addView(text(name, 10f, MUTED, false).apply {
@@ -5449,6 +5455,9 @@ class MainActivity : Activity() {
         c.drawPath(path, paint)
         return android.graphics.drawable.BitmapDrawable(resources, bmp)
     }
+    /** Simplified Fusion 4: cover corner radius (dp): the radii used before the covers went flat; CLASSIC stays flat. */
+    private fun coverR(radiusDp: Int) = if (UiMode.classic) 0 else radiusDp
+
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
 
     /** Build 2.4: clips a view (an album cover) to rounded corners, whatever its background is. */
