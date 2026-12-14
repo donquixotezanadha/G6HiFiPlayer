@@ -2502,24 +2502,29 @@ class MainActivity : Activity() {
         }
         private fun resetHidden() { hideAnim?.cancel(); hiddenIdx = -1; hideP = 0f }
 
-        /** Simplified Fusion 5: a "<" stands at the right, its right end on the 22dp side gap; the covers are cut off in a straight line before it and come out from that cut. */
-        private val arrowW = 7f * resources.displayMetrics.density
-        private val arrowH = 12f * resources.displayMetrics.density
-        private val cutPx = dp(39)   // from the right edge: 22dp gap + 7dp arrow + 10dp of air
+        /** Simplified Fusion 5: a "<" stands at the right, its right end on the 22dp side gap; the covers fade out softly before it and come out of that fade. */
+        private val arrowW = 6f * resources.displayMetrics.density
+        private val arrowH = 10f * resources.displayMetrics.density
+        private val cutPx = dp(34)    // from the right edge: the covers are fully gone here (22dp gap + 6dp arrow + 6dp of air)
+        private val fadeLen = dp(32)  // Simplified Fusion 6: soft fade to the left of that point (was a straight cut)
+        private val fadePaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
         private val arrowPath = android.graphics.Path()
         private val arrowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE }
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
             if (count <= 0) { super.dispatchDraw(canvas); return }   // no albums yet: only the text
             val w = width.toFloat(); val h = height.toFloat()
-            val save = canvas.save()
-            canvas.clipRect(0f, 0f, w - cutPx, h)
+            val save = canvas.saveLayer(0f, 0f, w, h, null)
             super.dispatchDraw(canvas)
+            // ease in / ease out, fully clear from [end] to the screen edge
+            val end = w - cutPx
+            fadePaint.shader = android.graphics.LinearGradient(end - fadeLen, 0f, end, 0f, intArrayOf(-1, 0xD7FFFFFF.toInt(), 0x80FFFFFF.toInt(), 0x28FFFFFF, 0), floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(end - fadeLen, 0f, w, h, fadePaint)
             canvas.restoreToCount(save)
             // BLUR / TINT: a bit bold with round ends; CLASSIC: thinner and flat
             val d = resources.displayMetrics.density
             val round = !UiMode.classic
             arrowPaint.color = ICON_SOFT
-            arrowPaint.strokeWidth = (if (round) 2.4f else 1.5f) * d
+            arrowPaint.strokeWidth = (if (round) 2.2f else 1.4f) * d
             arrowPaint.strokeCap = if (round) android.graphics.Paint.Cap.ROUND else android.graphics.Paint.Cap.BUTT
             arrowPaint.strokeJoin = if (round) android.graphics.Paint.Join.ROUND else android.graphics.Paint.Join.MITER
             val right = w - dp(22) - (if (round) arrowPaint.strokeWidth / 2f else 0f)
@@ -2573,7 +2578,7 @@ class MainActivity : Activity() {
 
         private fun recompute() {
             val eff = if (hiddenIdx >= 0) count - hideP else count.toFloat()
-            maxScroll = if (count == 0 || width <= 0) 0 else (((eff - 1f) * pitch).toInt() + coverW - (width - cutPx)).coerceAtLeast(0)
+            maxScroll = if (count == 0 || width <= 0) 0 else (((eff - 1f) * pitch).toInt() + coverW - (width - cutPx - fadeLen)).coerceAtLeast(0)
             if (scrollPx > maxScroll && scroller.isFinished && !dragging) scrollPx = maxScroll.toFloat()
         }
 

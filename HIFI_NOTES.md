@@ -1767,3 +1767,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 5 (branch hifi-simplified-fusion-5, vc 661, from Fusion 4)
 - Mini bar covers: circle only in TINT; BLUR rounded squares (10dp); CLASSIC flat.
 - Mini bar, all modes: "<" at the right (right end on the 22dp gap, 7x12dp; BLUR/TINT 2.4dp round, CLASSIC 1.5dp flat); the covers are cut straight 39dp from the screen edge and come out from that cut.
+
+## Hifi Simplified Fusion 6 (branch hifi-simplified-fusion-6, vc 662, from Fusion 5)
+- Mini bar, all modes: "<" smaller (6x10dp, 2.2 / 1.4dp); the straight cut is now a 32dp soft fade that ends 34dp from the screen edge; the last album rests clear of the fade.
