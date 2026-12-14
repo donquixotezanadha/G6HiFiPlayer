@@ -1763,3 +1763,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 4 (branch hifi-simplified-fusion-4, vc 660, from Fusion 3)
 - BLUR / TINT: covers rounded again with the radii from before 157 (Now Playing 16dp, album window 14, picker 11, track thumbs 8, widgets 0.12 / 0.16); mini bar covers are circles. CLASSIC stays flat.
 - All modes: a cover coming into Now Playing grows in place (from 55%, same easing and time) instead of sliding.
+
+## Hifi Simplified Fusion 5 (branch hifi-simplified-fusion-5, vc 661, from Fusion 4)
+- Mini bar covers: circle only in TINT; BLUR rounded squares (10dp); CLASSIC flat.
+- Mini bar, all modes: "<" at the right (right end on the 22dp gap, 7x12dp; BLUR/TINT 2.4dp round, CLASSIC 1.5dp flat); the covers are cut straight 39dp from the screen edge and come out from that cut.

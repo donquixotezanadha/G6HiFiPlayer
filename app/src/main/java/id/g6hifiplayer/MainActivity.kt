@@ -2450,7 +2450,6 @@ class MainActivity : Activity() {
         private val pitch = dp(63)        // classic 24: gap between the albums 6dp (cover 57 + 6)
         private val pitchOld = dp(69)        // cover 52dp + gap 12dp (simplified 103: mini bar +10%: covers 47 -> 52dp)
         private val coverW = dp(57)   // simplified 113: mini bar +10% again (covers 52 -> 57dp, bar 81 -> 89dp)
-        private val fadeLen = 0   // classic 22: NO fade at the right any more, the covers run to the screen edge and leave it like the cover on top. (was dp(20)) // simplified 103: no arrow tile any more: the covers fade out over 20dp (was 12) and are gone exactly at the right edge of the rounded bar
         private var count = 0
         private var factory: ((Int) -> View)? = null
         private val live = java.util.TreeMap<Int, View>()   // simplified 93: only the covers near the screen exist (the row holds ALL albums)
@@ -2503,25 +2502,33 @@ class MainActivity : Activity() {
         }
         private fun resetHidden() { hideAnim?.cancel(); hiddenIdx = -1; hideP = 0f }
 
-        private var skipTile = false
-        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
-        override fun drawChild(canvas: android.graphics.Canvas, child: View, drawingTime: Long): Boolean {
-            if (skipTile && child === albumStripMore) return false
-            return super.drawChild(canvas, child, drawingTime)
-        }
-        /** simplified 87: the covers end in a flat, soft fade (12dp = the gap) right before the arrow; the arrow itself is drawn on top, unmasked. */
+        /** Simplified Fusion 5: a "<" stands at the right, its right end on the 22dp side gap; the covers are cut off in a straight line before it and come out from that cut. */
+        private val arrowW = 7f * resources.displayMetrics.density
+        private val arrowH = 12f * resources.displayMetrics.density
+        private val cutPx = dp(39)   // from the right edge: 22dp gap + 7dp arrow + 10dp of air
+        private val arrowPath = android.graphics.Path()
+        private val arrowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE }
         override fun dispatchDraw(canvas: android.graphics.Canvas) {
+            if (count <= 0) { super.dispatchDraw(canvas); return }   // no albums yet: only the text
             val w = width.toFloat(); val h = height.toFloat()
-            val layer = canvas.saveLayer(0f, 0f, w, h, null)
-            skipTile = true
+            val save = canvas.save()
+            canvas.clipRect(0f, 0f, w - cutPx, h)
             super.dispatchDraw(canvas)
-            skipTile = false
-            val end = w
-            // a smooth (ease in / ease out) fade instead of a straight ramp
-            if (fadeLen > 0) maskPaint.shader = android.graphics.LinearGradient(end - fadeLen, 0f, end, 0f, intArrayOf(-1, 0xD7FFFFFF.toInt(), 0x80FFFFFF.toInt(), 0x28FFFFFF, 0), floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            if (fadeLen > 0) canvas.drawRect(0f, 0f, w, h, maskPaint)
-            canvas.restoreToCount(layer)
-            albumStripMore?.let { m -> if (m.parent === this) super.drawChild(canvas, m, getDrawingTime()) }
+            canvas.restoreToCount(save)
+            // BLUR / TINT: a bit bold with round ends; CLASSIC: thinner and flat
+            val d = resources.displayMetrics.density
+            val round = !UiMode.classic
+            arrowPaint.color = ICON_SOFT
+            arrowPaint.strokeWidth = (if (round) 2.4f else 1.5f) * d
+            arrowPaint.strokeCap = if (round) android.graphics.Paint.Cap.ROUND else android.graphics.Paint.Cap.BUTT
+            arrowPaint.strokeJoin = if (round) android.graphics.Paint.Join.ROUND else android.graphics.Paint.Join.MITER
+            val right = w - dp(22) - (if (round) arrowPaint.strokeWidth / 2f else 0f)
+            val cy = h / 2f
+            arrowPath.reset()
+            arrowPath.moveTo(right, cy - arrowH / 2f)
+            arrowPath.lineTo(right - arrowW, cy)
+            arrowPath.lineTo(right, cy + arrowH / 2f)
+            canvas.drawPath(arrowPath, arrowPaint)
         }
 
         fun setItems(n: Int, keepScroll: Boolean = false, make: (Int) -> View) {
@@ -2566,7 +2573,7 @@ class MainActivity : Activity() {
 
         private fun recompute() {
             val eff = if (hiddenIdx >= 0) count - hideP else count.toFloat()
-            maxScroll = if (count == 0 || width <= 0) 0 else (((eff - 1f) * pitch).toInt() + coverW - (width - fadeLen)).coerceAtLeast(0)
+            maxScroll = if (count == 0 || width <= 0) 0 else (((eff - 1f) * pitch).toInt() + coverW - (width - cutPx)).coerceAtLeast(0)
             if (scrollPx > maxScroll && scroller.isFinished && !dragging) scrollPx = maxScroll.toFloat()
         }
 
@@ -2607,6 +2614,7 @@ class MainActivity : Activity() {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.x; downY = e.y; lastX = e.x; dragging = false
+                    if (count > 0 && e.x > width - cutPx) return true
                     vt?.recycle(); vt = android.view.VelocityTracker.obtain(); vt?.addMovement(e)
                     if (!scroller.isFinished) { scroller.abortAnimation(); dragging = true; parent?.requestDisallowInterceptTouchEvent(true) }   // a touch stops a running glide and grabs the row
                 }
@@ -2751,11 +2759,11 @@ class MainActivity : Activity() {
             val rowIndices = entries.sortedWith(compareBy<IndexedValue<Track>> { it.value.trackNumber }.thenBy { it.value.title.lowercase(Locale.ROOT) }).map { it.index }
             val hiRes = entries.any { (it.value.bitDepth ?: 0) >= 24 }
             val cell = ClassicCoverView(this).apply {
-                if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(12).toFloat(), circle = !UiMode.classic)   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
-                radiusPx = if (UiMode.classic) 0f else dp(MINI_H_DP).toFloat()   // Simplified Fusion 4: circle covers in the mini bar (BLUR / TINT)   // simplified 150: 7 -> 10dp; simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
+                if (hiRes) badge = HiResBadgeDrawable(this@MainActivity, dp(12).toFloat(), circle = UiMode.tint)   // simplified 104: Hi-Res logo on the cover (24-bit tracks), same as the grid
+                radiusPx = dp(miniCoverR()).toFloat()   // Simplified Fusion 5: circle in TINT, rounded in BLUR, flat in CLASSIC   // simplified 150: 7 -> 10dp; simplified 102: the rounded corners are drawn by the cover itself (no clipToOutline on a cover that is moved by translation)
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(ART, if (UiMode.classic) 0 else MINI_H_DP)
-                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), if (UiMode.classic) 0 else MINI_H_DP))
+                background = shape(ART, miniCoverR())
+                foreground = RippleDrawable(rippleTint(0x25), null, shape(0xFFFFFFFF.toInt(), miniCoverR()))
                 isClickable = true; isFocusable = true
                 contentDescription = "Open album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {
@@ -5456,6 +5464,8 @@ class MainActivity : Activity() {
         return android.graphics.drawable.BitmapDrawable(resources, bmp)
     }
     /** Simplified Fusion 4: cover corner radius (dp): the radii used before the covers went flat; CLASSIC stays flat. */
+    private fun miniCoverR() = if (UiMode.tint) MINI_H_DP else coverR(10)
+
     private fun coverR(radiusDp: Int) = if (UiMode.classic) 0 else radiusDp
 
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
