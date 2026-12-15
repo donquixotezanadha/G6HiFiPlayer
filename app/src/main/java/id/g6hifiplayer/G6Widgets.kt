@@ -51,7 +51,7 @@ object G6Widgets {
         for (name in arrayOf("id.g6hifiplayer.MainActivity", "MainActivity")) {
             val p = context.getSharedPreferences(name, Context.MODE_PRIVATE)
             if (UiMode.classic) return !UiMode.black   // WHITE = light, BLACK = dark
-            if (p.contains("light_theme")) return p.getBoolean("light_theme", true)
+            if (p.contains("light_theme")) return false   // Simplified Fusion 31: BLUR / TINT are always dark
         }
         return true   // Hifi 2.27: Light is the default at first install
     }

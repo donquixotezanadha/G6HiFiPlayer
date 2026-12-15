@@ -731,7 +731,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Build 3.17: one launcher entry only; the theme comes from the saved preference (starting window is disabled).
         UiMode.refresh(this)
-        val savedLightTheme = if (UiMode.classic) !UiMode.black else getPreferences(MODE_PRIVATE).getBoolean("light_theme", true)   // Fusion: WHITE = light only, BLACK = dark only
+        val savedLightTheme = if (UiMode.classic) !UiMode.black else false   // Fusion: WHITE = light only; BLACK, BLUR and TINT (Simplified Fusion 31) = dark only
         setTheme(if (savedLightTheme) R.style.Theme_G6HiFiPlayer else R.style.Theme_G6HiFiPlayer_Dark)
         super.onCreate(savedInstanceState)
         // Hifi 3.0 simplified 13: a crash is written to a plain text file (Android/data/<app id>/files/crash.txt, readable with the file manager) before the app closes
@@ -1876,8 +1876,8 @@ class MainActivity : Activity() {
     }
 
     private fun adaptThemeToCover() {
-        if (UiMode.classic) return   // CLASSIC: white only
-        val want = coverWantsLight() ?: return
+        return   // Simplified Fusion 31: no mode follows the cover into Light any more (WHITE light, the other three dark)
+        @Suppress("UNREACHABLE_CODE") val want = coverWantsLight() ?: return
         if (want == lightTheme || themeSwitchPending) return
         themeSwitchPending = true
         window.decorView.postDelayed({
@@ -4557,7 +4557,7 @@ class MainActivity : Activity() {
         val w = decor.width; val h = decor.height
         if (w <= 0 || h <= 0 || decor.windowVisibility != View.VISIBLE) return false
         val soft = softCoverForBackdrop(bitmap) ?: return false
-        val newLight = if (UiMode.classic) !UiMode.black else (BackdropBlur.dominantColor(soft)?.let { BackdropBlur.prefersDarkInk(it) } ?: return false)
+        val newLight = if (UiMode.classic) !UiMode.black else false   // Simplified Fusion 31: BLUR / TINT always dark
         // CLASSIC stays white: the sweep follows the change of the cover's own colour
         val next = if (UiMode.classic) BackdropBlur.dominantColor(soft) ?: return false else BackdropBlur.surfaceColor(soft, newLight) ?: return false
         val old = if (UiMode.classic) BackdropBlur.dominantColor(darkBackdropBitmap) ?: return false else veilSurface()

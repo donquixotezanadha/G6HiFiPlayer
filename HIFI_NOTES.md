@@ -1850,3 +1850,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 30 (branch hifi-simplified-fusion-30, vc 687, from Fusion 29)
 - BLUR paused fade 50 % -> 72 % of the cover height (29 was too short); playing stays 40 %.
+
+## Hifi Simplified Fusion 31 (branch hifi-simplified-fusion-31, vc 688, from Fusion 30; Blur animation work dropped for now: F30 fade is where it stopped)
+- BLUR and TINT are dark only (like BLACK): no switch to Light with a light cover, widgets dark too. WHITE stays light. Colours are the Dark branch that Hifi Fusion already uses (same surfaceColor / gradientEnd code).
