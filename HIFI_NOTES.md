@@ -1844,3 +1844,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 28 (branch hifi-simplified-fusion-28, vc 685, from Fusion 27)
 - TINT: disc redraw ~30/s (27 had 10/s: not smooth enough); the redraw loop stops when the window is not visible (app in background / screen off), music unaffected.
+
+## Hifi Simplified Fusion 29 (branch hifi-simplified-fusion-29, vc 686, from Fusion 28)
+- BLUR: play / pause animation = the bottom fade of the full cover. Paused: fade 50 % of the cover height (reaches the middle); playing: 40 % as before (fade sinks). 520 ms ease-out, shares the Classic "fly" value.

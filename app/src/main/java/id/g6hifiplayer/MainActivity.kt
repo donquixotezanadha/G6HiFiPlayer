@@ -2177,6 +2177,7 @@ class MainActivity : Activity() {
         private val fullPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
         private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
         private var maskHeight = 0f
+        private var maskFade = 0f
         private val badgeRect = android.graphics.Rect()
 
         /** BLUR: the cover of Hifi Simplified (up to build 125): the whole picture across the screen from the very top, its lower 40 % fading softly into the blur. */
@@ -2187,7 +2188,9 @@ class MainActivity : Activity() {
             val save = canvas.saveLayer(0f, 0f, w, coverH, null)
             dstRect.set(0f, 0f, w, coverH)
             canvas.drawBitmap(bmp, null, dstRect, fullPaint)
-            if (maskHeight != coverH) { maskPaint.shader = BackdropBlur.fadeShader(0f, coverH, BOTTOM_FADE); maskHeight = coverH }
+            // Simplified Fusion 29: paused = the fade reaches up to the middle of the cover, playing = the fade sinks to the usual 40 %
+            val fade = PAUSED_FADE + (BOTTOM_FADE - PAUSED_FADE) * fly
+            if (maskHeight != coverH || maskFade != fade) { maskPaint.shader = BackdropBlur.fadeShader(0f, coverH, fade); maskHeight = coverH; maskFade = fade }
             canvas.drawRect(0f, 0f, w, coverH, maskPaint)
             canvas.restoreToCount(save)
             if (hiRes) {   // Simplified Fusion 16: right edge on the 22dp side gap, bottom level with the text of the info line
@@ -2405,6 +2408,7 @@ class MainActivity : Activity() {
         }
 
         companion object {
+            const val PAUSED_FADE = 0.50f  // BLUR, paused: share of the cover height the fade takes
             const val BOTTOM_FADE = 0.40f  // share of the cover height used to fade its bottom into the blur
             private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
             private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots
