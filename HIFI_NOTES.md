@@ -1804,3 +1804,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 15 (branch hifi-simplified-fusion-15, vc 672, from Fusion 14)
 - BLUR only: the Now Playing cover is the full-width cover of Hifi Simplified 125 (from the very top, lower 40% fading into the blur); the info line keeps its height and is left aligned on the 22dp side gap. Hi-Res logo at the lower right of the clear part. Three dots unchanged (now on top of the picture).
 - CLASSIC and TINT unchanged. Everything from the queue down unchanged.
+
+## Hifi Simplified Fusion 16 (branch hifi-simplified-fusion-16, vc 673, from Fusion 15)
+- BLUR: the Hi-Res logo sits with its right edge on the 22dp side gap and its bottom level with the info line.

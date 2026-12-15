@@ -923,6 +923,7 @@ class MainActivity : Activity() {
             val q = queueSectionView
             if (q == null || q.height <= 0) null else { val a = IntArray(2); val c = IntArray(2); q.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] - dp(4) }
         }
+        coverView.infoBaselineProvider = { if (!::audioInfoInline.isInitialized) null else audioInfoInline.baseline.takeIf { it > 0 } }
         coverView.hiRes = isHiResNow()
         coverView.post { playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
@@ -1411,6 +1412,7 @@ class MainActivity : Activity() {
         if (!UiMode.classic && !UiMode.tint) {   // Simplified Fusion 15: BLUR: the line starts at the left side gap
             audioInfoInline.gravity = Gravity.START or Gravity.CENTER_VERTICAL
             audioInfoInline.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            (audioInfoInline.layoutParams as FrameLayout.LayoutParams).rightMargin = dp(SEEK_SIDE_PAD_DP + 38)
         }
         run {
             fun place() {
@@ -1419,6 +1421,7 @@ class MainActivity : Activity() {
                 val c = IntArray(2); val i = IntArray(2); cv.getLocationInWindow(c); audioInfoInline.getLocationInWindow(i)
                 val move = c[1] + bottom + dp(INFO_UNDER_COVER_DP) - i[1]
                 if (kotlin.math.abs(move) >= 1f) audioInfoInline.translationY += move
+                cv.invalidate()
             }
             val again = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> audioInfoInline.post { place() } }
             audioInfoInline.addOnLayoutChangeListener(again)
@@ -2073,6 +2076,7 @@ class MainActivity : Activity() {
         /** simplified 126: Now Playing cover = a rounded picture (no fade) under [limitTop] and above the progress bar ([barLineProvider]: the line of the bar, in this view's own coordinates). */
         var limitTop = 0
         var barLineProvider: (() -> Int?)? = null
+        var infoBaselineProvider: (() -> Int?)? = null
         var hiRes = false
             set(value) { field = value; invalidate() }
         private val badge by lazy { HiResBadgeDrawable(context) }
@@ -2118,8 +2122,13 @@ class MainActivity : Activity() {
             if (maskHeight != coverH) { maskPaint.shader = BackdropBlur.fadeShader(0f, coverH, BOTTOM_FADE); maskHeight = coverH }
             canvas.drawRect(0f, 0f, w, coverH, maskPaint)
             canvas.restoreToCount(save)
-            if (hiRes) {   // at the lower right of the clear part, above the fade
-                badgeRect.set((w * 0.3f).toInt(), 0, w.toInt(), (coverH * (1f - BOTTOM_FADE)).toInt())
+            if (hiRes) {   // Simplified Fusion 16: right edge on the 22dp side gap, bottom level with the text of the info line
+                val under = coverRect()?.bottom ?: return
+                val d = resources.displayMetrics.density
+                val textBottom = under + INFO_UNDER_COVER_DP * d + (infoBaselineProvider?.invoke() ?: return)
+                val box = w * 0.7f; val inset = box * 0.04f   // the badge draws itself this far inside its bounds (same size as in 15)
+                val right = w - 22f * d + inset
+                badgeRect.set((right - box).toInt(), 0, Math.round(right), Math.round(textBottom + inset))
                 badge.bounds = badgeRect
                 badge.draw(canvas)
             }
