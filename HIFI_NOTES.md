@@ -1847,3 +1847,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 29 (branch hifi-simplified-fusion-29, vc 686, from Fusion 28)
 - BLUR: play / pause animation = the bottom fade of the full cover. Paused: fade 50 % of the cover height (reaches the middle); playing: 40 % as before (fade sinks). 520 ms ease-out, shares the Classic "fly" value.
+
+## Hifi Simplified Fusion 30 (branch hifi-simplified-fusion-30, vc 687, from Fusion 29)
+- BLUR paused fade 50 % -> 72 % of the cover height (29 was too short); playing stays 40 %.

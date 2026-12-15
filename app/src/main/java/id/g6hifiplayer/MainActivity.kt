@@ -2408,7 +2408,7 @@ class MainActivity : Activity() {
         }
 
         companion object {
-            const val PAUSED_FADE = 0.50f  // BLUR, paused: share of the cover height the fade takes
+            const val PAUSED_FADE = 0.72f  // BLUR, paused: share of the cover height the fade takes
             const val BOTTOM_FADE = 0.40f  // share of the cover height used to fade its bottom into the blur
             private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
             private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots
