@@ -1828,3 +1828,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 23 (branch hifi-simplified-fusion-23, vc 680, from Fusion 22)
 - WHITE / BLACK: the album window and the mini bar panel are plain (no second cover band). Cause: every backdrop refresh (updateDarkBackdrop) gave the window's backdrop the cover band again, so the window drew a second band over the page's own (the old "double layer" bug of Simplified Classic 7). BLUR still draws a blurred cover in the window (unchanged); TINT is flat colour.
+
+## Hifi Simplified Fusion 24 (branch hifi-simplified-fusion-24, vc 681, from Fusion 23)
+- TINT: the CD picture turns slowly while playing (one turn / 24 s), keeps its angle over pause and seek, starts upright only on the first track. Light, shadow and spindle stay still.
+- WHITE / BLACK: cover "flies": paused = current size and a tighter shadow; playing = 4dp bigger upwards (bottom edge fixed) and a wider, stronger shadow (520 ms ease-out). A 350 ms gap between tracks does not drop it.

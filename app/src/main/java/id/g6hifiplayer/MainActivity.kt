@@ -926,6 +926,7 @@ class MainActivity : Activity() {
         coverView.infoBaselineProvider = { if (!::audioInfoInline.isInitialized) null else audioInfoInline.baseline.takeIf { it > 0 } }
         coverView.surfaceProvider = { veilSurface() }
         coverView.hiRes = isHiResNow()
+        coverView.setPlaying(try { player?.isPlaying == true } catch (_: Exception) { false })
         coverView.post { playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         queueStageRef = stage
@@ -2096,6 +2097,59 @@ class MainActivity : Activity() {
         private val dstRect = android.graphics.RectF()
         private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
 
+        // Simplified Fusion 24: playing / pause animation of the main cover
+        private var playing = false
+        private var flyTarget = 0f      // CLASSIC: 0 = paused (close to the page), 1 = playing (flies up a little)
+        private var fly = 0f
+        private var spinAngle = 0f      // TINT: the disc keeps its angle over pause / seek, it only starts upright on the first track
+        private var lastFrame = 0L
+        private var inited = false
+        private val flyAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 520L
+            interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+        }
+        private val pauseLater = Runnable { setFlyTarget(0f) }
+        private val frame = Runnable { tick() }
+
+        fun setPlaying(value: Boolean) {
+            val first = !inited; inited = true
+            playing = value
+            removeCallbacks(pauseLater)
+            if (first) { flyTarget = if (value) 1f else 0f; fly = flyTarget }
+            else if (value) setFlyTarget(1f) else postDelayed(pauseLater, 350L)   // a short gap between two tracks does not drop the cover
+            startSpin()
+            invalidate()
+        }
+
+        private fun setFlyTarget(t: Float) {
+            if (flyTarget == t) return
+            flyTarget = t
+            val from = fly
+            flyAnim.cancel()
+            flyAnim.removeAllUpdateListeners()
+            flyAnim.addUpdateListener { fly = from + (flyTarget - from) * (it.animatedValue as Float); invalidate() }
+            flyAnim.start()
+        }
+
+        private fun startSpin() {
+            if (!UiMode.tint || !playing || !isAttachedToWindow || visibility != VISIBLE) return
+            if (lastFrame == 0L) { lastFrame = android.os.SystemClock.uptimeMillis(); postOnAnimation(frame) }
+        }
+
+        private fun tick() {
+            if (!UiMode.tint || !playing || !isAttachedToWindow || visibility != VISIBLE) { lastFrame = 0L; return }
+            val now = android.os.SystemClock.uptimeMillis()
+            val dt = (now - lastFrame).coerceIn(0L, 100L)
+            lastFrame = now
+            spinAngle = (spinAngle + dt * 360f / SPIN_MS) % 360f
+            invalidate()
+            postOnAnimation(frame)
+        }
+
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); startSpin() }
+        override fun onDetachedFromWindow() { removeCallbacks(frame); removeCallbacks(pauseLater); lastFrame = 0L; flyAnim.cancel(); super.onDetachedFromWindow() }
+        override fun onVisibilityChanged(changedView: View, visibility: Int) { super.onVisibilityChanged(changedView, visibility); if (visibility == VISIBLE) startSpin() else lastFrame = 0L }
+
         /**
          * Simplified Fusion 11: one static cover, 80 % of the size of Fusion 10, in the middle of the screen width and of the room
          * between the status bar and the info line above the progress bar.
@@ -2202,7 +2256,10 @@ class MainActivity : Activity() {
                     floatArrayOf(0f, 0.09f, 0.20f, 0.52f, 0.62f, 0.72f, 1f))
             }
             canvas.drawPath(discShadowPath, discShadowPaint)
+            val turn = canvas.save()
+            canvas.rotate(spinAngle, cx, cy)   // Simplified Fusion 24: only the picture turns, light / shadow / spindle stay
             canvas.drawPath(discPath, discPaint)
+            canvas.restoreToCount(turn)
             canvas.drawPath(discPath, sheenPaint)
             ringPaint.style = android.graphics.Paint.Style.STROKE
             fun ring(r: Float, width: Float, color: Int) { ringPaint.strokeWidth = width; ringPaint.color = color; canvas.drawCircle(cx, cy, r, ringPaint) }
@@ -2298,7 +2355,10 @@ class MainActivity : Activity() {
                 android.graphics.Canvas(bmp).drawRect(p + 8f * unit, p + 18f * unit, w - p - 8f * unit, w - p + 8f * unit, paint)
                 shadowBitmap = bmp; shadowSide = full
             }
-            shadowDest.set(cover.left - pad, cover.top - pad, cover.right + pad, cover.bottom + pad)
+            val s = 0.62f + 0.38f * fly   // paused: a tight shadow close to the page
+            val p2 = pad * s
+            shadowDest.set(cover.left - p2, cover.top - p2, cover.right + p2, cover.bottom + p2)
+            shadowPaint.alpha = (255 * (0.7f + 0.3f * fly)).toInt()
             canvas.drawBitmap(bmp, null, shadowDest, shadowPaint)
         }
 
@@ -2324,7 +2384,11 @@ class MainActivity : Activity() {
             val sq = minOf(bmp.width, bmp.height)
             val sx = (bmp.width - sq) / 2; val sy = (bmp.height - sq) / 2
             srcSquare.set(sx, sy, sx + sq, sy + sq)
-            if (UiMode.classic) drawShadow(canvas, rect)   // Simplified Fusion 13
+            if (UiMode.classic) {   // Simplified Fusion 24: playing = 4dp bigger (upwards only, the bottom edge stays) with a wider, stronger shadow
+                val e = fly * 4f * resources.displayMetrics.density
+                rect.set(rect.left - e / 2f, rect.top - e, rect.right + e / 2f, rect.bottom)
+                drawShadow(canvas, rect)
+            }
             val save = canvas.save()
             clipPath.reset(); clipPath.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW)
             canvas.clipPath(clipPath)
@@ -2341,6 +2405,7 @@ class MainActivity : Activity() {
             private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
             private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots
             private const val COVER_SCALE = 0.8f
+            private const val SPIN_MS = 24000f          // TINT: one turn of the disc (slow, like the progress)
             private const val COVER_GROW = 1.08f
             private const val SHADOW_DP = 32f           // CLASSIC: room around the cover for its drop shadow (as in Hifi Fusion Classic)
         }
@@ -4082,6 +4147,7 @@ class MainActivity : Activity() {
         playView.imageTintList = ColorStateList.valueOf(playBoxInk())   // simplified 157
         playBoxView?.setPlaying(playing)
         playBoxView?.invalidate()
+        playerCoverView?.setPlaying(playing)
     }
 
     /** Build 2.9: white icon button with a soft glow on touch and a tiny press (scale down, smooth return). */
