@@ -2159,9 +2159,11 @@ class MainActivity : Activity() {
         private fun drawDisc(canvas: android.graphics.Canvas, bmp: android.graphics.Bitmap, coverBottom: Float) {
             val d = resources.displayMetrics.density
             val w = width.toFloat()
-            val bottom = coverBottom + 32f * d
-            val radius = w * 0.611f
-            val cx = w * 0.2475f; val cy = bottom - radius
+            // Simplified Fusion 18: 5dp smaller round the same centre (the hole stays), so the bottom is level with the text of the info line
+            val full = w * 0.611f
+            val radius = full - 5f * d
+            val cx = w * 0.2475f; val cy = coverBottom + 32f * d - full
+            val bottom = cy + radius
             val hole = w * 0.15f          // 54dp on the G6
             val hub = w * 0.211f          // the clear ring round the hole: 76dp
             val key = bottom * 10000f + w
@@ -2178,9 +2180,9 @@ class MainActivity : Activity() {
                 discPath.reset(); discPath.fillType = android.graphics.Path.FillType.EVEN_ODD
                 discPath.addCircle(cx, cy, radius, android.graphics.Path.Direction.CW)
                 discPath.addCircle(cx, cy, hole, android.graphics.Path.Direction.CW)
-                val outer = radius + 18f * d; val sy = cy + 5f * d
-                discShadowPaint.shader = android.graphics.RadialGradient(cx, sy, outer, intArrayOf(0x73000000, 0x73000000, 0x26000000, 0),
-                    floatArrayOf(0f, (radius - 6f * d) / outer, (radius + 7f * d) / outer, 1f), android.graphics.Shader.TileMode.CLAMP)
+                val outer = radius + 24f * d; val sy = cy + 5f * d
+                discShadowPaint.shader = android.graphics.RadialGradient(cx, sy, outer, intArrayOf(0x47000000, 0x47000000, 0x1A000000, 0),
+                    floatArrayOf(0f, (radius - 6f * d) / outer, (radius + 9f * d) / outer, 1f), android.graphics.Shader.TileMode.CLAMP)
                 discShadowPath.reset(); discShadowPath.fillType = android.graphics.Path.FillType.EVEN_ODD
                 discShadowPath.addCircle(cx, sy, outer, android.graphics.Path.Direction.CW)
                 discShadowPath.addCircle(cx, cy, radius - 8f * d, android.graphics.Path.Direction.CW)

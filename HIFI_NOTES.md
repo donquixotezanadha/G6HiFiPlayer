@@ -1810,3 +1810,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 17 (branch hifi-simplified-fusion-17, vc 674, from Fusion 16)
 - TINT only: the Now Playing cover is a CD (large disc running off the top and left, hole with ring, rim line, sheen, shadow); the info line is two lines, right aligned on the side gap; the Hi-Res logo sits above them.
+
+## Hifi Simplified Fusion 18 (branch hifi-simplified-fusion-18, vc 675, from Fusion 17)
+- TINT: the CD is 5dp smaller round the same centre; its shadow is lighter and a little wider.
