@@ -919,7 +919,9 @@ class MainActivity : Activity() {
         coverView.topInset = 0
         coverView.limitTop = statusBarInset   // simplified 127: the rounded cover starts 10dp under the status bar (same gap as the mini bar above the navigation bar)
         coverView.barLineProvider = {
-            if (!::seek.isInitialized || seek.height <= 0) null else { val a = IntArray(2); val c = IntArray(2); seek.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] + seek.height / 2 }
+            // Simplified Fusion 14: the progress bar moved down; the cover (and the info line under it) keeps its place, measured from the top of the queue
+            val q = queueSectionView
+            if (q == null || q.height <= 0) null else { val a = IntArray(2); val c = IntArray(2); q.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] - dp(4) }
         }
         coverView.hiRes = isHiResNow()
         coverView.post { playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
@@ -1330,7 +1332,7 @@ class MainActivity : Activity() {
         val gapG = dp(20)
         // Hifi 3.0 simplified 24: the touch zone of the progress bar is big: it reaches up over the gap above (22dp) and down over the counters / info row (18dp); the bar is drawn
         // exactly where it was (the zone's negative margins cancel its padding). A touch anywhere in the zone drives the bar like a touch on the line: the bar follows the finger.
-        val zoneUp = dp(22); val zoneDown = dp(18)
+        val zoneUp = dp(12); val zoneDown = dp(18)   // Simplified Fusion 14: shorter upwards, so the zone does not reach into the buttons above
         val seekZone = FrameLayout(this).also { seekZoneRef = it }.apply {
             setPadding(0, zoneUp, 0, zoneDown)
             clipChildren = false; clipToPadding = false
@@ -1344,8 +1346,6 @@ class MainActivity : Activity() {
                 handled || ev.actionMasked != android.view.MotionEvent.ACTION_DOWN || true
             }
         }
-        bottomDock.addView(seekZone, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gapG + dp(2) - zoneUp; bottomMargin = dp(1) - zoneDown })   // simplified 22: progress 2dp lower (title and controls stay); Hifi 3.0 simplified 17: the counters moved UNDER the bar
-        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
         // simplified 52: the album button (it left the queue header) sits at the right end of the controls row; it belongs to the Now Playing page, not to the queue group
         val transportFrame = FrameLayout(this).apply {
             clipChildren = false; clipToPadding = false
@@ -1390,7 +1390,10 @@ class MainActivity : Activity() {
         queueSectionBasePx = 2 * oldInfoBlockPx + dp(24) + dp(5) - dp(CONTROL_DROP_DP) - dp(QUEUE_SHRINK_DP) + dp(GROUP_RISE_DP)   // simplified 59: queue area 4dp smaller (its top comes down, the bottom stays): title, controls and the pill follow it down by 4dp, the list top and the Albums tab mini player follow too; simplified 51: controls 8dp higher than 50 (the real section keeps its size, see realQueueBase); simplified 50: -10dp (controls lower; the real section keeps its old size, see realQueueBase)   // simplified 47: -2dp more (controls and queue 2dp lower, bottom stays); simplified 46: -2dp more (controls and queue 2dp lower, bottom stays); simplified 45: -4dp (controls 2dp lower + queue gap 2dp more = queue top 4dp lower, bottom stays; the title group does not move)   // simplified 26: +4dp (both gaps 14 -> 12: the progress stays, controls and queue rise); simplified 22: +2dp more (controls -> queue 16 -> 14, the controls stay put); simplified 18: +7dp = the room the two gaps lost (19->16, 20->16), so the title block stays where it was
         bottomDock.addView(queueSectionView, LinearLayout.LayoutParams(-1, queueSectionBasePx + dp(12)).apply { topMargin = dp(16) })   // simplified 83: 9 -> 4.5dp (the same place as the mini player above the handler)   // simplified 82: the albums box sits between the controls and the queue; its bottom is 9dp above the queue top (as the mini player on the Albums tab)   // simplified 45: controls -> queue 12 -> 14dp
         bottomDock.addView(transportFrame, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (2.5f * resources.displayMetrics.density).toInt() })   // simplified 173: 10.5 -> 2.5dp (queue and everything above move 8dp down, the covers grow by 8dp); simplified 144: 22.5 -> 10.5 (the queue placeholder is 12dp longer, controls stay)   // simplified 143: controls 26dp lower (gap to the bar was too big), the queue 11.5dp lower   // simplified 141b: order = progress, queue (with its fade), controls, mini bar
-        bottomDock.addView(View(this), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)).apply { topMargin = -dp(20) })
+        // Simplified Fusion 14: the progress bar and its counters sit under the controls, above the mini bar; queue and controls rise by the same room (33dp)
+        bottomDock.addView(seekZone, LinearLayout.LayoutParams(-1, -2).apply { topMargin = -dp(8); bottomMargin = dp(1) - zoneDown })
+        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        bottomDock.addView(View(this), LinearLayout.LayoutParams(-1, dp(MINI_H_DP)).apply { topMargin = -dp(16) })
         updateQueueExtent()
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.

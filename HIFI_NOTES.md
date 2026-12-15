@@ -1797,3 +1797,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 13 (branch hifi-simplified-fusion-13, vc 670, from Fusion 12)
 - All modes: cover 8% bigger, grown upwards (bottom edge and the info line stay), still centred.
 - CLASSIC only: the Hifi Fusion Classic drop shadow under the cover.
+
+## Hifi Simplified Fusion 14 (branch hifi-simplified-fusion-14, vc 671, from Fusion 13)
+- Recomposition only (sizes unchanged): progress bar and counters moved under the controls, above the mini bar; queue and controls up 33dp; cover and info line stay.
