@@ -1222,7 +1222,6 @@ class MainActivity : Activity() {
         metadata.addView(albumView, LinearLayout.LayoutParams(-1, -2))
         val metaFrame = FrameLayout(this)
         metaFrame.addView(metadata, FrameLayout.LayoutParams(-1, -2))
-        metaBlockView = metadata
         // simplified 20: the log button (three dots, same design as the Album tab) sits UNDER the Hi-Res logo layer, at the same place: hidden while the logo shows, visible without it.
         val logDots = ImageView(this).apply {
             setImageResource(R.drawable.ic_more_vert)
@@ -4462,7 +4461,6 @@ class MainActivity : Activity() {
 
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
     private fun loadArtwork(t: Track) {
-        shownCoverIndex = currentIndex
         val token = ++artToken
         val key = t.uri.toString()
         // Cache hit: swap the cover on the same frame, no hide/placeholder flash and no thread hop.
