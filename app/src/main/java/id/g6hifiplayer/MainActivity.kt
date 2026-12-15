@@ -2085,13 +2085,42 @@ class MainActivity : Activity() {
             val areaBottom = barLine - COVER_BAR_GAP_DP * d
             val availH = areaBottom - areaTop
             if (availH < 40f * d || width <= 0) return null
-            val side = minOf(availH, width - (22f + DOTS_COLUMN_DP) * d) * COVER_SCALE
-            val left = (width - side) / 2f; val top = areaTop + (availH - side) / 2f
-            dstRect.set(left, top, left + side, top + side)
+            val base = minOf(availH, width - (22f + DOTS_COLUMN_DP) * d) * COVER_SCALE
+            val bottom = areaTop + (availH + base) / 2f   // Simplified Fusion 13: the bottom edge stays where it was in 12, the cover grows upwards
+            val side = base * COVER_GROW
+            val left = (width - side) / 2f
+            dstRect.set(left, bottom - side, left + side, bottom)
             return dstRect
         }
 
         fun coverBottom(): Float? = coverRect()?.bottom
+
+        private var shadowBitmap: android.graphics.Bitmap? = null
+        private var shadowSide = 0
+        private val shadowPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val shadowDest = android.graphics.RectF()
+
+        /** Hifi Fusion Classic drop shadow: blurred once into a quarter-size bitmap (mask filters do not work on the hardware canvas). */
+        private fun drawShadow(canvas: android.graphics.Canvas, cover: android.graphics.RectF) {
+            val pad = SHADOW_DP * resources.displayMetrics.density
+            val full = (cover.width() + 2f * pad).toInt()
+            val w = full / 4
+            if (w <= 0) return
+            var bmp = shadowBitmap
+            if (bmp == null || shadowSide != full) {
+                val unit = pad / 4f / 32f   // 1dp of the design, in bitmap pixels
+                val p = pad / 4f
+                bmp = android.graphics.Bitmap.createBitmap(w, w, android.graphics.Bitmap.Config.ARGB_8888)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0x66 shl 24   // Classic is always white
+                    maskFilter = android.graphics.BlurMaskFilter((16f * unit).coerceAtLeast(1f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                }
+                android.graphics.Canvas(bmp).drawRect(p + 8f * unit, p + 18f * unit, w - p - 8f * unit, w - p + 8f * unit, paint)
+                shadowBitmap = bmp; shadowSide = full
+            }
+            shadowDest.set(cover.left - pad, cover.top - pad, cover.right + pad, cover.bottom + pad)
+            canvas.drawBitmap(bmp, null, shadowDest, shadowPaint)
+        }
 
         /** Centre of the three dots, in this view's coordinates: where they were with the Fusion 10 cover (right column, 54dp under its top). */
         fun dotsSpot(): android.graphics.PointF? {
@@ -2113,6 +2142,7 @@ class MainActivity : Activity() {
             val sq = minOf(bmp.width, bmp.height)
             val sx = (bmp.width - sq) / 2; val sy = (bmp.height - sq) / 2
             srcSquare.set(sx, sy, sx + sq, sy + sq)
+            if (UiMode.classic) drawShadow(canvas, rect)   // Simplified Fusion 13
             val save = canvas.save()
             clipPath.reset(); clipPath.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW)
             canvas.clipPath(clipPath)
@@ -2129,6 +2159,8 @@ class MainActivity : Activity() {
             private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
             private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots
             private const val COVER_SCALE = 0.8f
+            private const val COVER_GROW = 1.08f
+            private const val SHADOW_DP = 32f           // CLASSIC: room around the cover for its drop shadow (as in Hifi Fusion Classic)
         }
     }
 

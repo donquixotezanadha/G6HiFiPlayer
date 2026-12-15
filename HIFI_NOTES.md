@@ -1793,3 +1793,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 12 (branch hifi-simplified-fusion-12, vc 669, from Fusion 11)
 - The bit-perfect line was drawn over the progress bar in 11 (the bar view is much shorter than assumed). It is now on the page, 14dp under the cover's bottom edge.
+
+## Hifi Simplified Fusion 13 (branch hifi-simplified-fusion-13, vc 670, from Fusion 12)
+- All modes: cover 8% bigger, grown upwards (bottom edge and the info line stay), still centred.
+- CLASSIC only: the Hifi Fusion Classic drop shadow under the cover.
