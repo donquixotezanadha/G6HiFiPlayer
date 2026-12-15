@@ -1800,3 +1800,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 14 (branch hifi-simplified-fusion-14, vc 671, from Fusion 13)
 - Recomposition only (sizes unchanged): progress bar and counters moved under the controls, above the mini bar; queue and controls up 33dp; cover and info line stay.
+
+## Hifi Simplified Fusion 15 (branch hifi-simplified-fusion-15, vc 672, from Fusion 14)
+- BLUR only: the Now Playing cover is the full-width cover of Hifi Simplified 125 (from the very top, lower 40% fading into the blur); the info line keeps its height and is left aligned on the 22dp side gap. Hi-Res logo at the lower right of the clear part. Three dots unchanged (now on top of the picture).
+- CLASSIC and TINT unchanged. Everything from the queue down unchanged.

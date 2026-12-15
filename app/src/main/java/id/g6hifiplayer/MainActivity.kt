@@ -1408,6 +1408,10 @@ class MainActivity : Activity() {
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         // Simplified Fusion 12: the bit-perfect line hangs right under the cover (measured from the cover itself, not from the progress bar)
         playerPanel.addView(audioInfoInline, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { leftMargin = dp(SEEK_SIDE_PAD_DP); rightMargin = dp(SEEK_SIDE_PAD_DP) })
+        if (!UiMode.classic && !UiMode.tint) {   // Simplified Fusion 15: BLUR: the line starts at the left side gap
+            audioInfoInline.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            audioInfoInline.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
         run {
             fun place() {
                 val cv = playerCoverView ?: return
@@ -2098,6 +2102,29 @@ class MainActivity : Activity() {
 
         fun coverBottom(): Float? = coverRect()?.bottom
 
+        private val fullPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+        private var maskHeight = 0f
+        private val badgeRect = android.graphics.Rect()
+
+        /** BLUR: the cover of Hifi Simplified (up to build 125): the whole picture across the screen from the very top, its lower 40 % fading softly into the blur. */
+        private fun drawFullCover(canvas: android.graphics.Canvas, bmp: android.graphics.Bitmap) {
+            val w = width.toFloat()
+            if (w <= 0f || height <= 0) return
+            val coverH = w * bmp.height / bmp.width
+            val save = canvas.saveLayer(0f, 0f, w, coverH, null)
+            dstRect.set(0f, 0f, w, coverH)
+            canvas.drawBitmap(bmp, null, dstRect, fullPaint)
+            if (maskHeight != coverH) { maskPaint.shader = BackdropBlur.fadeShader(0f, coverH, BOTTOM_FADE); maskHeight = coverH }
+            canvas.drawRect(0f, 0f, w, coverH, maskPaint)
+            canvas.restoreToCount(save)
+            if (hiRes) {   // at the lower right of the clear part, above the fade
+                badgeRect.set((w * 0.3f).toInt(), 0, w.toInt(), (coverH * (1f - BOTTOM_FADE)).toInt())
+                badge.bounds = badgeRect
+                badge.draw(canvas)
+            }
+        }
+
         private var shadowBitmap: android.graphics.Bitmap? = null
         private var shadowSide = 0
         private val shadowPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
@@ -2139,6 +2166,7 @@ class MainActivity : Activity() {
         override fun onDraw(canvas: android.graphics.Canvas) {
             if (classicUi) return   // Hifi 2.61: in Classic the page backdrop draws this (grey) cover, the same on every page
             val bmp = bitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
+            if (!UiMode.classic && !UiMode.tint) { drawFullCover(canvas, bmp); return }   // Simplified Fusion 15: BLUR
             val rect = coverRect() ?: return
             val r = if (UiMode.classic) 0f else 16f * resources.displayMetrics.density   // Simplified Fusion 4: rounded in BLUR / TINT, flat in CLASSIC
             // always a SQUARE (the picture is cropped in the middle, like every other cover)
