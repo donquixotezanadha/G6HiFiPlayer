@@ -1786,3 +1786,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 - All modes: title / artist / album and their slide-up are gone; the small queue starts at the PLAYING track again (queue position and height unchanged).
 - One static cover: no next cover, no cover animation. It grows down to 23dp above the progress bar and right up to the column of the three dots (dots stay at the right).
 - A track change just swaps the cover; the theme colour sweep carries it.
+
+## Hifi Simplified Fusion 11 (branch hifi-simplified-fusion-11, vc 668, from Fusion 10)
+- All modes: the bit-perfect info line moved from between the counters to the gap above the progress bar.
+- Cover 80 % of the Fusion 10 size, centred; the three dots, progress, queue, controls and mini bar stay.

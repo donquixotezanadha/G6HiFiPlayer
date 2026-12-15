@@ -1245,7 +1245,7 @@ class MainActivity : Activity() {
         duration = text("0:00", 10f, MUTED, false)
         // Hifi 3.0 simplified 20: ONE info line between the two counters: verdict (BIT-PERFECT or not) - source rate - output (headset / speaker).
         times.addView(elapsed, LinearLayout.LayoutParams(-2, -2))
-        times.addView(audioInfoInline, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8); rightMargin = dp(8) })
+        times.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))   // Simplified Fusion 11: the info line moved above the bar
         times.addView(duration, LinearLayout.LayoutParams(-2, -2))
 
         seek = SeekBar(this).apply {
@@ -1333,6 +1333,8 @@ class MainActivity : Activity() {
             setPadding(0, zoneUp, 0, zoneDown)
             clipChildren = false; clipToPadding = false
             addView(seek, FrameLayout.LayoutParams(-1, -2))
+            // Simplified Fusion 11: the bit-perfect line sits in the gap between the cover and the progress bar (it takes no room: nothing else moves)
+            addView(audioInfoInline, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = -dp(5); leftMargin = dp(SEEK_SIDE_PAD_DP); rightMargin = dp(SEEK_SIDE_PAD_DP) })
             setOnTouchListener { _, ev ->
                 val copy = android.view.MotionEvent.obtain(ev)
                 copy.setLocation(ev.x - seek.left, seek.height / 2f)
@@ -2058,8 +2060,8 @@ class MainActivity : Activity() {
         private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
 
         /**
-         * Simplified Fusion 10: one static cover, no title under it and no next cover. It is as big as the room allows: down to the gap above the
-         * progress bar, and to the right up to the column of the three dots.
+         * Simplified Fusion 11: one static cover, 80 % of the size of Fusion 10, in the middle of the screen width and of the room
+         * between the status bar and the info line above the progress bar.
          */
         private fun coverRect(): android.graphics.RectF? {
             val barLine = barLineProvider?.invoke()?.toFloat() ?: return null
@@ -2068,17 +2070,21 @@ class MainActivity : Activity() {
             val areaBottom = barLine - COVER_BAR_GAP_DP * d
             val availH = areaBottom - areaTop
             if (availH < 40f * d || width <= 0) return null
-            val side = minOf(availH, width - (22f + DOTS_COLUMN_DP) * d)
-            val left = 22f * d; val top = areaBottom - side
+            val side = minOf(availH, width - (22f + DOTS_COLUMN_DP) * d) * COVER_SCALE
+            val left = (width - side) / 2f; val top = areaTop + (availH - side) / 2f
             dstRect.set(left, top, left + side, top + side)
             return dstRect
         }
 
-        /** Centre of the three dots, in this view's coordinates: in the column right of the cover, 54dp under its top. */
+        /** Centre of the three dots, in this view's coordinates: where they were with the Fusion 10 cover (right column, 54dp under its top). */
         fun dotsSpot(): android.graphics.PointF? {
-            val r = coverRect() ?: return null
+            val barLine = barLineProvider?.invoke()?.toFloat() ?: return null
             val d = resources.displayMetrics.density
-            return android.graphics.PointF(width - 22f * d, r.top + 54f * d)
+            val areaBottom = barLine - COVER_BAR_GAP_DP * d
+            val availH = areaBottom - (limitTop + 12f * d)
+            if (availH < 40f * d || width <= 0) return null
+            val fullSide = minOf(availH, width - (22f + DOTS_COLUMN_DP) * d)
+            return android.graphics.PointF(width - 22f * d, areaBottom - fullSide + 54f * d)
         }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
@@ -2105,6 +2111,7 @@ class MainActivity : Activity() {
             const val BOTTOM_FADE = 0.40f  // share of the cover height used to fade its bottom into the blur
             private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
             private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots
+            private const val COVER_SCALE = 0.8f
         }
     }
 
