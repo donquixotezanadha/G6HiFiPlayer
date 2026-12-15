@@ -1822,3 +1822,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 21 (branch hifi-simplified-fusion-21, vc 678, from Fusion 20)
 - TINT: the spindle looks the same in the dark and light theme (dark version): fixed brightness and tint strength, only the hue follows the page. Circular grooves and two light streaks; brushed metal cap.
+
+## Hifi Simplified Fusion 22 (branch hifi-simplified-fusion-22, vc 679, from Fusion 21)
+- Fourth mode BLACK = the Classic look in its dark theme (Classic icons, flat progress, pure black, dark window colour, darkened play box, widgets follow). The Settings window shows the four looks in 2 rows: BLUR | TINT, WHITE (Classic) | BLACK. Dark values taken from Simplified Classic 34.

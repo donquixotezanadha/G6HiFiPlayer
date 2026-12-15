@@ -11,9 +11,12 @@ internal object UiMode {
     const val BLUR = 0
     const val CLASSIC = 1
     const val TINT = 2
+    const val BLACK = 3   // Simplified Fusion 22: the Classic look in its dark theme
     const val KEY = "ui_mode"
     @Volatile var mode = BLUR
-    val classic get() = mode == CLASSIC
+    /** the Classic look (white or black): Classic icons, flat progress, flat covers, no cover colours */
+    val classic get() = mode == CLASSIC || mode == BLACK
+    val black get() = mode == BLACK
     val tint get() = mode == TINT
 
     fun refresh(context: Context) {

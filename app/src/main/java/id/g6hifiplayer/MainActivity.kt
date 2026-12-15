@@ -125,7 +125,7 @@ class MainActivity : Activity() {
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
     private val progressEnd: Int? get() = if (UiMode.classic) null else if (UiMode.tint) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
-    private val accentColor get() = if (UiMode.classic) Color.BLACK else if (UiMode.tint) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
+    private val accentColor get() = if (UiMode.classic) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.tint) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
     /** Simplified Fusion 2: CLASSIC progress is one flat colour, the colour of the play box (grey cover: the theme accent). */
     private val progressStart: Int get() = if (UiMode.classic && AlbumAccent.vivid(albumDark, lightTheme) != null) playBoxColor() else accentColor
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
@@ -157,13 +157,13 @@ class MainActivity : Activity() {
      * never the accent colour: the cover colour shows only in the blur itself, the accent only in surfaces, buttons and progress.
      */
     private fun backdropVeil(): Int = if (lightTheme) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()
-    private val WHITE get() = if (UiMode.classic) Color.BLACK else if (lightTheme) 0xFF171720.toInt() else playerInk
+    private val WHITE get() = if (UiMode.classic) (if (lightTheme) Color.BLACK else playerInk) else if (lightTheme) 0xFF171720.toInt() else playerInk
     // Hifi 1.22: Light grey text 0xFF686875 -> 0xFF484855 (darker). Dark is unchanged (0xFFA4A4B2).
     // Hifi 3.0 simplified 9: secondary text and icons are no longer fixed greys (they were made for a neutral surface and turned unreadable on a coloured veil).
     // They are the main ink (white / near-black) mixed into the veil colour: text 75%, icons 65%, pushed towards the full ink until the WCAG contrast against
     // the veil colour reaches 4.5 (text) / 3.0 (icons).
-    private val ICON_SOFT get() = if (UiMode.classic) Color.BLACK else readableInk(0.65f, 3.0)
-    private val MUTED get() = if (UiMode.classic) 0xFF484848.toInt() else readableInk(0.75f, 4.5)
+    private val ICON_SOFT get() = if (UiMode.classic) (if (lightTheme) Color.BLACK else Color.WHITE) else readableInk(0.65f, 3.0)
+    private val MUTED get() = if (UiMode.classic) (if (lightTheme) 0xFF484848.toInt() else 0xFFA5A5A5.toInt()) else readableInk(0.75f, 4.5)
     /** Hifi 3.0 simplified 10: the "+" / "x" buttons in the lists have no background, so they are treated exactly like the icons (was a fixed grey 8E8E98). */
     private val ACTION_GREY get() = ICON_SOFT
     private var veilCacheFor: android.graphics.Bitmap? = null
@@ -174,7 +174,7 @@ class MainActivity : Activity() {
     /** The colour behind the text = the dominant cover colour (the veil, 75% over the blur); white / black when there is no cover. */
     private fun veilSurface(): Int {
         val b = darkBackdropBitmap
-        if (UiMode.classic) return Color.WHITE
+        if (UiMode.classic) return if (lightTheme) Color.WHITE else Color.BLACK
         if (b !== veilCacheFor || lightTheme != veilCacheLight) { veilCacheFor = b; veilCacheLight = lightTheme; veilCache = BackdropBlur.surfaceColor(b, lightTheme) ?: 0 }
         return if (veilCache == 0) (if (lightTheme) Color.WHITE else Color.BLACK) else veilCache
     }
@@ -730,7 +730,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Build 3.17: one launcher entry only; the theme comes from the saved preference (starting window is disabled).
         UiMode.refresh(this)
-        val savedLightTheme = UiMode.classic || getPreferences(MODE_PRIVATE).getBoolean("light_theme", true)   // Fusion: CLASSIC is white only
+        val savedLightTheme = if (UiMode.classic) !UiMode.black else getPreferences(MODE_PRIVATE).getBoolean("light_theme", true)   // Fusion: WHITE = light only, BLACK = dark only
         setTheme(if (savedLightTheme) R.style.Theme_G6HiFiPlayer else R.style.Theme_G6HiFiPlayer_Dark)
         super.onCreate(savedInstanceState)
         // Hifi 3.0 simplified 13: a crash is written to a plain text file (Android/data/<app id>/files/crash.txt, readable with the file manager) before the app closes
@@ -1977,7 +1977,7 @@ class MainActivity : Activity() {
             val b = bounds
             if (b.width() <= 0 || b.height() <= 0) return
             if (UiMode.classic) {
-                canvas.drawColor(Color.WHITE)
+                canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
                 classicBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { bmp ->
                     val w = b.width().toFloat(); val top = b.top.toFloat()
                     val bandH = (b.height() * CLASSIC_BAND_FRACTION).coerceAtLeast(w)
@@ -1986,7 +1986,7 @@ class MainActivity : Activity() {
                     val sw = (w / k).toInt().coerceIn(1, bmp.width); val sh = (bandH / k).toInt().coerceIn(1, bmp.height)
                     val sx = (bmp.width - sw) / 2; val sy = (bmp.height - sh) / 2
                     val save = canvas.saveLayer(b.left.toFloat(), top, b.left + w, bottom, null)
-                    bitmapPaint.colorFilter = BackdropBlur.classicTone(true, 0.75f, 1.0f, 0.0f, 0.24f)
+                    bitmapPaint.colorFilter = BackdropBlur.classicTone(light, 0.75f, 1.0f, 0.0f, 0.24f)
                     canvas.drawBitmap(bmp, android.graphics.Rect(sx, sy, sx + sw, sy + sh), android.graphics.RectF(b.left.toFloat(), top, b.left + w, bottom), bitmapPaint)
                     bitmapPaint.colorFilter = null
                     classicMask.shader = BackdropBlur.fadeShader(top, bottom, NowPlayingCoverView.BOTTOM_FADE)
@@ -4060,7 +4060,7 @@ class MainActivity : Activity() {
     }
     /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
     /** simplified 162: the play box takes the most vivid colour of the cover (the same vivid colour as the Classic progress bar: saturation 0.88, lightness 0.62 dark / 0.45 light); a grey cover keeps the normal accent. */
-    private fun playBoxColor(): Int = if (UiMode.classic) mixColors(AlbumAccent.vivid(albumDark, lightTheme) ?: 0xFF808080.toInt(), Color.WHITE, 0.5f) or 0xFF000000.toInt()
+    private fun playBoxColor(): Int = if (UiMode.classic) mixColors(AlbumAccent.vivid(albumDark, lightTheme) ?: 0xFF808080.toInt(), if (lightTheme) Color.WHITE else Color.BLACK, if (lightTheme) 0.5f else 0.45f) or 0xFF000000.toInt()   // Light: lightened, Dark: darkened, so it never clashes with the icon
         else if (UiMode.tint) (progressEnd ?: accentColor) or 0xFF000000.toInt() else (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()
     /** simplified 166: the icon follows the theme (dark in a light theme, light in a dark one); only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon. */
     private fun playBoxInk(): Int {
@@ -4482,7 +4482,7 @@ class MainActivity : Activity() {
         val w = decor.width; val h = decor.height
         if (w <= 0 || h <= 0 || decor.windowVisibility != View.VISIBLE) return false
         val soft = softCoverForBackdrop(bitmap) ?: return false
-        val newLight = UiMode.classic || (BackdropBlur.dominantColor(soft)?.let { BackdropBlur.prefersDarkInk(it) } ?: return false)
+        val newLight = if (UiMode.classic) !UiMode.black else (BackdropBlur.dominantColor(soft)?.let { BackdropBlur.prefersDarkInk(it) } ?: return false)
         // CLASSIC stays white: the sweep follows the change of the cover's own colour
         val next = if (UiMode.classic) BackdropBlur.dominantColor(soft) ?: return false else BackdropBlur.surfaceColor(soft, newLight) ?: return false
         val old = if (UiMode.classic) BackdropBlur.dominantColor(darkBackdropBitmap) ?: return false else veilSurface()
@@ -5501,7 +5501,7 @@ class MainActivity : Activity() {
      * accent colour mixed in, opaque. A soft step away from the background in both themes (was: Dark = darkened cover colour, Light = pastel / grey mix, which was
      * sometimes much stronger than the page and sometimes the same as it).
      */
-    private fun floatingColor(): Int = if (UiMode.classic) mixColors(Color.WHITE, Color.BLACK, 0.12f) or 0xFF000000.toInt() else mixColors(veilSurface(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
+    private fun floatingColor(): Int = if (UiMode.classic) (if (lightTheme) mixColors(Color.WHITE, Color.BLACK, 0.12f) or 0xFF000000.toInt() else BackdropBlur.windowDark()) else mixColors(veilSurface(), accentColor, FLOAT_ACCENT) or 0xFF000000.toInt()
     private fun floatingBackground() = shape(floatingColor(), 16)
 
     /** Hifi 1.23: floating windows (Setting, long-press on an album) are as wide as the mini player card: screen minus 16dp on each side. */
@@ -5623,17 +5623,22 @@ class MainActivity : Activity() {
         // Fusion: the three looks; a change restarts the app (playback stays paused at the same spot)
         panel.addView(text("MODE", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
-        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("BLUR", "CLASSIC", "TINT").forEachIndexed { n, label ->
-            if (n > 0) modes.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-            modes.addView(action(label, UiMode.mode == n) {
-                if (UiMode.mode != n) {
-                    getPreferences(MODE_PRIVATE).edit().putInt(UiMode.KEY, n).commit()
-                    UiMode.mode = n
-                    dialog.dismiss()
-                    restartApp()
-                }
-            }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        // Simplified Fusion 22: four looks in two rows: BLUR | TINT, then WHITE (Classic) | BLACK (Classic dark)
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listOf(listOf("BLUR" to UiMode.BLUR, "TINT" to UiMode.TINT), listOf("WHITE" to UiMode.CLASSIC, "BLACK" to UiMode.BLACK)).forEachIndexed { rowNo, pair ->
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { col, (label, n) ->
+                if (col > 0) line.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+                line.addView(action(label, UiMode.mode == n) {
+                    if (UiMode.mode != n) {
+                        getPreferences(MODE_PRIVATE).edit().putInt(UiMode.KEY, n).commit()
+                        UiMode.mode = n
+                        dialog.dismiss()
+                        restartApp()
+                    }
+                }, LinearLayout.LayoutParams(0, dp(40), 1f))
+            }
+            modes.addView(line, LinearLayout.LayoutParams(-1, -2).apply { if (rowNo > 0) topMargin = dp(8) })
         }
         panel.addView(modes, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         panel.addView(text("LOG AUDIO PATH", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
