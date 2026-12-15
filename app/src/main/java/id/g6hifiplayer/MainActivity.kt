@@ -2135,20 +2135,22 @@ class MainActivity : Activity() {
         }
 
         private fun startSpin() {
-            if (!UiMode.tint || !playing || !isAttachedToWindow || visibility != VISIBLE) return
+            if (!UiMode.tint || !playing || !isAttachedToWindow || visibility != VISIBLE || windowVisibility != VISIBLE) return
             if (lastFrame == 0L) { lastFrame = android.os.SystemClock.uptimeMillis(); postOnAnimation(frame) }
         }
 
         private fun tick() {
-            if (!UiMode.tint || !playing || !isAttachedToWindow || visibility != VISIBLE) { lastFrame = 0L; return }
+            if (!UiMode.tint || !playing || !isAttachedToWindow || visibility != VISIBLE || windowVisibility != VISIBLE) { lastFrame = 0L; return }
             val now = android.os.SystemClock.uptimeMillis()
             lastFrame = now
             invalidate()
-            postDelayed(frame, 100L)   // Simplified Fusion 27: the disc moves ~2 degrees a second, so ten redraws a second are plenty (was every frame)
+            postDelayed(frame, 33L)   // Simplified Fusion 28: ~30 redraws a second (27 had 10, too coarse; 24 had every frame)
         }
 
         override fun onAttachedToWindow() { super.onAttachedToWindow(); startSpin() }
         override fun onDetachedFromWindow() { removeCallbacks(frame); removeCallbacks(pauseLater); lastFrame = 0L; flyAnim.cancel(); super.onDetachedFromWindow() }
+        /** Simplified Fusion 28: nothing is drawn while the app is in the background or the screen is off, so the loop stops there (music keeps playing). */
+        override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (visibility == VISIBLE) startSpin() else { removeCallbacks(frame); lastFrame = 0L } }
         override fun onVisibilityChanged(changedView: View, visibility: Int) { super.onVisibilityChanged(changedView, visibility); if (visibility == VISIBLE) startSpin() else lastFrame = 0L }
 
         /**

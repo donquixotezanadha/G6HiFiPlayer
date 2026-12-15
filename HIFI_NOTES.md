@@ -1841,3 +1841,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 27 (branch hifi-simplified-fusion-27, vc 684, from Fusion 26)
 - TINT: the spinning disc redraws 10x per second instead of every frame (it moves ~2 deg/s): less CPU/GPU and battery. Look unchanged.
+
+## Hifi Simplified Fusion 28 (branch hifi-simplified-fusion-28, vc 685, from Fusion 27)
+- TINT: disc redraw ~30/s (27 had 10/s: not smooth enough); the redraw loop stops when the window is not visible (app in background / screen off), music unaffected.
