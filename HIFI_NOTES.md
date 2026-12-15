@@ -1807,3 +1807,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 16 (branch hifi-simplified-fusion-16, vc 673, from Fusion 15)
 - BLUR: the Hi-Res logo sits with its right edge on the 22dp side gap and its bottom level with the info line.
+
+## Hifi Simplified Fusion 17 (branch hifi-simplified-fusion-17, vc 674, from Fusion 16)
+- TINT only: the Now Playing cover is a CD (large disc running off the top and left, hole with ring, rim line, sheen, shadow); the info line is two lines, right aligned on the side gap; the Hi-Res logo sits above them.

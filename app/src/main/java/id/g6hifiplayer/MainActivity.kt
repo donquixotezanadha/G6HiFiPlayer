@@ -1414,12 +1414,20 @@ class MainActivity : Activity() {
             audioInfoInline.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             (audioInfoInline.layoutParams as FrameLayout.LayoutParams).rightMargin = dp(SEEK_SIDE_PAD_DP + 38)
         }
+        if (UiMode.tint) {   // Simplified Fusion 17: TINT: two lines at the right
+            audioInfoInline.isSingleLine = false
+            audioInfoInline.maxLines = 2
+            audioInfoInline.gravity = Gravity.END
+            audioInfoInline.textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+            audioInfoInline.setLineSpacing(dp(3).toFloat(), 1f)
+        }
         run {
             fun place() {
                 val cv = playerCoverView ?: return
                 val bottom = cv.coverBottom() ?: return
                 val c = IntArray(2); val i = IntArray(2); cv.getLocationInWindow(c); audioInfoInline.getLocationInWindow(i)
-                val move = c[1] + bottom + dp(INFO_UNDER_COVER_DP) - i[1]
+                val above = if (UiMode.tint) audioInfoInline.lineHeight * (audioInfoInline.lineCount - 1).coerceAtLeast(0) else 0
+                val move = c[1] + bottom + dp(INFO_UNDER_COVER_DP) - above - i[1]
                 if (kotlin.math.abs(move) >= 1f) audioInfoInline.translationY += move
                 cv.invalidate()
             }
@@ -2134,6 +2142,72 @@ class MainActivity : Activity() {
             }
         }
 
+        private val discPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+        private val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val discShadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val sheenPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val discPath = android.graphics.Path()
+        private val discShadowPath = android.graphics.Path()
+        private val discMatrix = android.graphics.Matrix()
+        private var discBitmap: android.graphics.Bitmap? = null
+        private var discKey = 0f
+
+        /**
+         * TINT: the cover as a CD (his mockup): a large disc that runs off the top and the left of the screen, hole with its stacking ring
+         * at the upper left, a thin line inside the rim, a faint sheen and a soft shadow. Its bottom is level with the bottom of the info block.
+         */
+        private fun drawDisc(canvas: android.graphics.Canvas, bmp: android.graphics.Bitmap, coverBottom: Float) {
+            val d = resources.displayMetrics.density
+            val w = width.toFloat()
+            val bottom = coverBottom + 32f * d
+            val radius = w * 0.611f
+            val cx = w * 0.2475f; val cy = bottom - radius
+            val hole = w * 0.15f          // 54dp on the G6
+            val hub = w * 0.211f          // the clear ring round the hole: 76dp
+            val key = bottom * 10000f + w
+            if (discBitmap !== bmp || discKey != key) {
+                discBitmap = bmp; discKey = key
+                // the whole picture sits on the visible part of the disc (screen top to disc bottom, ending at the disc's right edge)
+                val sq = minOf(bmp.width, bmp.height)
+                val k = bottom / sq
+                discMatrix.reset()
+                discMatrix.setTranslate(-(bmp.width - sq) / 2f, -(bmp.height - sq) / 2f)
+                discMatrix.postScale(k, k)
+                discMatrix.postTranslate(cx + radius - bottom, 0f)
+                discPaint.shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(discMatrix) }
+                discPath.reset(); discPath.fillType = android.graphics.Path.FillType.EVEN_ODD
+                discPath.addCircle(cx, cy, radius, android.graphics.Path.Direction.CW)
+                discPath.addCircle(cx, cy, hole, android.graphics.Path.Direction.CW)
+                val outer = radius + 18f * d; val sy = cy + 5f * d
+                discShadowPaint.shader = android.graphics.RadialGradient(cx, sy, outer, intArrayOf(0x73000000, 0x73000000, 0x26000000, 0),
+                    floatArrayOf(0f, (radius - 6f * d) / outer, (radius + 7f * d) / outer, 1f), android.graphics.Shader.TileMode.CLAMP)
+                discShadowPath.reset(); discShadowPath.fillType = android.graphics.Path.FillType.EVEN_ODD
+                discShadowPath.addCircle(cx, sy, outer, android.graphics.Path.Direction.CW)
+                discShadowPath.addCircle(cx, cy, radius - 8f * d, android.graphics.Path.Direction.CW)
+                sheenPaint.shader = android.graphics.SweepGradient(cx, cy,
+                    intArrayOf(0, 0x26FFFFFF, 0, 0, 0x1AFFFFFF, 0, 0),
+                    floatArrayOf(0f, 0.09f, 0.20f, 0.52f, 0.62f, 0.72f, 1f))
+            }
+            canvas.drawPath(discShadowPath, discShadowPaint)
+            canvas.drawPath(discPath, discPaint)
+            canvas.drawPath(discPath, sheenPaint)
+            ringPaint.style = android.graphics.Paint.Style.STROKE
+            fun ring(r: Float, width: Float, color: Int) { ringPaint.strokeWidth = width; ringPaint.color = color; canvas.drawCircle(cx, cy, r, ringPaint) }
+            ring((hole + hub) / 2f, hub - hole, 0x33FFFFFF)          // the clear plastic round the hole
+            ring(hole + 3.5f * d, 7f * d, 0x1FFFFFFF)
+            ring(hub, 1f * d, 0x66FFFFFF)
+            ring(hole, 1f * d, 0x59000000)
+            ring(radius - 7f * d, 2f * d, 0x40FFFFFF)                // line inside the rim
+            ring(radius - 0.5f * d, 1f * d, 0x66000000)
+            if (hiRes) {   // on the right, above the two info lines
+                val box = w * 0.7f; val inset = box * 0.04f
+                val right = w - 22f * d + inset
+                badgeRect.set((right - box).toInt(), 0, Math.round(right), Math.round(coverBottom - 8f * d + inset))
+                badge.bounds = badgeRect
+                badge.draw(canvas)
+            }
+        }
+
         private var shadowBitmap: android.graphics.Bitmap? = null
         private var shadowSide = 0
         private val shadowPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
@@ -2177,6 +2251,7 @@ class MainActivity : Activity() {
             val bmp = bitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
             if (!UiMode.classic && !UiMode.tint) { drawFullCover(canvas, bmp); return }   // Simplified Fusion 15: BLUR
             val rect = coverRect() ?: return
+            if (UiMode.tint) { drawDisc(canvas, bmp, rect.bottom); return }   // Simplified Fusion 17: TINT
             val r = if (UiMode.classic) 0f else 16f * resources.displayMetrics.density   // Simplified Fusion 4: rounded in BLUR / TINT, flat in CLASSIC
             // always a SQUARE (the picture is cropped in the middle, like every other cover)
             val sq = minOf(bmp.width, bmp.height)
@@ -4682,7 +4757,7 @@ class MainActivity : Activity() {
         val shortVerdict = if (color == green) "● BIT-PERFECT" else "● NOT BIT-PERFECT"
         val outRateNow = if (direct) DirectOutputState.rate else 0
         val rateText = if (direct && srcRate != null && outRateNow != srcRate) sourceKhz + " → " + String.format(Locale.US, "%.1f", outRateNow / 1000f) + " kHz" else "$sourceKhz kHz"
-        val oneLine = android.text.SpannableString(shortVerdict + " • " + rateText + " • " + (if (jack) "Headset" else "Speaker"))
+        val oneLine = android.text.SpannableString(shortVerdict + (if (UiMode.tint) "\n• " else " • ") + rateText + " • " + (if (jack) "Headset" else "Speaker"))
         oneLine.setSpan(android.text.style.ForegroundColorSpan(color), 0, shortVerdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         oneLine.setSpan(android.text.style.ForegroundColorSpan(grey), shortVerdict.length, oneLine.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         audioInfoInline.text = oneLine
