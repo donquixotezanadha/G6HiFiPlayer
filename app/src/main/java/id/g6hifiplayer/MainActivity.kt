@@ -2144,7 +2144,7 @@ class MainActivity : Activity() {
             val now = android.os.SystemClock.uptimeMillis()
             lastFrame = now
             invalidate()
-            postOnAnimation(frame)
+            postDelayed(frame, 100L)   // Simplified Fusion 27: the disc moves ~2 degrees a second, so ten redraws a second are plenty (was every frame)
         }
 
         override fun onAttachedToWindow() { super.onAttachedToWindow(); startSpin() }

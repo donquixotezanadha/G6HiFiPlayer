@@ -1838,3 +1838,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 26 (branch hifi-simplified-fusion-26, vc 683, from Fusion 25)
 - TINT: the album picture is now centred on the disc centre (square = bounding square of the disc, cropped in the middle) so rotation turns it round its own middle; before, it was stretched over the visible part only (off-centre), so the turn looked jumbled.
+
+## Hifi Simplified Fusion 27 (branch hifi-simplified-fusion-27, vc 684, from Fusion 26)
+- TINT: the spinning disc redraws 10x per second instead of every frame (it moves ~2 deg/s): less CPU/GPU and battery. Look unchanged.
