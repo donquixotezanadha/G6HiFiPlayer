@@ -1835,3 +1835,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 25 (branch hifi-simplified-fusion-25, vc 682, from Fusion 24)
 - TINT: disc angle = song position / duration x 360 (one turn per track), read from the player: right after app restart, seek, theme change. Read-only, no effect on the seek bar. Classic fly unchanged.
+
+## Hifi Simplified Fusion 26 (branch hifi-simplified-fusion-26, vc 683, from Fusion 25)
+- TINT: the album picture is now centred on the disc centre (square = bounding square of the disc, cropped in the middle) so rotation turns it round its own middle; before, it was stretched over the visible part only (off-centre), so the turn looked jumbled.

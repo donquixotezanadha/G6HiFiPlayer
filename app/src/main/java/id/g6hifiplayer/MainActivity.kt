@@ -2230,11 +2230,12 @@ class MainActivity : Activity() {
                 discBitmap = bmp; discKey = key
                 // the whole picture sits on the visible part of the disc (screen top to disc bottom, ending at the disc's right edge)
                 val sq = minOf(bmp.width, bmp.height)
-                val k = bottom / sq
+                // Simplified Fusion 26: the picture is centred on the disc centre (the square of the cover = the disc's bounding square), so it turns round its own middle
+                val k = 2f * radius / sq
                 discMatrix.reset()
                 discMatrix.setTranslate(-(bmp.width - sq) / 2f, -(bmp.height - sq) / 2f)
                 discMatrix.postScale(k, k)
-                discMatrix.postTranslate(cx + radius - bottom, 0f)
+                discMatrix.postTranslate(cx - radius, cy - radius)
                 discPaint.shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(discMatrix) }
                 discPath.reset(); discPath.fillType = android.graphics.Path.FillType.EVEN_ODD
                 discPath.addCircle(cx, cy, radius, android.graphics.Path.Direction.CW)
