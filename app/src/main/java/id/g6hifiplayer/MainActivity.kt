@@ -2164,8 +2164,9 @@ class MainActivity : Activity() {
             val radius = full - 5f * d
             val cx = w * 0.2475f; val cy = coverBottom + 32f * d - full
             val bottom = cy + radius
-            val hole = w * 0.15f          // 54dp on the G6
-            val hub = w * 0.211f          // the clear ring round the hole: 76dp
+            val hole = 44f * d           // Simplified Fusion 19: the black spindle clamp (was a 54dp see-through hole)
+            val clear = 62f * d          // clear plastic up to the stacking ring
+            val hub = 80f * d            // mirror band up to where the print starts
             val key = bottom * 10000f + w
             if (discBitmap !== bmp || discKey != key) {
                 discBitmap = bmp; discKey = key
@@ -2186,6 +2187,15 @@ class MainActivity : Activity() {
                 discShadowPath.reset(); discShadowPath.fillType = android.graphics.Path.FillType.EVEN_ODD
                 discShadowPath.addCircle(cx, sy, outer, android.graphics.Path.Direction.CW)
                 discShadowPath.addCircle(cx, cy, radius - 8f * d, android.graphics.Path.Direction.CW)
+                val clearR = 62f * d; val hubR = 80f * d
+                hubSheenPaint.style = android.graphics.Paint.Style.STROKE; hubSheenPaint.strokeWidth = hubR - clearR
+                hubSheenPath.reset(); hubSheenPath.addCircle(cx, cy, (clearR + hubR) / 2f, android.graphics.Path.Direction.CW)
+                hubSheenPaint.shader = android.graphics.SweepGradient(cx, cy,
+                    intArrayOf(0x0DFFFFFF, 0x73FFFFFF, 0x0DFFFFFF, 0x1A000000, 0x0DFFFFFF, 0x59FFFFFF, 0x0DFFFFFF, 0x1A000000, 0x0DFFFFFF),
+                    floatArrayOf(0f, 0.11f, 0.22f, 0.36f, 0.50f, 0.61f, 0.72f, 0.86f, 1f))
+                knobPaint.shader = android.graphics.SweepGradient(cx, cy,
+                    intArrayOf(0xFF6E7277.toInt(), 0xFFD9DCE0.toInt(), 0xFF55585D.toInt(), 0xFF8B8F94.toInt(), 0xFF45484C.toInt(), 0xFFCDD0D4.toInt(), 0xFF5A5D62.toInt(), 0xFF94979C.toInt(), 0xFF6E7277.toInt()),
+                    floatArrayOf(0f, 0.11f, 0.25f, 0.38f, 0.50f, 0.61f, 0.75f, 0.88f, 1f))
                 sheenPaint.shader = android.graphics.SweepGradient(cx, cy,
                     intArrayOf(0, 0x26FFFFFF, 0, 0, 0x1AFFFFFF, 0, 0),
                     floatArrayOf(0f, 0.09f, 0.20f, 0.52f, 0.62f, 0.72f, 1f))
@@ -2195,10 +2205,13 @@ class MainActivity : Activity() {
             canvas.drawPath(discPath, sheenPaint)
             ringPaint.style = android.graphics.Paint.Style.STROKE
             fun ring(r: Float, width: Float, color: Int) { ringPaint.strokeWidth = width; ringPaint.color = color; canvas.drawCircle(cx, cy, r, ringPaint) }
-            ring((hole + hub) / 2f, hub - hole, 0x33FFFFFF)          // the clear plastic round the hole
-            ring(hole + 3.5f * d, 7f * d, 0x1FFFFFFF)
-            ring(hub, 1f * d, 0x66FFFFFF)
-            ring(hole, 1f * d, 0x59000000)
+            ring((clear + hub) / 2f, hub - clear, 0x4DE6E9EE)        // mirror band
+            ring((hole + clear) / 2f, clear - hole, 0x2EFFFFFF)      // clear plastic
+            ring(hub, 1f * d, 0x80FFFFFF.toInt())
+            ring(clear, 2f * d, 0x66FFFFFF)                          // stacking ring
+            ring(clear + 1.5f * d, 1f * d, 0x40000000)
+            canvas.drawPath(hubSheenPath, hubSheenPaint)             // the light caught by the mirror band (spins round the spindle)
+            drawSpindle(canvas, cx, cy, hole, d)
             ring(radius - 7f * d, 2f * d, 0x40FFFFFF)                // line inside the rim
             ring(radius - 0.5f * d, 1f * d, 0x66000000)
             if (hiRes) {   // on the right, above the two info lines
@@ -2208,6 +2221,33 @@ class MainActivity : Activity() {
                 badge.bounds = badgeRect
                 badge.draw(canvas)
             }
+        }
+
+        private val hubSheenPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val hubSheenPath = android.graphics.Path()
+        private val knobPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val spindlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+        /** The spindle of a CD player in the middle of the disc: black clamp, three holding balls, turned metal cap, centre pin. */
+        private fun drawSpindle(canvas: android.graphics.Canvas, cx: Float, cy: Float, r: Float, d: Float) {
+            val p = spindlePaint
+            fun dot(x: Float, y: Float, radius: Float, color: Int) { p.style = android.graphics.Paint.Style.FILL; p.color = color; canvas.drawCircle(x, y, radius, p) }
+            fun line(radius: Float, width: Float, color: Int) { p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = width; p.color = color; canvas.drawCircle(cx, cy, radius, p) }
+            dot(cx, cy, r, 0xFF121315.toInt())
+            line(r - 0.5f * d, 1f * d, 0x66FFFFFF)
+            line(r - 5f * d, 1f * d, 0x1FFFFFFF)
+            for (i in 0 until 3) {
+                val a = Math.toRadians(-90.0 + 120.0 * i)
+                val x = cx + (Math.cos(a) * 32f * d).toFloat(); val y = cy + (Math.sin(a) * 32f * d).toFloat()
+                dot(x, y, 4.5f * d, 0xFF55585D.toInt())
+                dot(x - 1f * d, y - 1f * d, 1.8f * d, 0xFFD9DCE0.toInt())
+            }
+            canvas.drawCircle(cx, cy, 22f * d, knobPaint)
+            line(22f * d, 1.5f * d, 0x99000000.toInt())
+            line(15f * d, 0.7f * d, 0x40000000)
+            line(11f * d, 0.7f * d, 0x40FFFFFF)
+            dot(cx, cy, 6f * d, 0xFF1C1D20.toInt())
+            dot(cx - 1.5f * d, cy - 1.5f * d, 1.8f * d, 0x99FFFFFF.toInt())
         }
 
         private var shadowBitmap: android.graphics.Bitmap? = null
