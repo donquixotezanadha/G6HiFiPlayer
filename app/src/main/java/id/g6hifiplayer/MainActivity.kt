@@ -175,7 +175,7 @@ class MainActivity : Activity() {
     private fun veilSurface(): Int {
         val b = darkBackdropBitmap
         if (UiMode.classic) return if (lightTheme) Color.WHITE else Color.BLACK
-        if (b !== veilCacheFor || lightTheme != veilCacheLight) { veilCacheFor = b; veilCacheLight = lightTheme; veilCache = BackdropBlur.surfaceColor(b, lightTheme) ?: 0 }
+        if (b !== veilCacheFor || lightTheme != veilCacheLight) { veilCacheFor = b; veilCacheLight = lightTheme; veilCache = (if (UiMode.tint) BackdropBlur.surfaceColor(b, lightTheme) else (BackdropBlur.veilColor(b, lightTheme) or 0xFF000000.toInt())) ?: 0 }   // Simplified Fusion 32: BLUR = the Hifi Fusion dark veil
         return if (veilCache == 0) (if (lightTheme) Color.WHITE else Color.BLACK) else veilCache
     }
     private fun readableInk(frac: Float, minContrast: Double): Int {
@@ -2130,6 +2130,9 @@ class MainActivity : Activity() {
             val from = fly
             flyAnim.cancel()
             flyAnim.removeAllUpdateListeners()
+            val blurLook = !UiMode.classic && !UiMode.tint   // Simplified Fusion 32: the Blur fade is slower and the same speed both ways
+            flyAnim.duration = if (blurLook) 1100L else 520L
+            flyAnim.interpolator = if (blurLook) android.view.animation.AccelerateDecelerateInterpolator() else android.view.animation.DecelerateInterpolator(1.6f)
             flyAnim.addUpdateListener { fly = from + (flyTarget - from) * (it.animatedValue as Float); invalidate() }
             flyAnim.start()
         }
@@ -2408,7 +2411,7 @@ class MainActivity : Activity() {
         }
 
         companion object {
-            const val PAUSED_FADE = 0.72f  // BLUR, paused: share of the cover height the fade takes
+            const val PAUSED_FADE = 0.88f  // BLUR, paused: share of the cover height the fade takes
             const val BOTTOM_FADE = 0.40f  // share of the cover height used to fade its bottom into the blur
             private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
             private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots

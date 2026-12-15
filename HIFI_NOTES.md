@@ -1853,3 +1853,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 31 (branch hifi-simplified-fusion-31, vc 688, from Fusion 30; Blur animation work dropped for now: F30 fade is where it stopped)
 - BLUR and TINT are dark only (like BLACK): no switch to Light with a light cover, widgets dark too. WHITE stays light. Colours are the Dark branch that Hifi Fusion already uses (same surfaceColor / gradientEnd code).
+
+## Hifi Simplified Fusion 32 (branch hifi-simplified-fusion-32, vc 689, from Fusion 31)
+- BLUR background: the page veil was still the adaptive "dominant cover colour" veil (SIMPLE_VEIL) although text was already white. BLUR now uses the Hifi Fusion Dark veil (black tinted by the cover hue, strength by colourfulness); veilSurface() (windows, text contrast) follows it.
+- BLUR paused fade 72 % -> 88 % of the cover height; fade animation 1100 ms with ease-in-out so it is the same speed both ways (was 520 ms ease-out, felt faster going down). Classic fly unchanged (520 ms).
