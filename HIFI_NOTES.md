@@ -1816,3 +1816,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 19 (branch hifi-simplified-fusion-19, vc 676, from Fusion 18)
 - TINT: the middle of the CD like a disc on a player: black spindle clamp (44dp radius, instead of the 54dp see-through hole) with three balls, turned metal cap and pin; clear ring, stacking ring and a mirror band with a turning sheen. Static (not animated).
+
+## Hifi Simplified Fusion 20 (branch hifi-simplified-fusion-20, vc 677, from Fusion 19)
+- TINT: simpler spindle: no balls or extra rings; clamp and softly brushed cap are shades of the adaptive page colour; one centre hole.

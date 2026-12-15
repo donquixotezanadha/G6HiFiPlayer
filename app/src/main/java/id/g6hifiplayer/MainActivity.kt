@@ -924,6 +924,7 @@ class MainActivity : Activity() {
             if (q == null || q.height <= 0) null else { val a = IntArray(2); val c = IntArray(2); q.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] - dp(4) }
         }
         coverView.infoBaselineProvider = { if (!::audioInfoInline.isInitialized) null else audioInfoInline.baseline.takeIf { it > 0 } }
+        coverView.surfaceProvider = { veilSurface() }
         coverView.hiRes = isHiResNow()
         coverView.post { playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
@@ -2193,9 +2194,7 @@ class MainActivity : Activity() {
                 hubSheenPaint.shader = android.graphics.SweepGradient(cx, cy,
                     intArrayOf(0x0DFFFFFF, 0x73FFFFFF, 0x0DFFFFFF, 0x1A000000, 0x0DFFFFFF, 0x59FFFFFF, 0x0DFFFFFF, 0x1A000000, 0x0DFFFFFF),
                     floatArrayOf(0f, 0.11f, 0.22f, 0.36f, 0.50f, 0.61f, 0.72f, 0.86f, 1f))
-                knobPaint.shader = android.graphics.SweepGradient(cx, cy,
-                    intArrayOf(0xFF6E7277.toInt(), 0xFFD9DCE0.toInt(), 0xFF55585D.toInt(), 0xFF8B8F94.toInt(), 0xFF45484C.toInt(), 0xFFCDD0D4.toInt(), 0xFF5A5D62.toInt(), 0xFF94979C.toInt(), 0xFF6E7277.toInt()),
-                    floatArrayOf(0f, 0.11f, 0.25f, 0.38f, 0.50f, 0.61f, 0.75f, 0.88f, 1f))
+                knobColor = 0
                 sheenPaint.shader = android.graphics.SweepGradient(cx, cy,
                     intArrayOf(0, 0x26FFFFFF, 0, 0, 0x1AFFFFFF, 0, 0),
                     floatArrayOf(0f, 0.09f, 0.20f, 0.52f, 0.62f, 0.72f, 1f))
@@ -2228,26 +2227,30 @@ class MainActivity : Activity() {
         private val knobPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
         private val spindlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 
-        /** The spindle of a CD player in the middle of the disc: black clamp, three holding balls, turned metal cap, centre pin. */
+        /** The page colour (it follows the cover): the spindle is tinted with it so it belongs to the page. */
+        var surfaceProvider: (() -> Int)? = null
+        private var knobColor = 0
+        private var knobCentre = 0f
+
+        /** Simplified Fusion 20: a quiet spindle: a clamp in a deep shade of the page colour, a softly brushed cap in a pale shade, one centre hole. */
         private fun drawSpindle(canvas: android.graphics.Canvas, cx: Float, cy: Float, r: Float, d: Float) {
-            val p = spindlePaint
-            fun dot(x: Float, y: Float, radius: Float, color: Int) { p.style = android.graphics.Paint.Style.FILL; p.color = color; canvas.drawCircle(x, y, radius, p) }
-            fun line(radius: Float, width: Float, color: Int) { p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = width; p.color = color; canvas.drawCircle(cx, cy, radius, p) }
-            dot(cx, cy, r, 0xFF121315.toInt())
-            line(r - 0.5f * d, 1f * d, 0x66FFFFFF)
-            line(r - 5f * d, 1f * d, 0x1FFFFFFF)
-            for (i in 0 until 3) {
-                val a = Math.toRadians(-90.0 + 120.0 * i)
-                val x = cx + (Math.cos(a) * 32f * d).toFloat(); val y = cy + (Math.sin(a) * 32f * d).toFloat()
-                dot(x, y, 4.5f * d, 0xFF55585D.toInt())
-                dot(x - 1f * d, y - 1f * d, 1.8f * d, 0xFFD9DCE0.toInt())
+            val surface = (surfaceProvider?.invoke() ?: 0xFF303030.toInt()) or 0xFF000000.toInt()
+            fun mix(a: Int, b: Int, k: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(),
+                (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt())
+            val deep = mix(surface, Color.BLACK, 0.45f)
+            if (knobColor != surface || knobCentre != cy) {
+                knobColor = surface; knobCentre = cy
+                val hi = mix(surface, Color.WHITE, 0.48f); val lo = mix(surface, Color.WHITE, 0.24f)
+                knobPaint.shader = android.graphics.SweepGradient(cx, cy, intArrayOf(lo, hi, lo, hi, lo), floatArrayOf(0f, 0.12f, 0.37f, 0.62f, 1f))
             }
-            canvas.drawCircle(cx, cy, 22f * d, knobPaint)
-            line(22f * d, 1.5f * d, 0x99000000.toInt())
-            line(15f * d, 0.7f * d, 0x40000000)
-            line(11f * d, 0.7f * d, 0x40FFFFFF)
-            dot(cx, cy, 6f * d, 0xFF1C1D20.toInt())
-            dot(cx - 1.5f * d, cy - 1.5f * d, 1.8f * d, 0x99FFFFFF.toInt())
+            val p = spindlePaint
+            fun dot(radius: Float, color: Int) { p.style = android.graphics.Paint.Style.FILL; p.color = color; canvas.drawCircle(cx, cy, radius, p) }
+            fun line(radius: Float, width: Float, color: Int) { p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = width; p.color = color; canvas.drawCircle(cx, cy, radius, p) }
+            dot(r, deep)
+            line(r - 0.5f * d, 1f * d, 0x40FFFFFF)
+            canvas.drawCircle(cx, cy, 20f * d, knobPaint)
+            line(20f * d, 1f * d, 0x40000000)
+            dot(5f * d, deep)
         }
 
         private var shadowBitmap: android.graphics.Bitmap? = null
