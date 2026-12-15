@@ -64,13 +64,8 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
 
-private const val COVER_MAIN_MS = 700L   // 2 -> 1, the leaving cover and the queue glide
-private const val COVER_RUN_MS = COVER_MAIN_MS   // Simplified Fusion 9: covers, title and queue all land together (was 940, the last slot later)
-/** classic 28: a gentler start than SOFT_LAND for the big cover movement (it was over before the eye caught it). */
-/** Simplified Fusion 3 (old layout back): the main cover takes at most this share of the screen width; the title under it limits the height. */
-private const val COVER_WIDTH_SHARE = 0.72f
-/** Simplified Fusion 4: an entering cover starts at this share of its size and grows. */
-private const val ENTER_FROM = 0.55f
+private const val COVER_MAIN_MS = 700L   // the queue glide
+/** classic 28: a gentler start than SOFT_LAND. */
 private val COVER_EASE = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
 /** animation pass: fast start, long soft landing before the target (one curve for all movements). */
 private val SOFT_LAND = android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
@@ -921,13 +916,11 @@ class MainActivity : Activity() {
         playerCoverView = coverView
         coverView.topInset = 0
         coverView.limitTop = statusBarInset   // simplified 127: the rounded cover starts 10dp under the status bar (same gap as the mini bar above the navigation bar)
-        coverView.titleTopProvider = {
-            val t = playerTitleRow
-            if (t == null || t.height <= 0) 0 else { val a = IntArray(2); val c = IntArray(2); t.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] }
+        coverView.barLineProvider = {
+            if (!::seek.isInitialized || seek.height <= 0) null else { val a = IntArray(2); val c = IntArray(2); seek.getLocationInWindow(a); coverView.getLocationInWindow(c); a[1] - c[1] + seek.height / 2 }
         }
         coverView.hiRes = isHiResNow()
-        coverView.onAdvance = { playNext() }
-        coverView.post { playerTitleRow?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
+        coverView.post { playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         queueStageRef = stage
         installAlbumDrop(stage)
@@ -1320,7 +1313,6 @@ class MainActivity : Activity() {
             }
         }
         // Track details and transport controls stay together; diagnostics remain below the controls.
-        bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
         // Build 2.7: even, slightly larger gaps: cover - title/artist - progress - controls - info.
         // Hifi 3.0 simplified 12: new order: title block - progress - INFO lines - controls - icon row. Title, Hi-Res logo and progress ride up by the height of the info
         // lines; the gap between the title block and the progress (time labels) is 12dp smaller (26 -> 14dp); the controls and the icon row stay exactly where they were:
@@ -1423,7 +1415,7 @@ class MainActivity : Activity() {
             }
             logI?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
             playerPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
-            playerPanel.post { align(); playerCoverView?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }; playerTitleRow?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() } }
+            playerPanel.post { align(); playerCoverView?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }; playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() } }
         }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
@@ -1854,7 +1846,7 @@ class MainActivity : Activity() {
             themeSwitchPending = false
             val now = coverWantsLight() ?: return@postDelayed
             if (!isFinishing && !themeAnimating && now != lightTheme) crossfadeTheme(now)
-        }, maxOf(60L, playerCoverView?.msUntilMainLanded() ?: 0L))   // 195b: only waits while the main cover is still moving
+        }, 60L)
     }
 
     /** Hifi 3.0 simplified 2: the old screen stays on top as a picture while the new theme is built underneath, then fades out (260 ms). */
@@ -2054,261 +2046,57 @@ class MainActivity : Activity() {
         var topInset = 0
         var light = false   // Hifi 2.60: Classic tone of the cover
         var bitmap: android.graphics.Bitmap? = null
-            set(value) {
-                if (holdActive && value !== snapOut) { holdActive = false; animT = 0f; snapOut = null; snapIn = null }   // the new track's cover has arrived: the held picture hands over to it
-                field = value; invalidate()
-            }
-        // simplified 159: the cover moves when the song changes (swipe left with a finger, or the next song starts by itself): the main cover leaves to the left, the next cover grows into its place
-        var hasNext = false
-        var next2Bitmap: android.graphics.Bitmap? = null   // simplified 161: the song after the next one: it slides in while the second cover takes the main place
             set(value) { field = value; invalidate() }
-        var next2HiRes = false
-            set(value) { field = value; invalidate() }
-        var next3Bitmap: android.graphics.Bitmap? = null   // classic 15: the fourth song (slides in from the right when the song changes)
-            set(value) { field = value; invalidate() }
-        var next3HiRes = false
-            set(value) { field = value; invalidate() }
-        // classic 20: songs added to the end when only 0-2 are waiting (the next album queued by itself): their covers slide in from the right edge one after the other
-        private var entrySlot = 99
-        private var entryT = 1f
-        private var entryAnim: android.animation.ValueAnimator? = null
-        private var entryTries = 0
-        // classic 28: held off screen until the song-change movement is over (it used to run hidden behind it) and the new picture is loaded
-        private val entryStarter = object : Runnable {
-            override fun run() {
-                val pic = when (entrySlot) { 0 -> nextBitmap; 1 -> next2Bitmap; 2 -> next3Bitmap; else -> null }
-                if ((animT > 0f || holdActive || (entrySlot <= 2 && pic == null)) && entryTries++ < 60) { postDelayed(this, 32L); return }
-                entryAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = 750
-                    interpolator = android.view.animation.LinearInterpolator()
-                    addUpdateListener { entryT = it.animatedValue as Float; invalidate() }
-                    start()
-                }
-            }
-        }
-        fun slideInNew(fromSlot: Int) {
-            entryAnim?.cancel()
-            removeCallbacks(entryStarter)
-            entrySlot = fromSlot; entryT = 0f; entryTries = 0
-            post(entryStarter)
-            invalidate()
-        }
-        /** How far a new cover of slot [i] has grown (0..1); 1 when nothing is coming in. */
-        private fun entryGrow(i: Int): Float {
-            if (i < entrySlot || entryT >= 1f) return 1f
-            val lag = (i - entrySlot) * 0.18f
-            val p = ((entryT - lag) / (1f - lag)).coerceIn(0f, 1f)
-            return COVER_EASE.getInterpolation(p)
-        }
-        private var snapIn3: android.graphics.Bitmap? = null
-        private var snapIn3Hi = false
-        private var seenNext3: android.graphics.Bitmap? = null
-        private var seenNext3Hi = false
-        private var snapIn2: android.graphics.Bitmap? = null
-        private var snapIn2Hi = false
-        private var seenNext2: android.graphics.Bitmap? = null
-        private var seenNext2Hi = false
-        var onAdvance: (() -> Unit)? = null
-        private var animT = 0f
-        private var holdActive = false
-        private var snapOut: android.graphics.Bitmap? = null
-        private var snapIn: android.graphics.Bitmap? = null
-        private var snapOutHi = false
-        private var snapInHi = false
-        private var runAnim: android.animation.ValueAnimator? = null
-        private var downX = 0f
-        private var dragging = false
-        private var travelPx = 1f
-        private val hitRect = android.graphics.RectF()
-        private val tmpRect = android.graphics.RectF()
-        private val tmpSrc = android.graphics.Rect()
-        private val animPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
-        private val outBadge by lazy { HiResBadgeDrawable(context) }
-        private val inBadge by lazy { HiResBadgeDrawable(context) }
-        fun hitScreen(rawX: Float, rawY: Float): Boolean {
-            val loc = IntArray(2); getLocationOnScreen(loc)
-            return hasNext && !holdActive && animT == 0f && hitRect.contains(rawX - loc[0], rawY - loc[1])
-        }
-        // what the eye saw in the last normal frame: the animation starts from THAT (the data may already be the next song's)
-        private var seenMain: android.graphics.Bitmap? = null
-        private var seenNext: android.graphics.Bitmap? = null
-        private var seenMainHi = false
-        private var seenNextHi = false
-        private fun snapshot(): Boolean {
-            val o = seenMain?.takeIf { !it.isRecycled } ?: return false
-            val i = seenNext?.takeIf { !it.isRecycled } ?: return false
-            snapOut = o; snapIn = i; snapOutHi = seenMainHi; snapInHi = seenNextHi
-            snapIn2 = seenNext2?.takeIf { !it.isRecycled }; snapIn2Hi = seenNext2Hi
-            snapIn3 = seenNext3?.takeIf { !it.isRecycled }; snapIn3Hi = seenNext3Hi
-            return true
-        }
-        private fun finishRun() {
-            animT = 1f
-            holdActive = bitmap === snapOut   // the new cover is not there yet: keep showing the incoming one in the main place
-            if (!holdActive) { animT = 0f; snapOut = null; snapIn = null }
-            else postDelayed({ if (holdActive) { holdActive = false; animT = 0f; snapOut = null; snapIn = null; invalidate() } }, 1500)
-            invalidate()
-        }
-        private fun runTo(target: Float, ms: Long, endAction: (() -> Unit)?) {
-            runAnim?.cancel()
-            runAnim = android.animation.ValueAnimator.ofFloat(animT, target).apply {
-                duration = ms
-                interpolator = android.view.animation.LinearInterpolator()   // the clock is linear, every cover eases by its own duration
-                addUpdateListener { animT = it.animatedValue as Float; invalidate() }
-                addListener(object : android.animation.AnimatorListenerAdapter() {
-                    private var cancelled = false
-                    override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
-                    override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) endAction?.invoke() }
-                })
-                start()
-            }
-        }
-        /** The song changed by itself (or by a button): same movement without a finger. */
-        private var advanceStartedAt = 0L
-        fun msUntilMainLanded(): Long = if (runAnim?.isRunning == true) (COVER_MAIN_MS - (android.os.SystemClock.uptimeMillis() - advanceStartedAt)).coerceIn(0L, COVER_MAIN_MS) else 0L
-        /** The colour sweep replaces the slide: the covers stand in their new places at once. */
-        fun cancelAdvance() {
-            runAnim?.cancel()
-            animT = 0f; holdActive = false; snapOut = null; snapIn = null
-            invalidate()
-        }
-        fun beginAdvance() {
-            if (!isShown || animT > 0f || holdActive || dragging) return
-            if (!snapshot()) return
-            animT = 0.001f
-            advanceStartedAt = android.os.SystemClock.uptimeMillis()
-            runTo(1f, COVER_RUN_MS) { finishRun() }
-        }
-        fun swipeBegin(rawX: Float) { downX = rawX; dragging = false; runAnim?.cancel() }
-        fun swipeEvent(ev: android.view.MotionEvent) {
-            when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> { downX = ev.rawX; dragging = false; runAnim?.cancel() }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    val dx = minOf(0f, ev.rawX - downX)
-                    if (!dragging && -dx > 4f * resources.displayMetrics.density) { if (snapshot()) dragging = true }
-                    if (dragging) { animT = (-dx / travelPx).coerceIn(0f, 1f); invalidate() }
-                }
-                android.view.MotionEvent.ACTION_UP -> {
-                    if (dragging) {
-                        dragging = false
-                        if (animT > 0.28f) { runTo(1f, (620 * (1f - animT)).toLong() + 220L) { finishRun(); onAdvance?.invoke() } }
-                        else runTo(0f, 300L) { snapOut = null; snapIn = null }
-                    }
-                }
-                android.view.MotionEvent.ACTION_CANCEL -> { if (dragging) { dragging = false; runTo(0f, 180L) { snapOut = null; snapIn = null } } }
-            }
-        }
-        var nextHiRes = false   // simplified 157: the next track is hi-res: its cover carries the logo too
-            set(value) { field = value; invalidate() }
-        private val nextBadge by lazy { HiResBadgeDrawable(context) }
-        var nextBitmap: android.graphics.Bitmap? = null   // simplified 148: the next track's cover peeks out at the right of the main cover
-            set(value) { field = value; invalidate() }
-        private val scrimPaint = android.graphics.Paint().apply { color = 0x66000000 }
-        private val nextRect = android.graphics.RectF()
-        private val nextSrc = android.graphics.Rect()
-        private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
-        private val maskPaint = android.graphics.Paint().apply {
-            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
-        }
-        private val dstRect = android.graphics.RectF()
-
-        /** simplified 126: Now Playing cover = a rounded picture (no fade) that fills the space between [limitTop] and the title ([titleTopProvider], in this view's own coordinates). */
+        /** simplified 126: Now Playing cover = a rounded picture (no fade) under [limitTop] and above the progress bar ([barLineProvider]: the line of the bar, in this view's own coordinates). */
         var limitTop = 0
-        var titleTopProvider: (() -> Int)? = null
+        var barLineProvider: (() -> Int?)? = null
         var hiRes = false
             set(value) { field = value; invalidate() }
         private val badge by lazy { HiResBadgeDrawable(context) }
         private val clipPath = android.graphics.Path()
         private val srcSquare = android.graphics.Rect()
+        private val dstRect = android.graphics.RectF()
+        private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
 
-        /** Simplified Fusion 3: centre of the three dots, in this view's coordinates: the middle of the column right of the second cover, 54dp under the top of the main cover. */
-        fun dotsSpot(): android.graphics.PointF? {
-            val tt = titleTopProvider?.invoke()?.toFloat() ?: return null
+        /**
+         * Simplified Fusion 10: one static cover, no title under it and no next cover. It is as big as the room allows: down to the gap above the
+         * progress bar, and to the right up to the column of the three dots.
+         */
+        private fun coverRect(): android.graphics.RectF? {
+            val barLine = barLineProvider?.invoke()?.toFloat() ?: return null
             val d = resources.displayMetrics.density
             val areaTop = limitTop + 12f * d
-            val availH = tt - 12f * d - areaTop
+            val areaBottom = barLine - COVER_BAR_GAP_DP * d
+            val availH = areaBottom - areaTop
             if (availH < 40f * d || width <= 0) return null
-            val side = minOf(availH, width * COVER_WIDTH_SHARE)
-            val top = areaTop + (availH - side) / 2f
-            val secondRight = (width + 22f * d + side) / 2f
-            return android.graphics.PointF((secondRight + width) / 2f, top + 54f * d)
+            val side = minOf(availH, width - (22f + DOTS_COLUMN_DP) * d)
+            val left = 22f * d; val top = areaBottom - side
+            dstRect.set(left, top, left + side, top + side)
+            return dstRect
+        }
+
+        /** Centre of the three dots, in this view's coordinates: in the column right of the cover, 54dp under its top. */
+        fun dotsSpot(): android.graphics.PointF? {
+            val r = coverRect() ?: return null
+            val d = resources.displayMetrics.density
+            return android.graphics.PointF(width - 22f * d, r.top + 54f * d)
         }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
             if (classicUi) return   // Hifi 2.61: in Classic the page backdrop draws this (grey) cover, the same on every page
             val bmp = bitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
-            val w = width.toFloat(); val viewH = height.toFloat()
-            if (w <= 0f || viewH <= 0f) return
-            val d = resources.displayMetrics.density
-            val titleTop = (titleTopProvider?.invoke() ?: return).toFloat()
-            val areaTop = limitTop + 12f * d
-            val areaBottom = titleTop - 12f * d
-            val availH = areaBottom - areaTop
-            val availW = w   // classic 14: the playing cover sits at the very left edge
-            if (availH < 40f * d || availW <= 0f) return
-            // simplified 144: always a SQUARE (the picture is cropped in the middle, like every other cover), as big as the room allows
-            // simplified 148: the main cover sits at the left; the next cover (0.9 size, centred on the same line) shows 0.27 of a cover width at its right
-            val side = minOf(availH, availW * COVER_WIDTH_SHARE)   // simplified 209: 0.72 -> 0.74   // classic 14: the rest of the width (>= 28%) is split in two slots for the next two songs
-            val left = 22f * d; val top = areaTop + (availH - side) / 2f   // classic 23: the whole row sits 22dp from the left edge again (level with the title)
-
-            dstRect.set(left, top, left + side, top + side)
-            val r = if (UiMode.classic) 0f else 16f * d   // Simplified Fusion 4: rounded again in BLUR / TINT, flat in CLASSIC
-            hitRect.set(left, top, w, top + side)
-            travelPx = side + left
-            val so = snapOut; val si = snapIn
-            // classic 15: the next songs sit SIDE BY SIDE (equal size, no stacking among them); only the playing cover lies on top of the first of them
-            val cn = side * 0.9f   // classic 16: every next cover keeps the size of the old second cover (0.9 of the main one)
-            val cTop = top + (side - cn) / 2f
-            val c2L = (w + left + side) / 2f - cn; val pitch = cn   // Simplified Fusion 3: the second cover lies partly under the playing one and leaves a free column at the right for the three dots
-            // every cover is drawn inside its own (rounded) outline, so the corners stay while it moves or grows
-            fun cover(b: android.graphics.Bitmap, rect: android.graphics.RectF, paint: android.graphics.Paint, alpha: Float, hi: Boolean, badge: HiResBadgeDrawable, dim: Float) {
-                val al = (255 * alpha.coerceIn(0f, 1f)).toInt()
-                val q = minOf(b.width, b.height); tmpSrc.set((b.width - q) / 2, (b.height - q) / 2, (b.width - q) / 2 + q, (b.height - q) / 2 + q)
-                val sv = canvas.save()
-                clipPath.reset(); clipPath.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW)
-                canvas.clipPath(clipPath)
-                paint.alpha = al; canvas.drawBitmap(b, tmpSrc, rect, paint); paint.alpha = 255
-                if (hi) { badge.setBounds(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt()); badge.setAlpha(al); badge.draw(canvas); badge.setAlpha(255) }
-                if (dim > 0f) { scrimPaint.alpha = (0x66 * dim.coerceIn(0f, 1f)).toInt(); canvas.drawRect(rect, scrimPaint); scrimPaint.alpha = 0x66 }
-                canvas.restoreToCount(sv)
-            }
-            // Simplified Fusion 4: a cover that comes in does not slide any more: it grows in its own place (grow = 0..1 of the eased movement)
-            fun slot(grow: Float, bmpIn: android.graphics.Bitmap?, hi: Boolean, badge: HiResBadgeDrawable) {
-                val b = bmpIn?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
-                val g = grow.coerceIn(0f, 1f)
-                val half = cn * (ENTER_FROM + (1f - ENTER_FROM) * g) / 2f
-                val cx = c2L + cn / 2f; val cy = cTop + cn / 2f
-                tmpRect.set(cx - half, cy - half, cx + half, cy + half)
-                cover(b, tmpRect, bitmapPaint, g, hi, badge, g)
-            }
-            if (animT > 0f && si != null && !si.isRecycled) {
-                // 2 -> 1 (and the leaving cover) land first, 3 -> 2 later, 4 -> 3 last: the covers visibly push along even when they are the same picture
-                fun ease(ms: Float): Float = if (dragging) animT else COVER_EASE.getInterpolation((animT * COVER_RUN_MS / ms).coerceIn(0f, 1f))
-                val t = ease(COVER_MAIN_MS.toFloat())
-                // the song after the next one grows into the second place (slower, it lands last)
-                slot(t, snapIn2, snapIn2Hi, outBadge)
-                // the old main cover: stays where it is and fades, the new one covers it (Simplified Fusion 9: no slide to the left)
-                if (so != null && !so.isRecycled && !holdActive) {
-                    tmpRect.set(left, top, left + side, top + side)
-                    cover(so, tmpRect, animPaint, 1f - t * t, snapOutHi, outBadge, 0f)
-                }
-                // 2 -> 1: the second cover grows into the main place
-                val sl = c2L; val sr = c2L + cn
-                tmpRect.set(sl + (left - sl) * t, cTop + (top - cTop) * t, sr + ((left + side) - sr) * t, cTop + cn + ((top + side) - (cTop + cn)) * t)
-                cover(si, tmpRect, animPaint, 1f, snapInHi, inBadge, 1f - t)
-                return
-            }
-            seenMain = bmp; seenMainHi = hiRes; seenNext = nextBitmap; seenNextHi = nextHiRes; seenNext2 = next2Bitmap; seenNext2Hi = next2HiRes; seenNext3 = next3Bitmap; seenNext3Hi = next3HiRes
-            slot(entryGrow(0), nextBitmap, nextHiRes, nextBadge)
+            val rect = coverRect() ?: return
+            val r = if (UiMode.classic) 0f else 16f * resources.displayMetrics.density   // Simplified Fusion 4: rounded in BLUR / TINT, flat in CLASSIC
+            // always a SQUARE (the picture is cropped in the middle, like every other cover)
             val sq = minOf(bmp.width, bmp.height)
             val sx = (bmp.width - sq) / 2; val sy = (bmp.height - sq) / 2
             srcSquare.set(sx, sy, sx + sq, sy + sq)
             val save = canvas.save()
-            clipPath.reset(); clipPath.addRoundRect(dstRect, r, r, android.graphics.Path.Direction.CW)
+            clipPath.reset(); clipPath.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW)
             canvas.clipPath(clipPath)
-            canvas.drawBitmap(bmp, srcSquare, dstRect, bitmapPaint)
+            canvas.drawBitmap(bmp, srcSquare, rect, bitmapPaint)
             if (hiRes) {
-                badge.setBounds(dstRect.left.toInt(), dstRect.top.toInt(), dstRect.right.toInt(), dstRect.bottom.toInt())
+                badge.setBounds(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt())
                 badge.draw(canvas)
             }
             canvas.restoreToCount(save)
@@ -2316,6 +2104,8 @@ class MainActivity : Activity() {
 
         companion object {
             const val BOTTOM_FADE = 0.40f  // share of the cover height used to fade its bottom into the blur
+            private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
+            private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots
         }
     }
 
@@ -3626,13 +3416,8 @@ class MainActivity : Activity() {
         }
     }
     /** Hifi 3.0 simplified 18: the playing track of the queue always moves to the top of the list (once per track change, not on pause/play). */
-    /** simplified 91: the small queue starts at the NEXT song (the row under the playing one); when there is no next song (a single track, or the last one) the playing row itself stays at the top, whole, not cut. */
-    private fun queueScrollTarget(row: View): Int {
-        val parent = row.parent as? ViewGroup
-        val idxRow = parent?.indexOfChild(row) ?: -1
-        val hasNext = parent != null && idxRow < parent.childCount - 1 && parent.getChildAt(idxRow + 1) !== frontClearBtn   // simplified 171: the Clear pill at the end of the list is not a next song
-        return if (hasNext) row.top + row.height else row.top   // Simplified Fusion 3: the title is back, so the small queue starts at the NEXT song again
-    }
+    /** Simplified Fusion 10: no title under the cover any more, so the small queue starts at the PLAYING track (first place, whole). */
+    private fun queueScrollTarget(row: View): Int = row.top
 
     /** simplified 156: a short list (2-3 songs) could not scroll far enough, so the playing track ended up half cut at the top. The playing track is then shown WHOLE at the main place (the top), like a single track: the list gets the room below it it needs. */
     private fun queueScrollTargetFit(row: View): Int {
@@ -4474,7 +4259,6 @@ class MainActivity : Activity() {
         themeAnimating = true
         val overlay = WipeView(this, shot, resources.displayMetrics.density * (if (UiMode.tint) 56f else 120f)).apply { isClickable = true }
         decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
-        playerCoverView?.cancelAdvance()
         show()
         var finished = false
         var started = false
@@ -4677,66 +4461,8 @@ class MainActivity : Activity() {
     }
 
     /** simplified 148: the cover of the track that plays after this one (first in the queue, else the next of the playing list) peeks out at the right of the main cover. */
-    private val nextCoverProbe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.nextBitmap = bm } } }
-    private var lastNextIndex = -1
-    private val nextCover2Probe by lazy { object : ImageView(this) { override fun setImageBitmap(bm: android.graphics.Bitmap?) { playerCoverView?.next2Bitmap = bm } } }
-    private var shownCoverIndex = -1
-    // Simplified Fusion 8: on a track change title / artist / album come up from below as one block, with the time and curve of the queue glide
-    private var metaBlockView: View? = null
-    private var metaAnim: android.animation.ValueAnimator? = null
-    private fun slideMetaUp() {
-        val block = metaBlockView ?: return
-        metaAnim?.cancel()
-        if (currentPage != "player" || !block.isShown) return
-        val travel = dp(42).toFloat()   // Simplified Fusion 9: one queue row, the same distance as the queue glide
-        fun apply(p: Float) {
-            val y = travel * (1f - p)
-            block.translationY = y
-            block.alpha = p
-            // it comes out of its own bottom line, so it never runs over the progress bar
-            block.clipBounds = if (p >= 1f) null else android.graphics.Rect(0, 0, block.width, (block.height - y).toInt().coerceAtLeast(0))
-        }
-        apply(0f)
-        metaAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = COVER_MAIN_MS
-            interpolator = COVER_EASE
-            addUpdateListener { apply(it.animatedValue as Float) }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) { apply(1f) }
-            })
-            start()
-        }
-    }
-    private fun updateNextCover() {
-        val at = playbackOrder.indexOf(currentIndex)
-        val nextTrack = if (at >= 0) playbackOrder.getOrNull(at + 1)?.let { tracks.getOrNull(it) } else null
-        playerCoverView?.nextHiRes = ((nextTrack?.bitDepth) ?: 0) >= 24
-        playerCoverView?.hasNext = nextTrack != null
-        playerCoverView?.next3Bitmap = null   // simplified 211: no fourth cover
-        run {   // simplified 212: the cover of the song after the next one is kept only to slide in when the song changes (never drawn at rest: it waits off screen)
-            val third = if (at >= 0) playbackOrder.getOrNull(at + 2)?.let { tracks.getOrNull(it) } else null
-            playerCoverView?.next2HiRes = ((third?.bitDepth) ?: 0) >= 24
-            if (third == null) playerCoverView?.next2Bitmap = null
-            else {
-                val c3 = bitmapArtworkCache.get("thumb:" + third.uri.toString())
-                if (c3 != null && !c3.isRecycled) playerCoverView?.next2Bitmap = c3
-                else { playerCoverView?.next2Bitmap = null; loadArtworkInto(nextCover2Probe, third) }
-            }
-        }
-        lastNextIndex = if (at >= 0) playbackOrder.getOrNull(at + 1) ?: -1 else -1
-        if (nextTrack == null) { playerCoverView?.nextBitmap = null; return }
-        val key = "thumb:" + nextTrack.uri.toString()
-        val cached = bitmapArtworkCache.get(key)
-        if (cached != null && !cached.isRecycled) { playerCoverView?.nextBitmap = cached; return }
-        playerCoverView?.nextBitmap = null
-        loadArtworkInto(nextCoverProbe, nextTrack)
-    }
-
     private fun loadArtwork(t: Track) {
-        if (shownCoverIndex >= 0 && currentIndex != shownCoverIndex && currentIndex == playbackOrder.getOrNull(playbackOrder.indexOf(shownCoverIndex) + 1)) playerCoverView?.beginAdvance()   // the song that follows starts: the covers move (simplified 160: judged against the cover that is shown)
-        if (shownCoverIndex >= 0 && currentIndex != shownCoverIndex) slideMetaUp()
         shownCoverIndex = currentIndex
-        updateNextCover()
         val token = ++artToken
         val key = t.uri.toString()
         // Cache hit: swap the cover on the same frame, no hide/placeholder flash and no thread hop.
@@ -5153,7 +4879,6 @@ class MainActivity : Activity() {
         if (!::queueRows.isInitialized) return
         updateQueueMiniPlayer()
         syncFrontClear()
-        updateNextCover()
         queueRowsSig = playbackQueue.hashCode() * 31 + tracks.size * 7 + currentIndex
         restyleClearButtons()
         queueRows.removeAllViews()
@@ -5263,7 +4988,7 @@ class MainActivity : Activity() {
         // simplified 188: what counts is how many songs are still WAITING after the playing one (the list keeps the whole album): 0-2 left = empty slots below the preview
         val waiting = if (prevQ == null) 99 else (prevQ.size - 1 - prevQ.lastIndexOf(currentIndex)).coerceAtLeast(0).let { if (prevQ.lastIndexOf(currentIndex) < 0) 0 else it }
         val firstAdd = prevQ != null && queue.size > prevQ.size && waiting <= 2
-        if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900; if (waiting == 0) playerCoverView?.slideInNew(0) }   // classic 20: the cover strip slides the new songs in too
+        if (firstAdd) { enterFresh = queue.size - prevQ!!.size; enterUntil = nowMs + 900 }
         if (firstAdd || (prevQ != null && queue == prevQ && queue.isNotEmpty() && nowMs < enterUntil)) {
             // simplified 185: the motion starts from a pre-draw hook on the list (the rows are really laid out and on the screen then); it was started inside the render before and got lost
             enterPending = true
@@ -5945,37 +5670,6 @@ class MainActivity : Activity() {
     }
 
     // simplified 84: the page swipes (left / right) are gone: the box, the mini player and Back handle the page changes by touch
-
-    // simplified 160: a finger that starts on the cover pair and moves to the left takes the gesture (Now Playing cover swipe = next song); a tap still goes to whatever is under it
-    private var coverSwipeCandidate = false
-    private var coverSwipeTaken = false
-    private var coverSwipeX = 0f
-    private var coverSwipeY = 0f
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        val cv = playerCoverView
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-            coverSwipeTaken = false
-            coverSwipeCandidate = false   // simplified 179: the finger swipe on the cover is off (the change animation stays)
-            coverSwipeX = ev.rawX; coverSwipeY = ev.rawY
-        }
-        if (cv != null && coverSwipeTaken) {
-            cv.swipeEvent(ev)
-            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) { coverSwipeTaken = false; coverSwipeCandidate = false }
-            return true
-        }
-        if (cv != null && coverSwipeCandidate && ev.actionMasked == MotionEvent.ACTION_MOVE) {
-            val dx = ev.rawX - coverSwipeX; val dy = ev.rawY - coverSwipeY
-            if (-dx > dp(10) && -dx > Math.abs(dy) * 1.2f) {
-                coverSwipeTaken = true
-                val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
-                super.dispatchTouchEvent(c); c.recycle()   // whatever was under the finger lets go
-                cv.swipeBegin(coverSwipeX)
-                cv.swipeEvent(ev)
-                return true
-            }
-        }
-        return super.dispatchTouchEvent(ev)
-    }
 
     override fun onStop() {
         persistPlaybackState(force = true)

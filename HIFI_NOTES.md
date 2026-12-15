@@ -1781,3 +1781,8 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 9 (branch hifi-simplified-fusion-9, vc 665, from Fusion 8) - TRIAL
 - Track change: queue glide, title block and all covers run 700ms with the same curve and end together (cover run 940 -> 700). Title travels 42dp (one queue row).
 - The old main cover no longer slides left: it fades in place under the new one.
+
+## Hifi Simplified Fusion 10 (branch hifi-simplified-fusion-10, vc 667, from Fusion 9)
+- All modes: title / artist / album and their slide-up are gone; the small queue starts at the PLAYING track again (queue position and height unchanged).
+- One static cover: no next cover, no cover animation. It grows down to 23dp above the progress bar and right up to the column of the three dots (dots stay at the right).
+- A track change just swaps the cover; the theme colour sweep carries it.
