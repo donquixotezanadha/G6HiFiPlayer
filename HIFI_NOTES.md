@@ -1819,3 +1819,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 20 (branch hifi-simplified-fusion-20, vc 677, from Fusion 19)
 - TINT: simpler spindle: no balls or extra rings; clamp and softly brushed cap are shades of the adaptive page colour; one centre hole.
+
+## Hifi Simplified Fusion 21 (branch hifi-simplified-fusion-21, vc 678, from Fusion 20)
+- TINT: the spindle looks the same in the dark and light theme (dark version): fixed brightness and tint strength, only the hue follows the page. Circular grooves and two light streaks; brushed metal cap.

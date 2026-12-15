@@ -2232,25 +2232,45 @@ class MainActivity : Activity() {
         private var knobColor = 0
         private var knobCentre = 0f
 
-        /** Simplified Fusion 20: a quiet spindle: a clamp in a deep shade of the page colour, a softly brushed cap in a pale shade, one centre hole. */
+        private val groovePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val groovePath = android.graphics.Path()
+
+        /**
+         * Simplified Fusion 21: ONE spindle for the dark and the light theme (the dark one): only the hue comes from the page colour, the
+         * brightness and the strength of the tint are fixed. Brushed metal cap, fine circular grooves and two soft light streaks like on a CD.
+         */
         private fun drawSpindle(canvas: android.graphics.Canvas, cx: Float, cy: Float, r: Float, d: Float) {
             val surface = (surfaceProvider?.invoke() ?: 0xFF303030.toInt()) or 0xFF000000.toInt()
-            fun mix(a: Int, b: Int, k: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(),
-                (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt())
-            val deep = mix(surface, Color.BLACK, 0.45f)
-            if (knobColor != surface || knobCentre != cy) {
-                knobColor = surface; knobCentre = cy
-                val hi = mix(surface, Color.WHITE, 0.48f); val lo = mix(surface, Color.WHITE, 0.24f)
-                knobPaint.shader = android.graphics.SweepGradient(cx, cy, intArrayOf(lo, hi, lo, hi, lo), floatArrayOf(0f, 0.12f, 0.37f, 0.62f, 1f))
+            val hsv = FloatArray(3); Color.colorToHSV(surface, hsv)
+            val hue = hsv[0]
+            val tint = if (hsv[1] < 0.04f) 0f else 0.24f   // a grey cover stays neutral
+            fun shade(value: Float, strength: Float = tint) = Color.HSVToColor(floatArrayOf(hue, strength, value))
+            val deep = shade(0.14f)
+            val key = shade(0.5f)
+            if (knobColor != key || knobCentre != cy) {
+                knobColor = key; knobCentre = cy
+                val lo = shade(0.34f); val mid = shade(0.50f, tint * 0.8f); val hi = shade(0.76f, tint * 0.5f)
+                knobPaint.shader = android.graphics.SweepGradient(cx, cy, intArrayOf(mid, hi, lo, mid, hi, lo, mid),
+                    floatArrayOf(0f, 0.12f, 0.31f, 0.50f, 0.62f, 0.81f, 1f))
+                groovePaint.style = android.graphics.Paint.Style.STROKE; groovePaint.strokeWidth = r - 20f * d
+                groovePaint.shader = android.graphics.SweepGradient(cx, cy,
+                    intArrayOf(0x05FFFFFF, 0x4DFFFFFF, 0x05FFFFFF, 0x05FFFFFF, 0x4DFFFFFF, 0x05FFFFFF, 0x05FFFFFF),
+                    floatArrayOf(0f, 0.12f, 0.26f, 0.50f, 0.62f, 0.76f, 1f))
+                groovePath.reset(); groovePath.addCircle(cx, cy, (r + 20f * d) / 2f, android.graphics.Path.Direction.CW)
             }
             val p = spindlePaint
             fun dot(radius: Float, color: Int) { p.style = android.graphics.Paint.Style.FILL; p.color = color; canvas.drawCircle(cx, cy, radius, p) }
             fun line(radius: Float, width: Float, color: Int) { p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = width; p.color = color; canvas.drawCircle(cx, cy, radius, p) }
             dot(r, deep)
-            line(r - 0.5f * d, 1f * d, 0x40FFFFFF)
+            canvas.drawPath(groovePath, groovePaint)                       // light on the clamp
+            var g = 23f
+            while (g < 42f) { line(g * d, 0.6f * d, 0x17FFFFFF); g += 3f }  // circular grooves
+            line(r - 0.5f * d, 1f * d, 0x59FFFFFF)
             canvas.drawCircle(cx, cy, 20f * d, knobPaint)
-            line(20f * d, 1f * d, 0x40000000)
+            for (ring in floatArrayOf(8.5f, 11.5f, 14.5f, 17.5f)) { line(ring * d, 0.5f * d, 0x2E000000); line((ring + 0.8f) * d, 0.5f * d, 0x2EFFFFFF) }
+            line(20f * d, 1f * d, 0x66000000)
             dot(5f * d, deep)
+            line(5.5f * d, 0.6f * d, 0x66FFFFFF)
         }
 
         private var shadowBitmap: android.graphics.Bitmap? = null
