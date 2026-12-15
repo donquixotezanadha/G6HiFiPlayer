@@ -639,6 +639,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
+            if (UiMode.tint) playerCoverView?.invalidate()   // Simplified Fusion 25: a seek or a restored position turns the disc while paused too
             handler.postDelayed(this, 350)
         }
     }
@@ -926,6 +927,7 @@ class MainActivity : Activity() {
         coverView.infoBaselineProvider = { if (!::audioInfoInline.isInitialized) null else audioInfoInline.baseline.takeIf { it > 0 } }
         coverView.surfaceProvider = { veilSurface() }
         coverView.hiRes = isHiResNow()
+        coverView.positionProvider = { try { val p = player; if (p == null || durationMs <= 0) 0f else p.currentPosition.toFloat() / durationMs } catch (_: Exception) { 0f } }
         coverView.setPlaying(try { player?.isPlaying == true } catch (_: Exception) { false })
         coverView.post { playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
@@ -2101,7 +2103,8 @@ class MainActivity : Activity() {
         private var playing = false
         private var flyTarget = 0f      // CLASSIC: 0 = paused (close to the page), 1 = playing (flies up a little)
         private var fly = 0f
-        private var spinAngle = 0f      // TINT: the disc keeps its angle over pause / seek, it only starts upright on the first track
+        /** Simplified Fusion 25: TINT: the disc angle follows the song position (0..1 of the track = one turn), so it is right after closing the app, a seek or a theme change. */
+        var positionProvider: (() -> Float)? = null
         private var lastFrame = 0L
         private var inited = false
         private val flyAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
@@ -2139,9 +2142,7 @@ class MainActivity : Activity() {
         private fun tick() {
             if (!UiMode.tint || !playing || !isAttachedToWindow || visibility != VISIBLE) { lastFrame = 0L; return }
             val now = android.os.SystemClock.uptimeMillis()
-            val dt = (now - lastFrame).coerceIn(0L, 100L)
             lastFrame = now
-            spinAngle = (spinAngle + dt * 360f / SPIN_MS) % 360f
             invalidate()
             postOnAnimation(frame)
         }
@@ -2257,7 +2258,7 @@ class MainActivity : Activity() {
             }
             canvas.drawPath(discShadowPath, discShadowPaint)
             val turn = canvas.save()
-            canvas.rotate(spinAngle, cx, cy)   // Simplified Fusion 24: only the picture turns, light / shadow / spindle stay
+            canvas.rotate((positionProvider?.invoke() ?: 0f).coerceIn(0f, 1f) * 360f, cx, cy)   // only the picture turns, light / shadow / spindle stay
             canvas.drawPath(discPath, discPaint)
             canvas.restoreToCount(turn)
             canvas.drawPath(discPath, sheenPaint)
@@ -2405,7 +2406,6 @@ class MainActivity : Activity() {
             private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
             private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots
             private const val COVER_SCALE = 0.8f
-            private const val SPIN_MS = 24000f          // TINT: one turn of the disc (slow, like the progress)
             private const val COVER_GROW = 1.08f
             private const val SHADOW_DP = 32f           // CLASSIC: room around the cover for its drop shadow (as in Hifi Fusion Classic)
         }

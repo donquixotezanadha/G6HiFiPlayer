@@ -1832,3 +1832,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 24 (branch hifi-simplified-fusion-24, vc 681, from Fusion 23)
 - TINT: the CD picture turns slowly while playing (one turn / 24 s), keeps its angle over pause and seek, starts upright only on the first track. Light, shadow and spindle stay still.
 - WHITE / BLACK: cover "flies": paused = current size and a tighter shadow; playing = 4dp bigger upwards (bottom edge fixed) and a wider, stronger shadow (520 ms ease-out). A 350 ms gap between tracks does not drop it.
+
+## Hifi Simplified Fusion 25 (branch hifi-simplified-fusion-25, vc 682, from Fusion 24)
+- TINT: disc angle = song position / duration x 360 (one turn per track), read from the player: right after app restart, seek, theme change. Read-only, no effect on the seek bar. Classic fly unchanged.
