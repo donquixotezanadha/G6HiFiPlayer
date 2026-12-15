@@ -1825,3 +1825,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 22 (branch hifi-simplified-fusion-22, vc 679, from Fusion 21)
 - Fourth mode BLACK = the Classic look in its dark theme (Classic icons, flat progress, pure black, dark window colour, darkened play box, widgets follow). The Settings window shows the four looks in 2 rows: BLUR | TINT, WHITE (Classic) | BLACK. Dark values taken from Simplified Classic 34.
+
+## Hifi Simplified Fusion 23 (branch hifi-simplified-fusion-23, vc 680, from Fusion 22)
+- WHITE / BLACK: the album window and the mini bar panel are plain (no second cover band). Cause: every backdrop refresh (updateDarkBackdrop) gave the window's backdrop the cover band again, so the window drew a second band over the page's own (the old "double layer" bug of Simplified Classic 7). BLUR still draws a blurred cover in the window (unchanged); TINT is flat colour.

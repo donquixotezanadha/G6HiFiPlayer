@@ -889,14 +889,14 @@ class MainActivity : Activity() {
         queueContentStageRef = contentStage
         contentStage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBarBackdrop() }
         queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, queueHostHeight(), Gravity.BOTTOM)) }
-        barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable(); visibility = View.GONE }   // simplified 96
+        barBackdrop = BarBackdropView(this).apply { background = newDarkDrawable().also { if (UiMode.classic) { it.classicBitmap = null; it.plain = true } }; visibility = View.GONE }   // simplified 96
         // simplified 104: the mini player is not on the screen any more (hidden since 98); the bar and its panel live in the stage, above the full queue page (see below)
         // simplified 98: the album window (above the queue, under the bar): scrim (a tap outside closes), the window: backdrop fill + scroll with the album page + the 1.5dp outline
         run {
             val scrim = View(this).apply { visibility = View.GONE; isClickable = true; setOnClickListener { slideToPage("player", slideX = -1) } }
             albumScrim = scrim
             val popup = AlbumPopupView(this).apply { visibility = View.GONE; isClickable = true }
-            val bg = View(this).apply { background = newDarkDrawable().also { d -> if (UiMode.classic) d.classicBitmap = null else d.windowColor = { floatingColor() } } }
+            val bg = View(this).apply { background = newDarkDrawable().also { d -> if (UiMode.classic) { d.classicBitmap = null; d.plain = true } else d.windowColor = { floatingColor() } } }
             albumPopupBg = bg
             popup.addView(bg, FrameLayout.LayoutParams(dp(100), dp(100)))
             val ps = ScrollView(this).apply { clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
@@ -1949,7 +1949,7 @@ class MainActivity : Activity() {
         if (source != null && source === darkBackdropSource?.get() && darkBackdropBitmap != null) return
         darkBackdropSource = source?.let { java.lang.ref.WeakReference(it) }
         darkBackdropBitmap = source?.let { softCoverForBackdrop(it) }
-        darkDrawables.forEach { it.bitmap = darkBackdropBitmap; it.classicBitmap = source }
+        darkDrawables.forEach { it.bitmap = darkBackdropBitmap; if (!it.plain) it.classicBitmap = source }
         saveBackdropToDisk(darkBackdropBitmap)
     }
 
@@ -1967,6 +1967,8 @@ class MainActivity : Activity() {
         private val veilPaint = android.graphics.Paint()
         var topEase = false
         var windowColor: (() -> Int)? = null   // TINT: the album window sits one step off the page colour
+        /** Simplified Fusion 23: CLASSIC windows (album window, bar panel) are only the plain theme colour: no second cover band on top of the page's own one. */
+        var plain = false
         var classicBitmap: android.graphics.Bitmap? = null   // CLASSIC: the grey cover band
             set(value) { field = value; invalidateSelf() }
         private val classicMask = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
@@ -1978,7 +1980,7 @@ class MainActivity : Activity() {
             if (b.width() <= 0 || b.height() <= 0) return
             if (UiMode.classic) {
                 canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
-                classicBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { bmp ->
+                if (!plain) classicBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }?.let { bmp ->
                     val w = b.width().toFloat(); val top = b.top.toFloat()
                     val bandH = (b.height() * CLASSIC_BAND_FRACTION).coerceAtLeast(w)
                     val bottom = top + bandH
