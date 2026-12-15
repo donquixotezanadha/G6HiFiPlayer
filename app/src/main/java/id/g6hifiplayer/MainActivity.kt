@@ -65,6 +65,8 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 private const val COVER_MAIN_MS = 700L   // the queue glide
+/** Simplified Fusion 12: gap between the cover and the bit-perfect line under it. */
+private const val INFO_UNDER_COVER_DP = 14
 /** classic 28: a gentler start than SOFT_LAND. */
 private val COVER_EASE = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
 /** animation pass: fast start, long soft landing before the target (one curve for all movements). */
@@ -1333,8 +1335,6 @@ class MainActivity : Activity() {
             setPadding(0, zoneUp, 0, zoneDown)
             clipChildren = false; clipToPadding = false
             addView(seek, FrameLayout.LayoutParams(-1, -2))
-            // Simplified Fusion 11: the bit-perfect line sits in the gap between the cover and the progress bar (it takes no room: nothing else moves)
-            addView(audioInfoInline, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = -dp(5); leftMargin = dp(SEEK_SIDE_PAD_DP); rightMargin = dp(SEEK_SIDE_PAD_DP) })
             setOnTouchListener { _, ev ->
                 val copy = android.view.MotionEvent.obtain(ev)
                 copy.setLocation(ev.x - seek.left, seek.height / 2f)
@@ -1403,6 +1403,21 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        // Simplified Fusion 12: the bit-perfect line hangs right under the cover (measured from the cover itself, not from the progress bar)
+        playerPanel.addView(audioInfoInline, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { leftMargin = dp(SEEK_SIDE_PAD_DP); rightMargin = dp(SEEK_SIDE_PAD_DP) })
+        run {
+            fun place() {
+                val cv = playerCoverView ?: return
+                val bottom = cv.coverBottom() ?: return
+                val c = IntArray(2); val i = IntArray(2); cv.getLocationInWindow(c); audioInfoInline.getLocationInWindow(i)
+                val move = c[1] + bottom + dp(INFO_UNDER_COVER_DP) - i[1]
+                if (kotlin.math.abs(move) >= 1f) audioInfoInline.translationY += move
+            }
+            val again = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> audioInfoInline.post { place() } }
+            audioInfoInline.addOnLayoutChangeListener(again)
+            playerPanel.addOnLayoutChangeListener(again)
+            playerPanel.post { playerCoverView?.addOnLayoutChangeListener(again); playerBottomDock?.addOnLayoutChangeListener(again); place() }
+        }
         // Simplified Fusion 3: the three dots stand alone in the free column right of the second cover, not on top of any cover
         run {
             val logI = pendingLogDots
@@ -2075,6 +2090,8 @@ class MainActivity : Activity() {
             dstRect.set(left, top, left + side, top + side)
             return dstRect
         }
+
+        fun coverBottom(): Float? = coverRect()?.bottom
 
         /** Centre of the three dots, in this view's coordinates: where they were with the Fusion 10 cover (right column, 54dp under its top). */
         fun dotsSpot(): android.graphics.PointF? {

@@ -1790,3 +1790,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 11 (branch hifi-simplified-fusion-11, vc 668, from Fusion 10)
 - All modes: the bit-perfect info line moved from between the counters to the gap above the progress bar.
 - Cover 80 % of the Fusion 10 size, centred; the three dots, progress, queue, controls and mini bar stay.
+
+## Hifi Simplified Fusion 12 (branch hifi-simplified-fusion-12, vc 669, from Fusion 11)
+- The bit-perfect line was drawn over the progress bar in 11 (the bar view is much shorter than assumed). It is now on the page, 14dp under the cover's bottom edge.
