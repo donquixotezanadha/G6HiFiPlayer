@@ -1173,3 +1173,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 27 (versionCode 671)
 - TINT disc: one turn per 200 s (was 300 s), redraw every 33 ms (was 70 ms). CLASSIC: the Hi-Res logo now grows with the cover (as in Simplified Fusion).
+
+## Hifi Fusion 28 (versionCode 672)
+- CLASSIC: the cover (and its Hi-Res logo) grows 6dp upward when playing (was 4dp).

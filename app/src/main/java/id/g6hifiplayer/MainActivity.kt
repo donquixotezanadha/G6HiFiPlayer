@@ -1489,7 +1489,7 @@ class MainActivity : Activity() {
                 shadowBitmap = bmp; shadowKey = key
             }
             val fly = coverFly?.fly ?: 1f
-            val e = (fly * 4f * resources.displayMetrics.density).toInt()
+            val e = (fly * 6f * resources.displayMetrics.density).toInt()
             val pad = shadowPx * (0.62f + 0.38f * fly)   // paused: a tight shadow close to the page
             shadowDest.set(Math.round(shadowPx - e / 2f - pad), Math.round(shadowPx - e - pad), Math.round(width - shadowPx + e / 2f + pad), Math.round(height - shadowPx + pad))
             shadowPaint.alpha = (255 * (0.7f + 0.3f * fly)).toInt()
@@ -1500,7 +1500,7 @@ class MainActivity : Activity() {
         private fun growCanvas(canvas: android.graphics.Canvas) {
             if (shadowPx <= 0) return
             val side = (width - 2 * shadowPx).toFloat()
-            val e = (coverFly?.fly ?: 1f) * 4f * resources.displayMetrics.density
+            val e = (coverFly?.fly ?: 1f) * 6f * resources.displayMetrics.density
             if (side > 0f && e > 0f) { val sc = (side + e) / side; canvas.scale(sc, sc, width / 2f, (height - shadowPx).toFloat()) }
         }
         override fun onDrawForeground(canvas: android.graphics.Canvas) {
