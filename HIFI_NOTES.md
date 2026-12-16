@@ -1167,3 +1167,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 25 (versionCode 669)
 - Fix: the Tint CD never showed (its position callback was wired to a view that did not exist yet); now wired where the page cover view is created.
+
+## Hifi Fusion 26 (versionCode 670)
+- Main-cover play/pause animation from Simplified Fusion in all modes, one state (CoverFly.kt) kept in the activity so a theme change never resets it: BLUR fade (paused 88% / playing 40%, 620/750 ms), CLASSIC cover +4dp upward with wider shadow (520 ms), TINT disc turns once per 5 min from the song position (picture centred on the disc centre).

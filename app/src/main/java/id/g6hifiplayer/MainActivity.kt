@@ -304,6 +304,7 @@ class MainActivity : Activity() {
     private var groupCacheAlbums: List<String> = emptyList()
     private var groupCacheNames: Map<String, Pair<String, String>> = emptyMap()
     private val albumDots = ArrayList<View>()   // Hifi 2.73 classic 89: the 3-dot buttons of the Album grid (round touch area, centred on the marks, reaching ~10dp beyond the cell edge)
+    private val coverFly = CoverFly()   // Hifi Fusion 26: play / pause state of the main cover (all modes)
     private var classicCoverBox: ImageView? = null   // Hifi 2.61: Classic only: rounded square cover (in colour) in the free space above the title
     private var hiResLogoView: ImageView? = null      // Hifi 1.44: Hi-Res logo above the queue button
     private var queueButton: ImageView? = null      // Hifi 1.37: the 3-line queue button next to the title
@@ -605,6 +606,8 @@ class MainActivity : Activity() {
         val coverView = NowPlayingCoverView(this).apply { light = lightTheme; bitmap = playerCoverBitmap; visibility = View.GONE }
         playerCoverView = coverView
         coverView.topInset = 0   // Hifi 1.49: cover and fade go up to the very top edge (behind the status bar)
+        coverView.coverFly = coverFly
+        coverView.positionProvider = { try { player?.currentPosition?.toFloat() ?: 0f } catch (_: Exception) { 0f } }
         coverView.surfaceProvider = { veilSurface() }   // Hifi Fusion 25: wired here (the cover box is built earlier than this view, so it is read at draw time)
         coverView.discState = {
             val box = classicCoverBox
@@ -1073,6 +1076,7 @@ class MainActivity : Activity() {
             classicCover.shadowAlpha = { if (lightTheme) 0x66 else 0xA6 }
             classicCover.setPadding(pad, pad, pad, pad)
             classicCover.cropToPadding = true
+            classicCover.coverFly = coverFly
         }
         classicSide = 0
         playerPanel.addView(classicCover, FrameLayout.LayoutParams(dp(100), dp(100), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
@@ -1457,6 +1461,10 @@ class MainActivity : Activity() {
         var radiusPx = 0f
         var shadowPx = 0   // Fusion 20: > 0 = the (square) cover sits inside this margin with a drop shadow below it
         var shadowAlpha: (() -> Int)? = null
+        var coverFly: CoverFly? = null   // Hifi Fusion 26: CLASSIC: playing = 4dp bigger upwards (bottom edge fixed) with a wider, stronger shadow
+        private val flyListener: () -> Unit = { invalidate() }
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); coverFly?.add(flyListener) }
+        override fun onDetachedFromWindow() { coverFly?.remove(flyListener); super.onDetachedFromWindow() }
         private var shadowBitmap: android.graphics.Bitmap? = null
         private var shadowKey = 0L
         private val shadowPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
@@ -1480,7 +1488,11 @@ class MainActivity : Activity() {
                 android.graphics.Canvas(bmp).drawRect(p + 8f * unit, p + 18f * unit, w - p - 8f * unit, h - p + 8f * unit, paint)
                 shadowBitmap = bmp; shadowKey = key
             }
-            shadowDest.set(0, 0, width, height)
+            val fly = coverFly?.fly ?: 1f
+            val e = (fly * 4f * resources.displayMetrics.density).toInt()
+            val pad = shadowPx * (0.62f + 0.38f * fly)   // paused: a tight shadow close to the page
+            shadowDest.set(Math.round(shadowPx - e / 2f - pad), Math.round(shadowPx - e - pad), Math.round(width - shadowPx + e / 2f + pad), Math.round(height - shadowPx + pad))
+            shadowPaint.alpha = (255 * (0.7f + 0.3f * fly)).toInt()
             canvas.drawBitmap(bmp, null, shadowDest, shadowPaint)
         }
 
@@ -1490,6 +1502,11 @@ class MainActivity : Activity() {
             clip.reset()
             clip.addRoundRect(android.graphics.RectF(shadowPx.toFloat(), shadowPx.toFloat(), (width - shadowPx).toFloat(), (height - shadowPx).toFloat()), radiusPx, radiusPx, android.graphics.Path.Direction.CW)
             val save = canvas.save()
+            if (shadowPx > 0) {   // Hifi Fusion 26: the picture grows upwards round the bottom edge of the cover
+                val side = (width - 2 * shadowPx).toFloat()
+                val e = (coverFly?.fly ?: 1f) * 4f * resources.displayMetrics.density
+                if (side > 0f && e > 0f) { val sc = (side + e) / side; canvas.scale(sc, sc, width / 2f, (height - shadowPx).toFloat()) }
+            }
             canvas.clipPath(clip)
             super.onDraw(canvas)
             canvas.restoreToCount(save)
@@ -1646,6 +1663,24 @@ class MainActivity : Activity() {
         private val dstRect = android.graphics.RectF()
 
         var hiRes = false
+        // Hifi Fusion 26: play / pause animation (state in the activity: CoverFly)
+        var coverFly: CoverFly? = null
+        var positionProvider: (() -> Float)? = null
+        private var lastFrame = 0L
+        private val flyListener: () -> Unit = { startSpin(); invalidate() }
+        private val frame = Runnable { tick() }
+        private fun spinWanted() = UiMode.round && coverFly?.playing == true && isAttachedToWindow && visibility == VISIBLE && windowVisibility == VISIBLE
+        private fun startSpin() { if (spinWanted() && lastFrame == 0L) { lastFrame = android.os.SystemClock.uptimeMillis(); postOnAnimation(frame) } }
+        private fun tick() {
+            if (!spinWanted()) { lastFrame = 0L; return }
+            lastFrame = android.os.SystemClock.uptimeMillis()
+            invalidate()
+            postDelayed(frame, 70L)   // one turn per 5 minutes: ~14 redraws a second are enough
+        }
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); coverFly?.add(flyListener); startSpin() }
+        override fun onDetachedFromWindow() { coverFly?.remove(flyListener); removeCallbacks(frame); lastFrame = 0L; super.onDetachedFromWindow() }
+        override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (visibility == VISIBLE) startSpin() else { removeCallbacks(frame); lastFrame = 0L } }
+        override fun onVisibilityChanged(changedView: View, visibility: Int) { super.onVisibilityChanged(changedView, visibility); if (visibility == VISIBLE) startSpin() else { removeCallbacks(frame); lastFrame = 0L } }
         /** [bottom of the cover box, alpha, translationY, side] in this view's coordinates (Tint only); null = nothing to draw. */
         var discState: (() -> FloatArray?)? = null
         private val badge = HiResBadgeDrawable(context)
@@ -1682,11 +1717,11 @@ class MainActivity : Activity() {
                 discBitmap = bmp; discKey = key
                 // the whole picture sits on the visible part of the disc (screen top to disc bottom, ending at the disc's right edge)
                 val sq = minOf(bmp.width, bmp.height)
-                val k = bottom / sq
+                val k = 2f * radius / sq   // Hifi Fusion 26: the picture is centred on the disc centre, so it turns round its own middle
                 discMatrix.reset()
                 discMatrix.setTranslate(-(bmp.width - sq) / 2f, -(bmp.height - sq) / 2f)
                 discMatrix.postScale(k, k)
-                discMatrix.postTranslate(cx + radius - bottom, 0f)
+                discMatrix.postTranslate(cx - radius, cy - radius)
                 discPaint.shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(discMatrix) }
                 discPath.reset(); discPath.fillType = android.graphics.Path.FillType.EVEN_ODD
                 discPath.addCircle(cx, cy, radius, android.graphics.Path.Direction.CW)
@@ -1709,7 +1744,10 @@ class MainActivity : Activity() {
                     floatArrayOf(0f, 0.09f, 0.20f, 0.52f, 0.62f, 0.72f, 1f))
             }
             canvas.drawPath(discShadowPath, discShadowPaint)
+            val turn = canvas.save()
+            canvas.rotate((((positionProvider?.invoke() ?: 0f).toLong() % SPIN_MS).toFloat() / SPIN_MS) * 360f, cx, cy)   // one fixed speed, taken from the song position
             canvas.drawPath(discPath, discPaint)
+            canvas.restoreToCount(turn)
             canvas.drawPath(discPath, sheenPaint)
             ringPaint.style = android.graphics.Paint.Style.STROKE
             fun ring(r: Float, width: Float, color: Int) { ringPaint.strokeWidth = width; ringPaint.color = color; canvas.drawCircle(cx, cy, r, ringPaint) }
@@ -1808,7 +1846,8 @@ class MainActivity : Activity() {
             canvas.drawBitmap(bmp, null, dstRect, bitmapPaint)
             // Hifi 1.46: much softer fade: it starts earlier (the lower 50% of the cover) and follows a smootherstep curve with many stops,
             // so there is no visible start or end of the gradient.
-            val start = 1f - BOTTOM_FADE
+            val fadeNow = PAUSED_FADE + (BOTTOM_FADE - PAUSED_FADE) * (coverFly?.fly ?: 1f)   // Hifi Fusion 26: paused = the fade reaches up to the cover's upper part
+            val start = 1f - fadeNow
             val n = 16
             val colors = IntArray(n + 2); val pos = FloatArray(n + 2)
             colors[0] = -0x1000000; pos[0] = 0f
@@ -1828,6 +1867,8 @@ class MainActivity : Activity() {
 
         companion object {
             const val BOTTOM_FADE = 0.40f  // share of the cover height used to fade its bottom into the blur
+            const val PAUSED_FADE = 0.88f  // BLUR, paused
+            private const val SPIN_MS = 300000L   // TINT: one turn of the disc per 5 minutes
         }
     }
 
@@ -3082,6 +3123,7 @@ class MainActivity : Activity() {
         playView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_24) else UiIcons.pick(R.drawable.ic_play_24))
         playView.contentDescription = if (playing) "Pause" else "Play"
         playView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
+        coverFly.setPlaying(playing)   // Hifi Fusion 26
         if (::queueMiniPlayView.isInitialized) {
             queueMiniPlayView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
             queueMiniPlayView.contentDescription = if (playing) "Pause" else "Play"
