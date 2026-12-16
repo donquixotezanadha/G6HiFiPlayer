@@ -610,15 +610,15 @@ class MainActivity : Activity() {
         coverView.positionProvider = { try { player?.currentPosition?.toFloat() ?: 0f } catch (_: Exception) { 0f } }
         coverView.surfaceProvider = { veilSurface() }   // Hifi Fusion 25: wired here (the cover box is built earlier than this view, so it is read at draw time)
         coverView.discState = {
+            // Hifi Fusion 31: TINT disc and CLASSIC square are drawn here (the page cover view, which never slides), at the place of the cover box in the
+            // LAYOUT (tops / lefts of its parents; no slide, translation or reveal of a page), so they stay put when you come back from the Album page or change theme.
             val box = classicCoverBox
-            if (!UiMode.round || box == null) null else {
-                // Hifi Fusion 30: the position comes from the LAYOUT (tops of the parents, no slide / translation of a page in transition), so the disc
-                // stays exactly where it belongs when you come back from the Album page; only the cover's own reveal slide (ty) moves it.
-                var y = 0f; var cur: View = box; var ok = true
-                while (cur !== stage) { val p = cur.parent as? View; if (p == null) { ok = false; break }; y += cur.top - p.scrollY; cur = p }
+            if (!UiMode.classic || box == null || classicSide <= 0 || box.width <= 0) null else {
+                var x = 0f; var y = 0f; var cur: View = box; var ok = true
+                while (cur !== stage) { val p = cur.parent as? View; if (p == null) { ok = false; break }; x += cur.left - p.scrollX; y += cur.top - p.scrollY; cur = p }
                 if (!ok) null else {
-                    val ty = box.translationY
-                    floatArrayOf(y + box.height, if (box.visibility == View.VISIBLE) box.alpha else 0f, ty, box.width.toFloat())
+                    val halo = if (UiMode.mono) dp(CLASSIC_SHADOW_DP).toFloat() else 0f
+                    floatArrayOf(y + box.height, 1f, 0f, box.width - 2f * halo, x, y, x + box.width, (box as? ClassicCoverView)?.radiusPx ?: 0f, if (lightTheme) 0x66.toFloat() else 0xA6.toFloat(), halo)
                 }
             }
         }
@@ -1108,6 +1108,7 @@ class MainActivity : Activity() {
             val wantR = if (UiIcons.classic) 0f else side * dp(10).toFloat() / gridSide
             if (classicCover.radiusPx != wantR) { classicCover.radiusPx = wantR; classicCover.invalidate() }
             if (side > 0 && classicSide != side) { classicSide = side; revealClassicCover() }
+            playerCoverView?.let { cv -> cv.post { cv.invalidate() } }   // Hifi Fusion 31
         }
         updateClassicCover()
         statusView = text("Choose a music folder or audio file to begin.", 14f, WHITE, false)
@@ -1450,8 +1451,7 @@ class MainActivity : Activity() {
         val box = classicCoverBox ?: return
         val bmp = playerCoverBitmap?.takeIf { !it.isRecycled }
         if (classicUi && bmp != null) {
-            if (UiMode.round) box.setImageDrawable(null) else box.setImageBitmap(bmp)   // Hifi Fusion 23: TINT draws the CD in the page cover view
-            box.foreground = if (!UiMode.round && isHiResNow()) coverBadge() else null
+            box.setImageDrawable(null); box.foreground = null   // Hifi Fusion 31: the cover (CD or square) is drawn in the page cover view, which never slides
             playerCoverView?.hiRes = isHiResNow(); playerCoverView?.invalidate()
             revealClassicCover()   // waits for the first layout when the size is not known yet
         } else {
@@ -1835,11 +1835,67 @@ class MainActivity : Activity() {
         }
 
 
+        private val squarePaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        private val squareClip = android.graphics.Path()
+        private val srcSq = android.graphics.Rect()
+        private val dstSq = android.graphics.RectF()
+        private val sqShadowPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val sqShadowDest = android.graphics.RectF()
+        private var sqShadow: android.graphics.Bitmap? = null
+        private var sqShadowKey = 0L
+
+        /** Hifi Fusion 31: CLASSIC cover (square, drop shadow, play / pause growth, Hi-Res logo) drawn in the page cover view. */
+        private fun drawSquare(canvas: android.graphics.Canvas, bmp: android.graphics.Bitmap, st: FloatArray) {
+            val d = resources.displayMetrics.density
+            val halo = st[9]
+            val l = st[4] + halo; val t = st[5] + halo; val r = st[6] - halo; val b = st[0] - halo
+            val side = r - l
+            if (side <= 0f) return
+            val fly = coverFly?.fly ?: 1f
+            val e = fly * 6f * d
+            if (halo > 0f) {   // soft shadow, blurred once into a quarter-size bitmap (mask filters do not work on the hardware canvas)
+                val full = (side + 2f * halo).toInt()
+                val w = full / 4
+                if (w > 0) {
+                    val key = (full.toLong() shl 16) or st[8].toLong()
+                    var sb = sqShadow
+                    if (sb == null || key != sqShadowKey) {
+                        val unit = halo / 4f / 32f; val p = halo / 4f
+                        sb = android.graphics.Bitmap.createBitmap(w, w, android.graphics.Bitmap.Config.ARGB_8888)
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = st[8].toInt() shl 24
+                            maskFilter = android.graphics.BlurMaskFilter((16f * unit).coerceAtLeast(1f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                        }
+                        android.graphics.Canvas(sb).drawRect(p + 8f * unit, p + 18f * unit, w - p - 8f * unit, w - p + 8f * unit, paint)
+                        sqShadow = sb; sqShadowKey = key
+                    }
+                    val pad = halo * (0.62f + 0.38f * fly)   // paused: a tight shadow close to the page
+                    sqShadowDest.set(l - e / 2f - pad, t - e - pad, r + e / 2f + pad, b + pad)
+                    sqShadowPaint.alpha = (255 * (0.7f + 0.3f * fly)).toInt()
+                    canvas.drawBitmap(sb, null, sqShadowDest, sqShadowPaint)
+                }
+            }
+            dstSq.set(l - e / 2f, t - e, r + e / 2f, b)   // playing = bigger upwards, the bottom edge stays
+            val sq = minOf(bmp.width, bmp.height)
+            srcSq.set((bmp.width - sq) / 2, (bmp.height - sq) / 2, (bmp.width - sq) / 2 + sq, (bmp.height - sq) / 2 + sq)
+            val rad = st[7]
+            val save = canvas.save()
+            squareClip.reset(); squareClip.addRoundRect(dstSq, rad, rad, android.graphics.Path.Direction.CW)
+            canvas.clipPath(squareClip)
+            canvas.drawBitmap(bmp, srcSq, dstSq, squarePaint)
+            if (hiRes) {
+                badge.setBounds(Math.round(dstSq.left), Math.round(dstSq.top), Math.round(dstSq.right), Math.round(dstSq.bottom))
+                badge.draw(canvas)
+            }
+            canvas.restoreToCount(save)
+        }
+
         override fun onDraw(canvas: android.graphics.Canvas) {
-            if (UiMode.round) {   // Hifi Fusion 23: TINT = the cover as a CD (from Simplified Fusion)
+            if (UiMode.classic) {   // Hifi Fusion 23: TINT = the cover as a CD (from Simplified Fusion); Fusion 31: CLASSIC square drawn here too
                 val bmp = bitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
                 val st = discState?.invoke() ?: return
-                if (st[1] <= 0.01f || st[3] <= 0f) return
+                if (st[3] <= 0f) return
+                if (UiMode.mono) { drawSquare(canvas, bmp, st); return }
                 val save = if (st[1] < 0.99f) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (st[1] * 255f).toInt().coerceIn(0, 255)) else canvas.save()
                 canvas.translate(0f, st[2])
                 drawDisc(canvas, bmp, st[0], st[3])
@@ -3693,7 +3749,6 @@ class MainActivity : Activity() {
         if (hires == hiResBadgeShown) return
         hiResBadgeShown = hires
         hiResLogoView?.visibility = if (hires && !classicUi) View.VISIBLE else View.GONE
-        if (classicUi) classicCoverBox?.foreground = if (hires && !UiMode.round) coverBadge() else null
         playerCoverView?.let { it.hiRes = hires; it.invalidate() }
         if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat()) else null
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })

@@ -1182,3 +1182,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 30 (versionCode 674)
 - TINT disc position is taken from the layout, not from the on-screen position (which moved while the page slid back from Album, so the disc showed shifted over the title).
+
+## Hifi Fusion 31 (versionCode 675)
+- TINT disc and CLASSIC square cover are now drawn in the page cover view (never slides) at the cover box place read from the LAYOUT; ignores the page slide-up and the cover reveal slide, so they stay put after Album page / theme change (as Blur). Classic keeps shadow, 6dp play growth and the Hi-Res logo.
