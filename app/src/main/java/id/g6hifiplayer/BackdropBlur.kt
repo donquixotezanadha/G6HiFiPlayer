@@ -269,7 +269,8 @@ internal object BackdropBlur {
             val small = scaled.copy(Bitmap.Config.ARGB_8888, true)
             val pixels = IntArray(w * h)
             small.getPixels(pixels, 0, w, 0, 0, w, h)
-            repeat(PASSES) { boxBlur(pixels, w, h, RADIUS) }
+            val radius = if (UiMode.classic || UiMode.tint) RADIUS else RADIUS * 2   // Simplified Fusion 35: the Blur look blurs twice as wide
+            repeat(PASSES) { boxBlur(pixels, w, h, radius) }
             saturate(pixels, SATURATION)
             small.setPixels(pixels, 0, w, 0, 0, w, h)
             small

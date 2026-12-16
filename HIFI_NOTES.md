@@ -1864,3 +1864,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 34 (branch hifi-simplified-fusion-34, vc 691, from Fusion 33) - TRIAL
 - BLUR veil range 40-85 % (33, too dark) -> 16 % (dark cover) .. 53 % (bright cover): a mid-tone Blur, thinnest on dark covers.
 - BLUR: no sweep (wipeToCover) when the cover changes. CLASSIC / TINT keep it.
+
+## Hifi Simplified Fusion 35 (branch hifi-simplified-fusion-35, vc 692, from Fusion 34)
+- BLUR: blur radius doubled (4 -> 8, 2 passes) for the Blur look only; the page background is ONE veil layer (the "top half 50 % less veil" rule of simplified 131 is off, since the cover now fills the top).

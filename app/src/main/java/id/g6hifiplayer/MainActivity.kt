@@ -2017,7 +2017,7 @@ class MainActivity : Activity() {
                 srcRect.set(sx, sy, sx + sw, sy + sh)
                 canvas.drawBitmap(bmp, srcRect, b, bitmapPaint)
             }
-            if (topEase) {
+            if (false && topEase) {   // Simplified Fusion 35: the cover fills the top now, so the Blur page is one veil layer without the 50 % top half
                 // simplified 131: the upper half of the page background carries 50% less veil (the blurred cover shows through more); a smooth blend between 40% and 60% of the height, the lower half is unchanged
                 val rgb = tintedVeil and 0x00FFFFFF; val al = tintedVeil ushr 24
                 val low = ((al * 0.5f).toInt() shl 24) or rgb
