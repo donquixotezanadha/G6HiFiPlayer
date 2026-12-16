@@ -1909,3 +1909,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Simplified Fusion 45 (versionCode 704)
 - Chevron 1dp further left (3dp total from centre).
+
+## Simplified Fusion 46 (versionCode 705)
+- Chevron 1dp left of centre (replaces 45, which was 3dp by mistake).
