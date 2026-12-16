@@ -1831,3 +1831,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 23a (branch hifi-simplified-fusion-23a, vc 696, from Fusion 23: the adaptive theme WITHOUT animations)
 - Only change: no cover sweep (wipeToCover) in any mode. vc 696 is just the next free number (installs over 38).
+
+## Hifi Simplified Fusion 23b (branch hifi-simplified-fusion-23b, vc 698, from Fusion 23a)
+- 23a still showed the old (dark) screen for a moment when the next album wanted the other theme: the switch ran after the cover was applied, 60 ms later, behind a 260 ms picture of the old screen fading out. Now the old sweep path is kept WITHOUT the picture / animation: at the very start of the track change the cover is applied and Light / Dark changes at once (hard cut). WipeView removed.

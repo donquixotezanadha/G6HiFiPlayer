@@ -4478,7 +4478,6 @@ class MainActivity : Activity() {
      * left with a soft edge. The sweep takes the place of the cover slide. False = no colour change (or not a moment for it): the normal path runs.
      */
     private fun wipeToCover(bitmap: android.graphics.Bitmap, show: () -> Unit): Boolean {
-        if (true) return false   // Simplified Fusion 23a: no sweep on a cover change in any mode (the normal cover slide runs)
         if (themeAnimating || isDestroyed || startupSplashView?.parent != null || darkBackdropBitmap == null) return false
         if (darkBackdropSource?.get() === bitmap) return false
         val decor = window.decorView as? android.view.ViewGroup ?: return false
@@ -4491,69 +4490,13 @@ class MainActivity : Activity() {
         val old = if (UiMode.classic) BackdropBlur.dominantColor(darkBackdropBitmap) ?: return false else veilSurface()
         val distance = Math.abs(Color.red(old) - Color.red(next)) + Math.abs(Color.green(old) - Color.green(next)) + Math.abs(Color.blue(old) - Color.blue(next))
         if (newLight == lightTheme && distance <= 24) return false
-        val shot = try {
-            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { decor.draw(android.graphics.Canvas(it)) }
-        } catch (_: Throwable) { return false }
-        themeAnimating = true
-        val overlay = WipeView(this, shot, resources.displayMetrics.density * (if (UiMode.tint) 56f else 120f)).apply { isClickable = true }
-        decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
+        // Simplified Fusion 23b: no sweep and no picture of the old screen: the cover is applied and the colour / Light-Dark change happens at once, at the very start of the track change
         show()
-        var finished = false
-        var started = false
-        fun endSweep() {
-            if (finished) return
-            finished = true
-            decor.removeView(overlay)
-            themeAnimating = false
-            adaptThemeToCover()   // another song may have arrived during the sweep
-        }
-        // simplified 203: everything that changes colour happens now, at the start of the event (before the queue / covers are drawn); the rest of the event then runs on the new screen
-        run {
-            if (newLight != lightTheme) setLightTheme(newLight)
-            else if (tabsPaletteDirty && currentPage == "player") retintPages(1)
-            decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-                override fun onPreDraw(): Boolean {
-                    decor.viewTreeObserver.removeOnPreDrawListener(this)
-                    if (started) return true
-                    started = true
-                    overlay.postOnAnimation {
-                        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                            duration = 420L
-                            interpolator = COVER_EASE
-                            addUpdateListener { overlay.progress = it.animatedValue as Float; overlay.invalidate() }
-                            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { endSweep() } })
-                            start()
-                        }
-                    }
-                    return true
-                }
-            })
-            decor.invalidate()
-        }
-        handler.postDelayed({ endSweep() }, 1800L)   // safety: the picture never stays
+        if (newLight != lightTheme) setLightTheme(newLight)
+        else if (tabsPaletteDirty && currentPage == "player") retintPages(1)
         return true
     }
 
-    /** The picture of the old screen: whole left of the moving edge, fading out over [feather] px, gone right of it. Drawn in strips (no off-screen layer). */
-    private class WipeView(context: Context, private val shot: android.graphics.Bitmap, private val feather: Float) : View(context) {
-        var progress = 0f
-        private val paint = Paint()
-        private val src = android.graphics.Rect()
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            val w = shot.width; val h = shot.height
-            val edge = (w - (w + feather) * progress).toInt()   // left end of the soft zone: from the right border to just past the left border
-            paint.alpha = 255
-            if (edge > 0) { src.set(0, 0, minOf(edge, w), h); canvas.drawBitmap(shot, src, src, paint) }
-            val steps = 16
-            for (i in 0 until steps) {
-                val a = (edge + feather * i / steps).toInt().coerceIn(0, w)
-                val b = (edge + feather * (i + 1) / steps).toInt().coerceIn(0, w)
-                if (b <= a) continue
-                paint.alpha = 255 - (255 * (i + 1) / (steps + 1))
-                src.set(a, 0, b, h); canvas.drawBitmap(shot, src, src, paint)
-            }
-        }
-    }
 
     /** The cover is applied: backdrop, accent, palette (provisional = a low-resolution stand-in, no notification/widget refresh). */
     private fun applyPlayerArtwork(bitmap: android.graphics.Bitmap?, provisional: Boolean, key: String?) {
