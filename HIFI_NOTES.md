@@ -1179,3 +1179,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 29 (versionCode 673)
 - TINT disc redraw every 50 ms (~20/s) instead of 33 ms.
+
+## Hifi Fusion 30 (versionCode 674)
+- TINT disc position is taken from the layout, not from the on-screen position (which moved while the page slid back from Album, so the disc showed shifted over the title).

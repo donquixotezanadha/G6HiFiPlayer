@@ -612,10 +612,14 @@ class MainActivity : Activity() {
         coverView.discState = {
             val box = classicCoverBox
             if (!UiMode.round || box == null) null else {
-                val a = IntArray(2); val b = IntArray(2)
-                coverView.getLocationOnScreen(a); box.getLocationOnScreen(b)
-                val ty = box.translationY
-                floatArrayOf((b[1] - a[1]) - ty + box.height, if (box.visibility == View.VISIBLE) box.alpha else 0f, ty, box.width.toFloat())
+                // Hifi Fusion 30: the position comes from the LAYOUT (tops of the parents, no slide / translation of a page in transition), so the disc
+                // stays exactly where it belongs when you come back from the Album page; only the cover's own reveal slide (ty) moves it.
+                var y = 0f; var cur: View = box; var ok = true
+                while (cur !== stage) { val p = cur.parent as? View; if (p == null) { ok = false; break }; y += cur.top - p.scrollY; cur = p }
+                if (!ok) null else {
+                    val ty = box.translationY
+                    floatArrayOf(y + box.height, if (box.visibility == View.VISIBLE) box.alpha else 0f, ty, box.width.toFloat())
+                }
             }
         }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
