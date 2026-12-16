@@ -1903,3 +1903,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 - Mini bar, all modes: the "<" chevron is centred between the 4th cover and the three dots.
 - BLUR: every accent is white (controls, progress bar, x button, widgets); the play button background is see-through white (0x33, like the round x). Only the playing track (row title, number, bars, highlight) keeps the cover accent (`trackAccent`).
 - Widgets in BLUR follow: white accent, white progress, see-through white play box.
+
+## Simplified Fusion 44 (versionCode 703)
+- Chevron moved 2dp to the left.

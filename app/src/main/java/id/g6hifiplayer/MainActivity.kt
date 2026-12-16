@@ -2462,7 +2462,7 @@ class MainActivity : Activity() {
             arrowPaint.strokeCap = if (round) android.graphics.Paint.Cap.ROUND else android.graphics.Paint.Cap.BUTT
             arrowPaint.strokeJoin = if (round) android.graphics.Paint.Join.ROUND else android.graphics.Paint.Join.MITER
             val mid = (3 * pitch + coverW + (w - dp(22))) / 2f   // 43: centred between the 4th cover and the three dots
-            val right = mid + arrowW / 2f + (if (round) arrowPaint.strokeWidth / 2f else 0f)
+            val right = mid - dp(2) + arrowW / 2f + (if (round) arrowPaint.strokeWidth / 2f else 0f)
             val cy = h / 2f
             arrowPath.reset()
             arrowPath.moveTo(right, cy - arrowH / 2f)
