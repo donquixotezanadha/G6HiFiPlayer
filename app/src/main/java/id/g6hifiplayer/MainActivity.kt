@@ -613,7 +613,8 @@ class MainActivity : Activity() {
             // Hifi Fusion 31: TINT disc and CLASSIC square are drawn here (the page cover view, which never slides), at the place of the cover box in the
             // LAYOUT (tops / lefts of its parents; no slide, translation or reveal of a page), so they stay put when you come back from the Album page or change theme.
             val box = classicCoverBox
-            if (!UiMode.classic || box == null || classicSide <= 0 || box.width <= 0) null else {
+            val held = coverGeom
+            if (!UiMode.classic) null else if (held != null) held.copyOf().also { it[8] = if (lightTheme) 0x66.toFloat() else 0xA6.toFloat() } else if (box == null || classicSide <= 0 || box.width <= 0) null else {
                 var x = 0f; var y = 0f; var cur: View = box; var ok = true
                 while (cur !== stage) { val p = cur.parent as? View; if (p == null) { ok = false; break }; x += cur.left - p.scrollX; y += cur.top - p.scrollY; cur = p }
                 if (!ok) null else {
@@ -1108,6 +1109,15 @@ class MainActivity : Activity() {
             val wantR = if (UiIcons.classic) 0f else side * dp(10).toFloat() / gridSide
             if (classicCover.radiusPx != wantR) { classicCover.radiusPx = wantR; classicCover.invalidate() }
             if (side > 0 && classicSide != side) { classicSide = side; revealClassicCover() }
+            // Hifi Fusion 32: keep the geometry only when the page is settled: the panel height already matches the scroller (no pending correction pass)
+            val sc = pageScroll
+            val stageV = playerCoverView?.parent as? View
+            if (side > 0 && sc != null && stageV != null && sc.height > 0 && playerPanel.width > 0 && playerPanel.isShown &&
+                playerPanel.minimumHeight == sc.height - sc.paddingBottom) {
+                var x = (playerPanel.width - viewSide) / 2f; var y = viewTop.toFloat(); var cur: View = playerPanel; var ok = true
+                while (cur !== stageV) { val p = cur.parent as? View; if (p == null) { ok = false; break }; x += cur.left - p.scrollX; y += cur.top - p.scrollY; cur = p }
+                if (ok) coverGeom = floatArrayOf(y + viewSide, 1f, 0f, side.toFloat(), x, y, x + viewSide, wantR, if (lightTheme) 0x66.toFloat() else 0xA6.toFloat(), halo.toFloat())
+            }
             playerCoverView?.let { cv -> cv.post { cv.invalidate() } }   // Hifi Fusion 31
         }
         updateClassicCover()
@@ -1428,23 +1438,19 @@ class MainActivity : Activity() {
 
     /** Hifi 2.58: Adaptive (blurred cover backdrop) or Classic (no blur at all, also in the Blur widgets); both keep Dark and Light. */
     private var classicSide = 0
+    /** Hifi Fusion 32: last SETTLED geometry of the Classic / Tint cover (in the stage); layout passes in between (page change, header, insets) never move it. */
+    private var coverGeom: FloatArray? = null
     private fun coverBadge(): android.graphics.drawable.Drawable =
         if (UiMode.mono) android.graphics.drawable.InsetDrawable(HiResBadgeDrawable(this), dp(CLASSIC_SHADOW_DP)) else HiResBadgeDrawable(this)
 
-    /** Hifi 2.62: the Classic cover comes in softly (fade + a short slide up, like the mini player) once its size is known; never a jump. */
+    /** Hifi Fusion 32: the cover box is only a layout placeholder now (the cover itself is drawn by the page cover view); nothing slides or fades any more. */
     private fun revealClassicCover() {
         val box = classicCoverBox ?: return
-        if (!classicUi || playerCoverBitmap == null || classicSide <= 0 || box.visibility == View.VISIBLE && box.alpha >= 1f) return
+        if (!classicUi || playerCoverBitmap == null || classicSide <= 0) return
+        firstCoverRevealDone = true
         box.animate().cancel()
-        if (!firstCoverRevealDone) {   // Hifi 2.73 classic 123: the very first cover of a start never slides: at once under the splash, or a plain fade if the splash is already gone
-            firstCoverRevealDone = true
-            if (startupSplashView?.parent != null) { box.translationY = 0f; box.alpha = 1f; box.visibility = View.VISIBLE; playerCoverView?.invalidate(); return }
-            if (box.visibility != View.VISIBLE) { box.alpha = 0f; box.translationY = 0f; box.visibility = View.VISIBLE }
-            box.animate().alpha(1f).setDuration(200L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).setUpdateListener { playerCoverView?.invalidate() }.start()
-            return
-        }
-        if (box.visibility != View.VISIBLE) { box.alpha = 0f; box.translationY = dp(28).toFloat(); box.visibility = View.VISIBLE }
-        box.animate().alpha(1f).translationY(0f).setDuration(280L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).setUpdateListener { playerCoverView?.invalidate() }.start()
+        box.translationY = 0f; box.alpha = 1f; box.visibility = View.VISIBLE
+        playerCoverView?.invalidate()
     }
 
     private fun updateClassicCover() {
@@ -4676,6 +4682,15 @@ class MainActivity : Activity() {
         val h = headerInset + if (currentPage == "library" && !scanning) 0 else dp(HEADER_H_DP)
         val lp = bar.layoutParams ?: return
         if (lp.height != h) { lp.height = h; bar.layoutParams = lp }
+        // Hifi Fusion 32: Now Playing is exactly as tall as the page under the (taller) Now Playing header from the FIRST layout pass; it used to be corrected one
+        // pass later (scroll listener), and that pass showed a taller stack and a bigger cover for a frame after coming back from Album.
+        if (currentPage == "player" && ::playerPanel.isInitialized) {
+            val sc = pageScroll; val r = pageRoot
+            if (sc != null && r != null && r.height > 0) {
+                val v = r.height - h - sc.paddingBottom
+                if (v > 0 && playerPanel.minimumHeight != v) playerPanel.minimumHeight = v
+            }
+        }
     }
     private fun updateHeaderBack() {
         val open = false   // Hifi 2.73 classic 34 / 2.89: no album page, no back arrow

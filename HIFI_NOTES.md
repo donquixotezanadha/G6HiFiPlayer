@@ -1185,3 +1185,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 31 (versionCode 675)
 - TINT disc and CLASSIC square cover are now drawn in the page cover view (never slides) at the cover box place read from the LAYOUT; ignores the page slide-up and the cover reveal slide, so they stay put after Album page / theme change (as Blur). Classic keeps shadow, 6dp play growth and the Hi-Res logo.
+
+## Hifi Fusion 32 (versionCode 676)
+- Root cause of the shifted / big Classic + Tint cover after Album -> Player: the Now Playing header is taller than the Album one, and the panel height was corrected one layout pass LATE (scroll listener), so one frame showed a taller stack and a bigger cover. Now the panel height is set together with the header (updateHeaderHeight), the cover geometry is only stored when the page is settled (coverGeom) and held in between, and the cover reveal slide/fade was removed. Cover is drawn in the page cover view like Blur.
