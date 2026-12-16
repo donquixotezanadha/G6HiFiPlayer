@@ -298,7 +298,6 @@ class MainActivity : Activity() {
     private var libraryNeedsFolder = false
     private var autoNextAlbum = true   // Hifi 2.73 classic 61: the next album follows only after "Play album"; saved in preferences
     private var headerBack: View? = null   // Hifi 2.73 classic 25 / 2.80
-    private var themeIconView: ImageView? = null   // Hifi 2.11: theme / queue / album row under the controls
     private var albumIconView: ImageView? = null
     private var queueFullAlbumIcon: ImageView? = null
     private val clearButtons = ArrayList<View>()   // simplified 33: both Clear buttons (Now Playing + queue page) follow the cover colour at the same moment
@@ -857,14 +856,6 @@ class MainActivity : Activity() {
         librarySummary = text("No folder has been scanned yet.", 12f, MUTED, false).apply { setPadding(0, dp(10), 0, 0) }
         scanCard.addView(librarySummary)
         settingsPanel.addView(scanCard)
-        // Build 3.00: Light mirrors Dark composition; only backdrop veil and ink/surface palette invert.
-        val themeCard = card()
-        themeCard.addView(text("THEME", 12f, MUTED, true))
-        val themeButtons = buttonArea()
-        fillThemeButtons(themeButtons)
-        themeCard.addView(themeButtons, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        themeCard.addView(text("Classic look: plain theme colour with the cover in soft grey at the top. Accent comes from the cover.", 11f, MUTED, false).apply { setPadding(0, dp(8), 0, 0) })
-        settingsPanel.addView(themeCard)
         // Build 1.44: Setting shows only the folder scan and the column option. The audio/file info panels
         // are still created (other code updates their text) but are no longer attached to the screen.
         content.addView(playerPanel)   // simplified 98: the album page lives in the floating album window (see the stage)
@@ -913,7 +904,7 @@ class MainActivity : Activity() {
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
         val stage = FrameLayout(this).apply { setBackgroundColor(if (lightTheme) LIGHT_SURFACE else DARK_SURFACE) }
-        stage.addView(View(this).apply { background = newDarkDrawable().also { it.topEase = true } }, FrameLayout.LayoutParams(-1, -1))
+        stage.addView(View(this).apply { background = newDarkDrawable() }, FrameLayout.LayoutParams(-1, -1))
         // Hifi 1.43: Now Playing only: the cover itself, sharp, fills the top half of the screen behind the header and fades into the blurred backdrop.
         val coverView = NowPlayingCoverView(this).apply { light = lightTheme; bitmap = playerCoverBitmap; visibility = View.GONE }
         playerCoverView = coverView
@@ -927,7 +918,6 @@ class MainActivity : Activity() {
         coverView.infoBaselineProvider = { if (!::audioInfoInline.isInitialized) null else audioInfoInline.baseline.takeIf { it > 0 } }
         coverView.surfaceProvider = { veilSurface() }
         coverView.hiRes = isHiResNow()
-        coverView.durationProvider = { durationMs }
         coverView.positionProvider = { try { player?.currentPosition?.toFloat() ?: 0f } catch (_: Exception) { 0f } }
         coverView.setPlaying(try { player?.isPlaying == true } catch (_: Exception) { false })
         coverView.post { playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
@@ -1719,7 +1709,6 @@ class MainActivity : Activity() {
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
         if (::playView.isInitialized) { playView.imageTintList = ColorStateList.valueOf(playBoxInk()); playBoxView?.invalidate() }
         queueButton?.imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31: a little less dense than the text grey
-        themeIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         queueFullAlbumIcon?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         if (::seek.isInitialized) {
@@ -1747,72 +1736,7 @@ class MainActivity : Activity() {
 
 
 
-    /** Dark and Light share identical geometry; switching rebuilds the UI, never the player. */
-    private fun fillThemeButtons(container: LinearLayout) {
-        container.removeAllViews()
-        container.addView(action("DARK", !lightTheme) { setLightTheme(false) }, LinearLayout.LayoutParams(0, dp(40), 1f))
-        container.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-        container.addView(action("LIGHT", lightTheme) { setLightTheme(true) }, LinearLayout.LayoutParams(0, dp(40), 1f))
-    }
 
-    private var themeAnimating = false
-
-    /**
-     * Hifi 2.14: theme switch from the icon: a snapshot of the old screen stays on top while the new theme is built underneath, then a circle
-     * opens at the icon and grows over the whole screen (the new theme shows inside it); the new icon spins in. Falls back to a plain switch
-     * when the snapshot cannot be made.
-     */
-    private fun switchThemeAnimated(enabled: Boolean, originView: View?) {
-        if (lightTheme == enabled || themeAnimating) return
-        val decor = window.decorView as? android.view.ViewGroup
-        val w = decor?.width ?: 0
-        val h = decor?.height ?: 0
-        if (decor == null || w <= 0 || h <= 0 || originView == null) { setLightTheme(enabled); return }
-        val shot = try {
-            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { decor.draw(android.graphics.Canvas(it)) }
-        } catch (_: Throwable) { null }
-        if (shot == null) { setLightTheme(enabled); return }
-        val loc = IntArray(2)
-        originView.getLocationInWindow(loc)
-        val cx = loc[0] + originView.width / 2f
-        val cy = loc[1] + originView.height / 2f
-        val maxR = Math.hypot(maxOf(cx, w - cx).toDouble(), maxOf(cy, h - cy).toDouble()).toFloat()
-        themeAnimating = true
-        val overlay = object : View(this) {
-            var radius = 0f
-            private val path = android.graphics.Path()
-            override fun onDraw(canvas: android.graphics.Canvas) {
-                path.reset()
-                path.addCircle(cx, cy, radius, android.graphics.Path.Direction.CW)
-                canvas.save()
-                canvas.clipOutPath(path)
-                canvas.drawBitmap(shot, 0f, 0f, null)
-                canvas.restore()
-            }
-        }
-        overlay.isClickable = true
-        decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
-        setLightTheme(enabled)
-        themeIconView?.let { icon ->
-            icon.rotation = -200f; icon.scaleX = 0.3f; icon.scaleY = 0.3f
-            icon.animate().rotation(0f).scaleX(1f).scaleY(1f).setStartDelay(70).setDuration(260)
-                .setInterpolator(SOFT_LAND).start()
-        }
-        val anim = android.animation.ValueAnimator.ofFloat(0f, maxR)
-        anim.duration = 320
-        anim.interpolator = SOFT_LAND
-        anim.addUpdateListener { overlay.radius = it.animatedValue as Float; overlay.invalidate() }
-        anim.addListener(object : android.animation.AnimatorListenerAdapter() {
-            private fun finish() {
-                decor.removeView(overlay)
-                shot.recycle()
-                themeAnimating = false
-            }
-            override fun onAnimationEnd(animation: android.animation.Animator) = finish()
-            override fun onAnimationCancel(animation: android.animation.Animator) = finish()
-        })
-        overlay.post { anim.start() }
-    }
 
     /** Hifi 2.58: Adaptive (blurred cover backdrop) or Classic (no blur at all, also in the Blur widgets); both keep Dark and Light. */
     private var classicSide = 0
@@ -1868,67 +1792,9 @@ class MainActivity : Activity() {
      * if less than 15% of the cover is not black the plain mean is used. No cover = unchanged. The switch is delayed 260 ms (the track change
      * animation finishes first) and the target is read again when the delay ends, so two quick tracks end in one switch at most.
      */
-    private var themeSwitchPending = false
 
-    /** Hifi 3.0 simplified 5: Light (black ink) or Dark (white ink) by contrast against the dominant colour of the cover = the colour of the veil. */
-    private fun coverWantsLight(): Boolean? {
-        val dom = BackdropBlur.dominantColor(darkBackdropBitmap) ?: return null
-        return BackdropBlur.prefersDarkInk(dom)
-    }
 
-    private fun adaptThemeToCover() {
-        return   // Simplified Fusion 31: no mode follows the cover into Light any more (WHITE light, the other three dark)
-        @Suppress("UNREACHABLE_CODE") val want = coverWantsLight() ?: return
-        if (want == lightTheme || themeSwitchPending) return
-        themeSwitchPending = true
-        window.decorView.postDelayed({
-            themeSwitchPending = false
-            val now = coverWantsLight() ?: return@postDelayed
-            if (!isFinishing && !themeAnimating && now != lightTheme) crossfadeTheme(now)
-        }, 60L)
-    }
 
-    /** Hifi 3.0 simplified 2: the old screen stays on top as a picture while the new theme is built underneath, then fades out (260 ms). */
-    private fun crossfadeTheme(enabled: Boolean) {
-        val decor = window.decorView as? android.view.ViewGroup
-        val w = decor?.width ?: 0
-        val h = decor?.height ?: 0
-        val shot = if (decor == null || w <= 0 || h <= 0) null else try {
-            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { decor.draw(android.graphics.Canvas(it)) }
-        } catch (_: Throwable) { null }
-        if (decor == null || shot == null) { setLightTheme(enabled); return }
-        themeAnimating = true
-        val overlay = ImageView(this).apply { setImageBitmap(shot); isClickable = true }
-        decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
-        setLightTheme(enabled)
-        // simplified 3: the fade starts only after the new UI has drawn its first frame (the rebuild used to eat the first frames of the fade), and is a little longer
-        overlay.post {
-            decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-                override fun onPreDraw(): Boolean {
-                    decor.viewTreeObserver.removeOnPreDrawListener(this)
-                    overlay.animate().alpha(0f).setStartDelay(20L).setDuration(220L).setInterpolator(SOFT_LAND)
-                        .withEndAction { decor.removeView(overlay); shot.recycle(); themeAnimating = false }
-                        .start()
-                    return true
-                }
-            })
-            decor.invalidate()
-        }
-    }
-
-    private fun setLightTheme(enabled: Boolean) {
-        if (lightTheme == enabled) return
-        lightTheme = enabled
-        getPreferences(MODE_PRIVATE).edit().putBoolean("light_theme", enabled).apply()
-        appliedPlayerSurface = null; appliedInkSig = null
-        playerSurface = if (enabled) LIGHT_SURFACE else DARK_SURFACE
-        playerInk = if (enabled) Color.BLACK else Color.WHITE
-        applySystemBars()
-        val keepPage = currentPage   // Hifi 3.0 simplified 3: buildUi always ends on Now Playing; the page the user was on (album grid / opened album) comes back at once, under the cover picture
-        buildUi()
-        if (keepPage != "player") show(keepPage)
-        G6Widgets.renderAll(this)
-    }
 
     /** Cover for the Classic backdrop: scaled to ~96 px and box-blurred (see [BackdropBlur], shared with the blur widget). */
     private fun softCoverForBackdrop(source: android.graphics.Bitmap): android.graphics.Bitmap? = BackdropBlur.soft(source)
@@ -1969,7 +1835,6 @@ class MainActivity : Activity() {
             set(value) { field = value; invalidateSelf() }
         private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
         private val veilPaint = android.graphics.Paint()
-        var topEase = false
         var windowColor: (() -> Int)? = null   // TINT: the album window sits one step off the page colour
         /** Simplified Fusion 23: CLASSIC windows (album window, bar panel) are only the plain theme colour: no second cover band on top of the page's own one. */
         var plain = false
@@ -2018,13 +1883,6 @@ class MainActivity : Activity() {
                 srcRect.set(sx, sy, sx + sw, sy + sh)
                 canvas.drawBitmap(bmp, srcRect, b, bitmapPaint)
             }
-            if (false && topEase) {   // Simplified Fusion 35: the cover fills the top now, so the Blur page is one veil layer without the 50 % top half
-                // simplified 131: the upper half of the page background carries 50% less veil (the blurred cover shows through more); a smooth blend between 40% and 60% of the height, the lower half is unchanged
-                val rgb = tintedVeil and 0x00FFFFFF; val al = tintedVeil ushr 24
-                val low = ((al * 0.5f).toInt() shl 24) or rgb
-                veilPaint.shader = android.graphics.LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), intArrayOf(low, low, tintedVeil, tintedVeil), floatArrayOf(0f, 0.4f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
-                canvas.drawRect(b, veilPaint)
-            } else
             canvas.drawColor(tintedVeil)   // Hifi 1.53: veil 60% -> 70%; Hifi 1.36: veil 50% -> 60% (still one flat layer, no gradient)
         }
 
@@ -2106,7 +1964,6 @@ class MainActivity : Activity() {
         private var fly = 0f
         /** Simplified Fusion 37: TINT: the disc angle = song position in ms (one turn per SPIN_MS, the same for short and long tracks), so it is right after closing the app, a seek or a theme change. */
         var positionProvider: (() -> Float)? = null
-        var durationProvider: (() -> Int)? = null
         private var lastFrame = 0L
         private var inited = false
         private val flyAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
@@ -3937,7 +3794,6 @@ class MainActivity : Activity() {
                     updateAlbumPlayingMarks(try { exo.isPlaying } catch (_: Exception) { false })
                     val activeTrack = tracks.getOrNull(currentIndex) ?: return
                     notificationDismissed = false
-                    earlyCoverSweep(activeTrack)
                     titleView.text = activeTrack.title
                     artistView.text = activeTrack.artist
                     albumView.text = activeTrack.album
@@ -4069,7 +3925,6 @@ class MainActivity : Activity() {
         persistQueueState()
         currentIndex = index
         notificationDismissed = false
-        earlyCoverSweep(tracks[index])
         if (::queueRows.isInitialized) renderQueueRows()
         val track = tracks[index]
         pendingAutoplay = autoplay
@@ -4539,100 +4394,12 @@ class MainActivity : Activity() {
         }
     }
 
-    /** simplified 203: called at the very start of a track change, from a cover that is already cached: colour + Light/Dark switch first, so queue, covers and sweep all start on the same frame. */
-    private fun earlyCoverSweep(t: Track) {
-        if (currentPage != "player") return
-        val key = t.uri.toString()
-        val bmp = playerArtworkCache.get(key)?.takeIf { !it.isRecycled } ?: return
-        wipeToCover(bmp) { applyPlayerArtwork(bmp, false, key) }
-    }
 
     private fun showPlayerArtwork(bitmap: android.graphics.Bitmap?, provisional: Boolean = false, key: String? = null) {
-        if (bitmap != null && !isFinishing && wipeToCover(bitmap) { applyPlayerArtwork(bitmap, provisional, key) }) return
         applyPlayerArtwork(bitmap, provisional, key)
     }
 
-    /**
-     * simplified 202: when the new cover changes the page colour (or Light / Dark), the old screen stays on top as a picture and is swept away from right to
-     * left with a soft edge. The sweep takes the place of the cover slide. False = no colour change (or not a moment for it): the normal path runs.
-     */
-    private fun wipeToCover(bitmap: android.graphics.Bitmap, show: () -> Unit): Boolean {
-        if (true) return false   // Simplified Fusion 36: no sweep on a cover change in any mode (the normal cover slide runs)
-        if (themeAnimating || isDestroyed || startupSplashView?.parent != null || darkBackdropBitmap == null) return false
-        if (darkBackdropSource?.get() === bitmap) return false
-        val decor = window.decorView as? android.view.ViewGroup ?: return false
-        val w = decor.width; val h = decor.height
-        if (w <= 0 || h <= 0 || decor.windowVisibility != View.VISIBLE) return false
-        val soft = softCoverForBackdrop(bitmap) ?: return false
-        val newLight = if (UiMode.classic) !UiMode.black else false   // Simplified Fusion 31: BLUR / TINT always dark
-        // CLASSIC stays white: the sweep follows the change of the cover's own colour
-        val next = if (UiMode.classic) BackdropBlur.dominantColor(soft) ?: return false else BackdropBlur.surfaceColor(soft, newLight) ?: return false
-        val old = if (UiMode.classic) BackdropBlur.dominantColor(darkBackdropBitmap) ?: return false else veilSurface()
-        val distance = Math.abs(Color.red(old) - Color.red(next)) + Math.abs(Color.green(old) - Color.green(next)) + Math.abs(Color.blue(old) - Color.blue(next))
-        if (newLight == lightTheme && distance <= 24) return false
-        val shot = try {
-            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { decor.draw(android.graphics.Canvas(it)) }
-        } catch (_: Throwable) { return false }
-        themeAnimating = true
-        val overlay = WipeView(this, shot, resources.displayMetrics.density * (if (UiMode.tint) 56f else 120f)).apply { isClickable = true }
-        decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
-        show()
-        var finished = false
-        var started = false
-        fun endSweep() {
-            if (finished) return
-            finished = true
-            decor.removeView(overlay)
-            themeAnimating = false
-            adaptThemeToCover()   // another song may have arrived during the sweep
-        }
-        // simplified 203: everything that changes colour happens now, at the start of the event (before the queue / covers are drawn); the rest of the event then runs on the new screen
-        run {
-            if (newLight != lightTheme) setLightTheme(newLight)
-            else if (tabsPaletteDirty && currentPage == "player") retintPages(1)
-            decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-                override fun onPreDraw(): Boolean {
-                    decor.viewTreeObserver.removeOnPreDrawListener(this)
-                    if (started) return true
-                    started = true
-                    overlay.postOnAnimation {
-                        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                            duration = 420L
-                            interpolator = COVER_EASE
-                            addUpdateListener { overlay.progress = it.animatedValue as Float; overlay.invalidate() }
-                            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { endSweep() } })
-                            start()
-                        }
-                    }
-                    return true
-                }
-            })
-            decor.invalidate()
-        }
-        handler.postDelayed({ endSweep() }, 1800L)   // safety: the picture never stays
-        return true
-    }
 
-    /** The picture of the old screen: whole left of the moving edge, fading out over [feather] px, gone right of it. Drawn in strips (no off-screen layer). */
-    private class WipeView(context: Context, private val shot: android.graphics.Bitmap, private val feather: Float) : View(context) {
-        var progress = 0f
-        private val paint = Paint()
-        private val src = android.graphics.Rect()
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            val w = shot.width; val h = shot.height
-            val edge = (w - (w + feather) * progress).toInt()   // left end of the soft zone: from the right border to just past the left border
-            paint.alpha = 255
-            if (edge > 0) { src.set(0, 0, minOf(edge, w), h); canvas.drawBitmap(shot, src, src, paint) }
-            val steps = 16
-            for (i in 0 until steps) {
-                val a = (edge + feather * i / steps).toInt().coerceIn(0, w)
-                val b = (edge + feather * (i + 1) / steps).toInt().coerceIn(0, w)
-                if (b <= a) continue
-                paint.alpha = 255 - (255 * (i + 1) / (steps + 1))
-                src.set(a, 0, b, h); canvas.drawBitmap(shot, src, src, paint)
-            }
-        }
-    }
 
     /** The cover is applied: backdrop, accent, palette (provisional = a low-resolution stand-in, no notification/widget refresh). */
     private fun applyPlayerArtwork(bitmap: android.graphics.Bitmap?, provisional: Boolean, key: String?) {
@@ -4645,7 +4412,6 @@ class MainActivity : Activity() {
             // Colour comes from the cover that is on screen. A provisional thumbnail is sampled but not remembered.
             applyPlayerPalette(DARK_SURFACE)
             if (provisional) return
-            adaptThemeToCover()
             if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
         } else {
             playerCoverBitmap = null; playerCoverView?.bitmap = null; updateClassicCover(); artPlaceholder.visibility = View.VISIBLE; artPlaceholder.text = "NO COVER ART"; artPlaceholder.background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)

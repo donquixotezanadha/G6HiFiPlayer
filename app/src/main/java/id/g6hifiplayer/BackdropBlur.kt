@@ -12,8 +12,6 @@ internal object BackdropBlur {
     private const val SIDE = 96
     /** Hifi 2.56: colour strength of the blurred cover (1.0 = as the cover, brightness kept). Grey stays grey. */
     const val SATURATION = 1.0f   // Hifi 3.0 simplified 8: no extra colour strength (was 1.3 in Blur)
-    /** Hifi 3.0 simplified 4: true = fixed pure veil (see veilColor). */
-    const val SIMPLE_VEIL = true
 
     /**
      * Hifi 2.8: strength (alpha) of the white veil in Light. 70% (0xB3) as before, but over a mostly black cover the veil grows up to 85%
@@ -131,14 +129,6 @@ internal object BackdropBlur {
         (android.graphics.Color.green(bg) * (1 - share) + android.graphics.Color.green(accent) * share).toInt().coerceIn(0, 255),
         (android.graphics.Color.blue(bg) * (1 - share) + android.graphics.Color.blue(accent) * share).toInt().coerceIn(0, 255)) or 0xFF000000.toInt()
 
-    /** Hifi 3.0 simplified 5: true when black ink reads better than white on [colour] (WCAG contrast, the choice Android's notification makes). */
-    fun prefersDarkInk(colour: Int): Boolean {
-        fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
-        val l = 0.2126 * lin(android.graphics.Color.red(colour)) + 0.7152 * lin(android.graphics.Color.green(colour)) + 0.0722 * lin(android.graphics.Color.blue(colour))
-        // simplified 7: biased towards white ink (Dark rule): black ink only from relative luminance 0.30 (the plain WCAG tie is 0.18, which put black ink
-        // on vivid red). Red, saturated blue / purple / dark orange now get white ink; yellow, light green, cyan, pastel, cream, white keep black ink.
-        return l >= 0.30
-    }
 
     /** Fusion 6: TINT = the "Color" background of Simplified 207: a plain surface in the accent hue of the cover, no blur. */
     val colorMode: Boolean get() = UiMode.tint
@@ -193,13 +183,6 @@ internal object BackdropBlur {
 
     fun veilColor(soft: Bitmap?, light: Boolean): Int {
         if (UiMode.tint) surfaceColor(soft, light)?.let { return it or (0xFF shl 24) }
-        // Hifi 3.0 simplified 5: the veil IS the dominant colour of the cover (like the Android 9 media notification: background = the most populous
-        // colour of the artwork, ink white or black by contrast). Strong (75%, simplified 6; was 84%), the blur still shows through. No grey/white/black neutral veil,
-        // no cover-dependent strength. A cover without any picture keeps the plain white / black veil. The old code below is no longer reached.
-        if (SIMPLE_VEIL && light) {   // Simplified Fusion 32: BLUR is dark only and uses the Hifi Fusion dark veil below (black tinted by the cover hue)
-            val dom = dominantColor(soft) ?: return if (light) 0xC0FFFFFF.toInt() else 0xC0000000.toInt()
-            return (0xC0 shl 24) or (dom and 0xFFFFFF)
-        }
         val neutralAlpha = if (light) lightVeilAlpha(soft) else darkVeilAlpha(soft)
         val neutral = if (light) 0xFFFFFF else 0x000000
         if (soft == null || soft.isRecycled) return (neutralAlpha shl 24) or neutral

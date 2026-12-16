@@ -1879,3 +1879,8 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 38 (branch hifi-simplified-fusion-38, vc 695, from Fusion 37)
 - TINT disc: one turn per 5 minutes (37 had 60 s, still too fast), same for every track; redraw every 70 ms (about 14 a second, one pixel of rim movement).
+
+## Hifi Simplified Fusion 39 (branch hifi-simplified-fusion-39, vc 697, from Fusion 38) - clean-up only, no look change
+- Removed what no mode uses any more since the adaptive theme and the cover sweep are gone: cover sweep (wipeToCover, WipeView, earlyCoverSweep), adaptive Light/Dark (coverWantsLight, adaptThemeToCover, themeSwitchPending, crossfadeTheme), the manual theme switch (THEME card in Setting, fillThemeButtons, switchThemeAnimated, setLightTheme, themeIconView, themeAnimating), the 50 % top veil (topEase), the disc durationProvider, BackdropBlur.SIMPLE_VEIL branch and prefersDarkInk.
+- Kept: lightTheme itself (WHITE mode), veil / widget code (the Blur widgets still use the dominant cover colour).
+- vc 696 was taken by Fusion 23a (Fusion 23 without the sweep, branch hifi-simplified-fusion-23a).
