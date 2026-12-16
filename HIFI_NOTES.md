@@ -1161,3 +1161,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 23 (versionCode 667)
 - TINT: the cover is the CD of Simplified Fusion (static, spindle tinted with the page colour for dark/light). Its bottom edge = where the square cover ended. Hi-Res logo stays at the cover bottom height, right edge on the 20dp side gap.
+
+## Hifi Fusion 24 (versionCode 668)
+- Same as 23 (23 failed to compile: one extra brace).

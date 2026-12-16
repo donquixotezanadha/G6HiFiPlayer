@@ -1731,7 +1731,6 @@ class MainActivity : Activity() {
                 badge.draw(canvas)
             }
         }
-        }
 
         private val hubSheenPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
         private val hubSheenPath = android.graphics.Path()
