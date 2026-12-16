@@ -63,9 +63,9 @@ internal object BackdropBlur {
             y += 4
         }
         if (n == 0) return 0xD0
-        // Simplified Fusion 33: the darker the cover, the thinner the veil: a bright cover (mean brightness from 55 %) gets the full 85 %, a dark one (up to 10 %) only 40 %
+        // Simplified Fusion 34: a light, mid-tone Blur: the veil only runs from 16 % (dark cover) to 53 % (bright cover, mean brightness from 55 %); 33 had 40-85 %, which was too dark
         val f = ((sum / n - 0.10) / 0.45).coerceIn(0.0, 1.0)
-        return (0x66 + f * (0xD8 - 0x66)).toInt()
+        return (0x28 + f * (0x88 - 0x28)).toInt()
     }
 
     /**

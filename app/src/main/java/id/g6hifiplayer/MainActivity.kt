@@ -4554,6 +4554,7 @@ class MainActivity : Activity() {
      * left with a soft edge. The sweep takes the place of the cover slide. False = no colour change (or not a moment for it): the normal path runs.
      */
     private fun wipeToCover(bitmap: android.graphics.Bitmap, show: () -> Unit): Boolean {
+        if (!UiMode.classic && !UiMode.tint) return false   // Simplified Fusion 34: no sweep on a cover change in BLUR
         if (themeAnimating || isDestroyed || startupSplashView?.parent != null || darkBackdropBitmap == null) return false
         if (darkBackdropSource?.get() === bitmap) return false
         val decor = window.decorView as? android.view.ViewGroup ?: return false

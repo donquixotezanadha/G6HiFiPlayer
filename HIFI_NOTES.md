@@ -1860,3 +1860,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 33 (branch hifi-simplified-fusion-33, vc 690, from Fusion 32) - TRIAL
 - BLUR: dark veil strength follows the brightness of the cover: bright cover (mean >= 55 %) = 85 % veil, dark cover (<= 10 %) = 40 %, smooth between (was 69-82 %). No theme switch, so no clash with the animation. Checkpoints: Fusion 23 = adaptive theme without animation, Fusion 32 = Blur / Tint dark by default with animation.
+
+## Hifi Simplified Fusion 34 (branch hifi-simplified-fusion-34, vc 691, from Fusion 33) - TRIAL
+- BLUR veil range 40-85 % (33, too dark) -> 16 % (dark cover) .. 53 % (bright cover): a mid-tone Blur, thinnest on dark covers.
+- BLUR: no sweep (wipeToCover) when the cover changes. CLASSIC / TINT keep it.
