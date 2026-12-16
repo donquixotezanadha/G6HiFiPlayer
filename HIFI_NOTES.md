@@ -1164,3 +1164,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 24 (versionCode 668)
 - Same as 23 (23 failed to compile: one extra brace).
+
+## Hifi Fusion 25 (versionCode 669)
+- Fix: the Tint CD never showed (its position callback was wired to a view that did not exist yet); now wired where the page cover view is created.

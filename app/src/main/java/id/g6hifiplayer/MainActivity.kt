@@ -605,6 +605,16 @@ class MainActivity : Activity() {
         val coverView = NowPlayingCoverView(this).apply { light = lightTheme; bitmap = playerCoverBitmap; visibility = View.GONE }
         playerCoverView = coverView
         coverView.topInset = 0   // Hifi 1.49: cover and fade go up to the very top edge (behind the status bar)
+        coverView.surfaceProvider = { veilSurface() }   // Hifi Fusion 25: wired here (the cover box is built earlier than this view, so it is read at draw time)
+        coverView.discState = {
+            val box = classicCoverBox
+            if (!UiMode.round || box == null) null else {
+                val a = IntArray(2); val b = IntArray(2)
+                coverView.getLocationOnScreen(a); box.getLocationOnScreen(b)
+                val ty = box.translationY
+                floatArrayOf((b[1] - a[1]) - ty + box.height, if (box.visibility == View.VISIBLE) box.alpha else 0f, ty, box.width.toFloat())
+            }
+        }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
         // Build 1.55: in Classic the page draws behind the (transparent) Android navigation bar; the app's own bottom bar
@@ -1057,17 +1067,6 @@ class MainActivity : Activity() {
             visibility = View.INVISIBLE
         }
         classicCoverBox = classicCover
-        playerCoverView?.let { cv ->   // Hifi Fusion 23: TINT disc follows the (invisible) cover box: its bottom edge, fade and slide
-            cv.surfaceProvider = { veilSurface() }
-            cv.discState = {
-                if (!UiMode.round) null else {
-                    val a = IntArray(2); val b = IntArray(2)
-                    cv.getLocationOnScreen(a); classicCover.getLocationOnScreen(b)
-                    val ty = classicCover.translationY
-                    floatArrayOf((b[1] - a[1]) - ty + classicCover.height, if (classicCover.visibility == View.VISIBLE) classicCover.alpha else 0f, ty, classicCover.width.toFloat())
-                }
-            }
-        }
         if (UiMode.mono) {   // Fusion 20: Classic: soft black drop shadow under the Now Playing cover
             val pad = dp(CLASSIC_SHADOW_DP)
             classicCover.shadowPx = pad
