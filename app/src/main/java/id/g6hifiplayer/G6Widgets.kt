@@ -127,11 +127,11 @@ object G6Widgets {
     private fun mutedNow(light: Boolean) = if (UiMode.classic) (if (light) 0xFF484848.toInt() else 0xFFA5A5A5.toInt()) else BackdropBlur.readableInk(deepNow(light), light, 0.75f, 4.5)
     private fun iconSoftNow(light: Boolean) = if (UiMode.classic) (if (light) Color.BLACK else Color.WHITE) else BackdropBlur.readableInk(deepNow(light), light, 0.65f, 3.0)
     /** simplified 163: the play box of the widgets = the most vivid colour of the cover (grey cover: the normal accent); its icon is dark on a light box, white on a dark one. */
-    private fun playBoxNow(): Int = (progressEndNow ?: accentNow) or 0xFF000000.toInt()
+    private fun playBoxNow(): Int = if (!UiMode.classic && !UiMode.tint) 0x33FFFFFF else (progressEndNow ?: accentNow) or 0xFF000000.toInt()   // 43: BLUR = see-through white
     /** simplified 166: the icon follows the theme accent; only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon (dark on a light box, white on a dark one). */
     private fun playInkNow(): Int {
         val box = playBoxNow(); val ink = accentNow
-        if (UiMode.classic) return ink
+        if (UiMode.classic || !UiMode.tint) return ink
         if (UiMode.tint && BackdropBlur.contrast(ink, box) < 2.5) return if (BackdropBlur.contrast(Color.WHITE, box) >= BackdropBlur.contrast(0xFF101014.toInt(), box)) Color.WHITE else 0xFF101014.toInt()
         fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
         return if (progressEndNow == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
@@ -150,7 +150,7 @@ object G6Widgets {
             } else AlbumAccent.NEUTRAL
             storeAccent(prefs, result)
         }
-        progressEndNow = AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)   // simplified 163: vivid cover colour = end of the progress gradient and the colour of the play box
+        progressEndNow = if (!UiMode.classic && !UiMode.tint) null else AlbumAccent.vivid(prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK), light)   // simplified 163: vivid cover colour = end of the progress gradient and the colour of the play box
         if (UiMode.classic) {   // the same play box / progress end as the app: the vivid cover colour lightened
             val base = progressEndNow ?: 0xFF808080.toInt()
             val to = if (light) Color.WHITE else Color.BLACK; val f = if (light) 0.5f else 0.45f   // lightened (Light) / darkened (Dark), as the app's play box
@@ -170,7 +170,7 @@ object G6Widgets {
             }
             return
         }
-        accentNow = if (UiMode.classic) Color.WHITE else prefs.getInt(K_ACCENT, AlbumAccent.DEFAULT_ACCENT)
+        accentNow = if (UiMode.classic || !UiMode.tint) Color.WHITE else prefs.getInt(K_ACCENT, AlbumAccent.DEFAULT_ACCENT)   // 43: BLUR white
         if (UiMode.tint) accentNow = BackdropBlur.standOut(accentNow, deepNow(false), false)
         cardColorNow = if (UiMode.classic) AlbumAccent.DEFAULT_DARK else prefs.getInt(K_ACCENT_DARK, AlbumAccent.DEFAULT_DARK)
     }

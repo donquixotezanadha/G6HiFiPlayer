@@ -1898,3 +1898,8 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 42 (branch hifi-simplified-fusion-42, vc 701, from Fusion 41)
 - BLUR fade: pause (the fade rises) 620 ms, play (it sinks) 750 ms: the rising one looked slower to the eye.
 - The three dots were hidden in 41: they sit in the stage BELOW the mini bar panel, and 41 moved them into the bar row. Now bringToFront() after the bar is added, and their position no longer depends on dotsSpot(): x = centre on the 22dp side gap, y = centre of the mini bar cover row (level with the "<").
+
+## Simplified Fusion 43 (versionCode 702)
+- Mini bar, all modes: the "<" chevron is centred between the 4th cover and the three dots.
+- BLUR: every accent is white (controls, progress bar, x button, widgets); the play button background is see-through white (0x33, like the round x). Only the playing track (row title, number, bars, highlight) keeps the cover accent (`trackAccent`).
+- Widgets in BLUR follow: white accent, white progress, see-through white play box.

@@ -124,8 +124,10 @@ class MainActivity : Activity() {
     private var albumDark = AlbumAccent.DEFAULT_DARK
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
-    private val progressEnd: Int? get() = if (UiMode.classic) null else if (UiMode.tint) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else AlbumAccent.vivid(albumDark, lightTheme)   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
-    private val accentColor get() = if (UiMode.classic) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.tint) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
+    private val progressEnd: Int? get() = if (UiMode.classic) null else if (UiMode.tint) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else null   // simplified 163: the played part ends in the vivid cover colour (like Classic); Hifi 3.0 blur 3 had no gradient
+    /** Simplified Fusion 43: BLUR accents are white; only the playing track keeps the cover accent (trackAccent). */
+    private val trackAccent get() = if (UiMode.classic || UiMode.tint) accentColor else (if (lightTheme) albumAccentLight else albumAccent)
+    private val accentColor get() = if (!UiMode.classic && !UiMode.tint) Color.WHITE else if (UiMode.classic) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.tint) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
     /** Simplified Fusion 2: CLASSIC progress is one flat colour, the colour of the play box (grey cover: the theme accent). */
     private val progressStart: Int get() = if (UiMode.classic && AlbumAccent.vivid(albumDark, lightTheme) != null) playBoxColor() else accentColor
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
@@ -437,7 +439,7 @@ class MainActivity : Activity() {
     private fun restyleClearButtons() {
         for (b in clearButtons) { (b as? TextView)?.setTextColor(accentColor); (b as? ImageView)?.setColorFilter(accentColor) }   // simplified 181: the x has the accent colour like previous / next
         for (b in clearButtons) b.background = RippleDrawable(rippleTint(0x30),
-            GradientDrawable().apply { shape = if (UiMode.classic) GradientDrawable.RECTANGLE else GradientDrawable.OVAL; setColor(selectedHighlight()) },   // simplified 182: the see-through colour of the playing track
+            GradientDrawable().apply { shape = if (UiMode.classic) GradientDrawable.RECTANGLE else GradientDrawable.OVAL; setColor(withAlpha(accentColor, 0x33)) },   // 43: white in BLUR; simplified 182: the see-through colour of the playing track
             GradientDrawable().apply { shape = if (UiMode.classic) GradientDrawable.RECTANGLE else GradientDrawable.OVAL; setColor(Color.BLACK) }).also { if (UiMode.classic) it.radius = dp(60) }   // simplified 176: round box, plain round ripple
     }
 
@@ -1921,11 +1923,10 @@ class MainActivity : Activity() {
             val len = h + (maxLen - h).coerceAtLeast(0f) * progress
             val left = rightEdge - len
             val a = accentOf()
-            val full = a or (0xFF shl 24)   // simplified 157: solid accent of the cover (no transparency)
             rect.set(left, 0f, rightEdge, h)
             // the square at the right end stays solid; the extension fades from solid (near the square) to transparent (left end)
-            val startCol = (a and 0x00FFFFFF) or (((0xFF * (1f - progress)).toInt()) shl 24)
-            paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, startCol, a or (0xFF shl 24), android.graphics.Shader.TileMode.CLAMP)
+            val startCol = (a and 0x00FFFFFF) or (((Color.alpha(a) * (1f - progress)).toInt()) shl 24)
+            paint.shader = android.graphics.LinearGradient(left, 0f, rightEdge - h * 0.4f, 0f, startCol, a, android.graphics.Shader.TileMode.CLAMP)
             // simplified 169: the right corners stay round; the left corners flatten while the box grows (paused = round on every side), so the fade has no rounded end
             val rr = if (UiMode.classic) h / 2f else 16f * d; val rl = rr * (1f - progress)   // CLASSIC: a circle at rest
             boxPath.reset(); boxPath.addRoundRect(rect, floatArrayOf(rl, rl, rr, rr, rr, rr, rl, rl), android.graphics.Path.Direction.CW)
@@ -2460,7 +2461,8 @@ class MainActivity : Activity() {
             arrowPaint.strokeWidth = (if (round) 2.2f else 1.4f) * d
             arrowPaint.strokeCap = if (round) android.graphics.Paint.Cap.ROUND else android.graphics.Paint.Cap.BUTT
             arrowPaint.strokeJoin = if (round) android.graphics.Paint.Join.ROUND else android.graphics.Paint.Join.MITER
-            val right = (w - cutPx) + dp(8) + arrowW + (if (round) arrowPaint.strokeWidth / 2f else 0f)
+            val mid = (3 * pitch + coverW + (w - dp(22))) / 2f   // 43: centred between the 4th cover and the three dots
+            val right = mid + arrowW / 2f + (if (round) arrowPaint.strokeWidth / 2f else 0f)
             val cy = h / 2f
             arrowPath.reset()
             arrowPath.moveTo(right, cy - arrowH / 2f)
@@ -3520,13 +3522,13 @@ class MainActivity : Activity() {
         (albumPlayingMarks + queuePlayingMarks).forEach { m ->
             val current = currentIndex >= 0 && m.index == currentIndex && (m.occurrence < 0 || m.occurrence == curOcc)
             m.bars.visibility = if (current) View.VISIBLE else View.INVISIBLE
-            m.bars.setBarColor(accentColor)
+            m.bars.setBarColor(trackAccent)
             m.bars.playing = current && playing
-            m.title.setTextColor(if (current) accentColor else WHITE)
-            m.number.setTextColor(if (current) accentColor else MUTED)
+            m.title.setTextColor(if (current) trackAccent else WHITE)
+            m.number.setTextColor(if (current) trackAccent else MUTED)
             // Build 2.10: the queue's "x" is grey except on the selected track, where it keeps the accent.
-            (m.action as? ImageView)?.setColorFilter(if (current) accentColor else ACTION_GREY)
-            (m.action as? TextView)?.setTextColor(if (current) accentColor else ACTION_GREY)
+            (m.action as? ImageView)?.setColorFilter(if (current) trackAccent else ACTION_GREY)
+            (m.action as? TextView)?.setTextColor(if (current) trackAccent else ACTION_GREY)
             if (queuePlayingMarks.contains(m)) {
                 val pl = m.row.paddingLeft; val pt = m.row.paddingTop; val pr = m.row.paddingRight; val pb = m.row.paddingBottom
                 m.row.background = android.graphics.drawable.InsetDrawable(EdgeFadeHighlightDrawable(if (current) selectedHighlight() else Color.TRANSPARENT), dp(22), 0, dp(22), 0)
@@ -3639,7 +3641,7 @@ class MainActivity : Activity() {
             })
         }
         row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-        val bars = EqualizerView(this, accentColor).apply { visibility = View.INVISIBLE }
+        val bars = EqualizerView(this, trackAccent).apply { visibility = View.INVISIBLE }
         row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
         val addQueue: View = if (UiMode.classic) iconImageAction(R.drawable.ic_plus) { addToQueue(entry.index) }.apply { contentDescription = "Add ${t.title} to queue" } else iconAction("+") { addToQueue(entry.index) }.apply { textSize = 22f; setTextColor(ACTION_GREY); contentDescription = "Add ${t.title} to queue" }
         row.addView(addQueue, LinearLayout.LayoutParams(dp(40), dp(36)))
@@ -3967,11 +3969,11 @@ class MainActivity : Activity() {
     /** simplified 157: the play box is the solid accent of the cover: its icon is dark on a light accent, white on a dark one. */
     /** simplified 162: the play box takes the most vivid colour of the cover (the same vivid colour as the Classic progress bar: saturation 0.88, lightness 0.62 dark / 0.45 light); a grey cover keeps the normal accent. */
     private fun playBoxColor(): Int = if (UiMode.classic) mixColors(AlbumAccent.vivid(albumDark, lightTheme) ?: 0xFF808080.toInt(), if (lightTheme) Color.WHITE else Color.BLACK, if (lightTheme) 0.5f else 0.45f) or 0xFF000000.toInt()   // Light: lightened, Dark: darkened, so it never clashes with the icon
-        else if (UiMode.tint) (progressEnd ?: accentColor) or 0xFF000000.toInt() else (AlbumAccent.vivid(albumDark, lightTheme) ?: accentColor) or 0xFF000000.toInt()
+        else if (UiMode.tint) (progressEnd ?: accentColor) or 0xFF000000.toInt() else 0x33FFFFFF   // 43: BLUR = see-through white like the round x button
     /** simplified 166: the icon follows the theme (dark in a light theme, light in a dark one); only a cover with no colour (grey / black and white) whose box is close to that icon colour gets a contrast icon. */
     private fun playBoxInk(): Int {
         val box = playBoxColor(); val ink = accentColor
-        if (UiMode.classic) return ink
+        if (UiMode.classic || !UiMode.tint) return ink
         if (UiMode.tint && BackdropBlur.contrast(ink, box) < 2.5) return if (BackdropBlur.contrast(Color.WHITE, box) >= BackdropBlur.contrast(0xFF101014.toInt(), box)) Color.WHITE else 0xFF101014.toInt()
         fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
         return if (AlbumAccent.vivid(albumDark, lightTheme) == null && Math.abs(lum(box) - lum(ink)) < 0.4) (if (lum(box) > 0.55) 0xFF101014.toInt() else Color.WHITE) else ink
@@ -4855,7 +4857,7 @@ class MainActivity : Activity() {
         scrollFadeHost?.configureFade(false, 0, 0)   // simplified 97: the album list runs behind the mini player down to the middle of the navigation bar (soft fade, as Hifi 1.81)   // simplified 49: a plain cut (no fade) right above the queue   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
     }
 
-    private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)
+    private fun selectedHighlight(): Int = withAlpha(trackAccent, 0x33)
 
     /** simplified 139: the row highlight, 8dp shorter on each side. An InsetDrawable reports a padding, which would replace the row's own padding, so the padding is put back. */
     /** simplified 146: highlight of the queue (not floating): no box around the row; the colour is full in the middle and fades out towards the left and right gap. */
@@ -4974,7 +4976,7 @@ class MainActivity : Activity() {
                 })
             }
             row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-            val bars = EqualizerView(this, accentColor).apply { visibility = View.INVISIBLE }
+            val bars = EqualizerView(this, trackAccent).apply { visibility = View.INVISIBLE }
             row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
             val doRemove: () -> Unit = {
                 if (trackIndex == currentIndex && queue.indexOf(currentIndex) == position) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
@@ -4995,8 +4997,8 @@ class MainActivity : Activity() {
                     }.start()
                 }
             }
-            val remove: View = if (UiMode.classic) iconImageAction(R.drawable.ic_x, dp(9)) { doRemove() }.apply { setColorFilter(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
-                else iconAction("×") { doRemove() }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }
+            val remove: View = if (UiMode.classic) iconImageAction(R.drawable.ic_x, dp(9)) { doRemove() }.apply { setColorFilter(if (trackIndex == currentIndex) trackAccent else ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
+                else iconAction("×") { doRemove() }.apply { textSize = 22f; setTextColor(if (trackIndex == currentIndex) trackAccent else ACTION_GREY); contentDescription = "Remove ${track.title} from queue"; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }
             row.addView(remove, LinearLayout.LayoutParams(if (UiMode.classic) dp(28) else dp(32), dp(36)))
             // simplified 180: swipe a row to the right = remove it (same as the x); the row follows the finger, past 35% of the width (or a quick flick) it goes
             run {
@@ -5255,7 +5257,7 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER
         themed {
             setTextColor(if (primary) BG else WHITE)
-            background = RippleDrawable(rippleTint(0x30), shape(if (primary) withAlpha(accentColor, 0xCC) else LINE, 14), null)
+            background = RippleDrawable(rippleTint(0x30), shape(if (primary) withAlpha(trackAccent, 0xCC) else LINE, 14), null)
         }
         isClickable = true; isFocusable = true; setOnClickListener { click() }
     }
