@@ -148,8 +148,8 @@ internal object BackdropBlur {
         if (soft == null || soft.isRecycled || soft.width <= 0 || soft.height <= 0) return null
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(AlbumAccent.from(soft).dark, hsv)
-        if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF161618.toInt()
-        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
+        if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF3A3A3E.toInt()
+        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.52f, if (light) 0.96f else 0.40f))   // Simplified Fusion 36: TINT is dark only and sits half way (was 0.62 / 0.22, too dark)
         val grey = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
         val keep = if (light) 0.75f else 0.81f
         fun calm(v: Int) = (grey + (v - grey) * keep).toInt().coerceIn(0, 255)

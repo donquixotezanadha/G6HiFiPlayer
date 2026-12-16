@@ -1867,3 +1867,8 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Hifi Simplified Fusion 35 (branch hifi-simplified-fusion-35, vc 692, from Fusion 34)
 - BLUR: blur radius doubled (4 -> 8, 2 passes) for the Blur look only; the page background is ONE veil layer (the "top half 50 % less veil" rule of simplified 131 is off, since the cover now fills the top).
+
+## Hifi Simplified Fusion 36 (branch hifi-simplified-fusion-36, vc 693, from Fusion 35)
+- No cover sweep (wipeToCover) in any mode.
+- TINT surface (dark only) half way between dark and light: saturation 0.62 -> 0.52, value 0.22 -> 0.40; grey cover 0x161618 -> 0x3A3A3E.
+- TINT disc redraw interval follows the track length: one redraw per ~1px of rim movement (40..250 ms), instead of a fixed 33 ms. Slow disc = fewer redraws = less work; stays in sync with the song position as before. Still stops in the background.

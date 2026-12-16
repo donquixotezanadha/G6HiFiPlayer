@@ -927,6 +927,7 @@ class MainActivity : Activity() {
         coverView.infoBaselineProvider = { if (!::audioInfoInline.isInitialized) null else audioInfoInline.baseline.takeIf { it > 0 } }
         coverView.surfaceProvider = { veilSurface() }
         coverView.hiRes = isHiResNow()
+        coverView.durationProvider = { durationMs }
         coverView.positionProvider = { try { val p = player; if (p == null || durationMs <= 0) 0f else p.currentPosition.toFloat() / durationMs } catch (_: Exception) { 0f } }
         coverView.setPlaying(try { player?.isPlaying == true } catch (_: Exception) { false })
         coverView.post { playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
@@ -2105,6 +2106,7 @@ class MainActivity : Activity() {
         private var fly = 0f
         /** Simplified Fusion 25: TINT: the disc angle follows the song position (0..1 of the track = one turn), so it is right after closing the app, a seek or a theme change. */
         var positionProvider: (() -> Float)? = null
+        var durationProvider: (() -> Int)? = null
         private var lastFrame = 0L
         private var inited = false
         private val flyAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
@@ -2147,7 +2149,11 @@ class MainActivity : Activity() {
             val now = android.os.SystemClock.uptimeMillis()
             lastFrame = now
             invalidate()
-            postDelayed(frame, 33L)   // Simplified Fusion 28: ~30 redraws a second (27 had 10, too coarse; 24 had every frame)
+            // Simplified Fusion 36: redraw only when the rim of the disc has moved about one pixel: a long track turns slowly, so it needs far fewer redraws (about 18 a second for 4 minutes, 7 for 10)
+            val dur = (durationProvider?.invoke() ?: 0).coerceAtLeast(1)
+            val rimPx = (width * 0.611f).coerceAtLeast(100f)
+            val gap = ((57.3f / rimPx) / (360f / dur)).toLong().coerceIn(40L, 250L)
+            postDelayed(frame, gap)
         }
 
         override fun onAttachedToWindow() { super.onAttachedToWindow(); startSpin() }
@@ -4554,7 +4560,7 @@ class MainActivity : Activity() {
      * left with a soft edge. The sweep takes the place of the cover slide. False = no colour change (or not a moment for it): the normal path runs.
      */
     private fun wipeToCover(bitmap: android.graphics.Bitmap, show: () -> Unit): Boolean {
-        if (!UiMode.classic && !UiMode.tint) return false   // Simplified Fusion 34: no sweep on a cover change in BLUR
+        if (true) return false   // Simplified Fusion 36: no sweep on a cover change in any mode (the normal cover slide runs)
         if (themeAnimating || isDestroyed || startupSplashView?.parent != null || darkBackdropBitmap == null) return false
         if (darkBackdropSource?.get() === bitmap) return false
         val decor = window.decorView as? android.view.ViewGroup ?: return false
