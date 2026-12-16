@@ -1496,17 +1496,27 @@ class MainActivity : Activity() {
             canvas.drawBitmap(bmp, null, shadowDest, shadowPaint)
         }
 
+        /** Hifi Fusion 26/27: the picture (and the Hi-Res logo) grow upwards round the bottom edge of the cover. */
+        private fun growCanvas(canvas: android.graphics.Canvas) {
+            if (shadowPx <= 0) return
+            val side = (width - 2 * shadowPx).toFloat()
+            val e = (coverFly?.fly ?: 1f) * 4f * resources.displayMetrics.density
+            if (side > 0f && e > 0f) { val sc = (side + e) / side; canvas.scale(sc, sc, width / 2f, (height - shadowPx).toFloat()) }
+        }
+        override fun onDrawForeground(canvas: android.graphics.Canvas) {
+            val save = canvas.save()
+            growCanvas(canvas)
+            super.onDrawForeground(canvas)
+            canvas.restoreToCount(save)
+        }
+
         private val clip = android.graphics.Path()
         override fun onDraw(canvas: android.graphics.Canvas) {
             if (shadowPx > 0 && drawable != null) drawShadow(canvas)
             clip.reset()
             clip.addRoundRect(android.graphics.RectF(shadowPx.toFloat(), shadowPx.toFloat(), (width - shadowPx).toFloat(), (height - shadowPx).toFloat()), radiusPx, radiusPx, android.graphics.Path.Direction.CW)
             val save = canvas.save()
-            if (shadowPx > 0) {   // Hifi Fusion 26: the picture grows upwards round the bottom edge of the cover
-                val side = (width - 2 * shadowPx).toFloat()
-                val e = (coverFly?.fly ?: 1f) * 4f * resources.displayMetrics.density
-                if (side > 0f && e > 0f) { val sc = (side + e) / side; canvas.scale(sc, sc, width / 2f, (height - shadowPx).toFloat()) }
-            }
+            growCanvas(canvas)
             canvas.clipPath(clip)
             super.onDraw(canvas)
             canvas.restoreToCount(save)
@@ -1675,7 +1685,7 @@ class MainActivity : Activity() {
             if (!spinWanted()) { lastFrame = 0L; return }
             lastFrame = android.os.SystemClock.uptimeMillis()
             invalidate()
-            postDelayed(frame, 70L)   // one turn per 5 minutes: ~14 redraws a second are enough
+            postDelayed(frame, 33L)   // Fusion 27: ~30 redraws a second, so the slow turn is smoother
         }
         override fun onAttachedToWindow() { super.onAttachedToWindow(); coverFly?.add(flyListener); startSpin() }
         override fun onDetachedFromWindow() { coverFly?.remove(flyListener); removeCallbacks(frame); lastFrame = 0L; super.onDetachedFromWindow() }
@@ -1868,7 +1878,7 @@ class MainActivity : Activity() {
         companion object {
             const val BOTTOM_FADE = 0.40f  // share of the cover height used to fade its bottom into the blur
             const val PAUSED_FADE = 0.88f  // BLUR, paused
-            private const val SPIN_MS = 300000L   // TINT: one turn of the disc per 5 minutes
+            private const val SPIN_MS = 200000L   // TINT: one turn of the disc per ~3.3 minutes (Fusion 27: a little faster than the 5 minutes of Simplified Fusion)
         }
     }
 

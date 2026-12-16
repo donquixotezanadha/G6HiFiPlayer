@@ -1170,3 +1170,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 26 (versionCode 670)
 - Main-cover play/pause animation from Simplified Fusion in all modes, one state (CoverFly.kt) kept in the activity so a theme change never resets it: BLUR fade (paused 88% / playing 40%, 620/750 ms), CLASSIC cover +4dp upward with wider shadow (520 ms), TINT disc turns once per 5 min from the song position (picture centred on the disc centre).
+
+## Hifi Fusion 27 (versionCode 671)
+- TINT disc: one turn per 200 s (was 300 s), redraw every 33 ms (was 70 ms). CLASSIC: the Hi-Res logo now grows with the cover (as in Simplified Fusion).
