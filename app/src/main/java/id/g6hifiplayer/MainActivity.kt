@@ -1057,6 +1057,17 @@ class MainActivity : Activity() {
             visibility = View.INVISIBLE
         }
         classicCoverBox = classicCover
+        playerCoverView?.let { cv ->   // Hifi Fusion 23: TINT disc follows the (invisible) cover box: its bottom edge, fade and slide
+            cv.surfaceProvider = { veilSurface() }
+            cv.discState = {
+                if (!UiMode.round) null else {
+                    val a = IntArray(2); val b = IntArray(2)
+                    cv.getLocationOnScreen(a); classicCover.getLocationOnScreen(b)
+                    val ty = classicCover.translationY
+                    floatArrayOf((b[1] - a[1]) - ty + classicCover.height, if (classicCover.visibility == View.VISIBLE) classicCover.alpha else 0f, ty, classicCover.width.toFloat())
+                }
+            }
+        }
         if (UiMode.mono) {   // Fusion 20: Classic: soft black drop shadow under the Now Playing cover
             val pad = dp(CLASSIC_SHADOW_DP)
             classicCover.shadowPx = pad
@@ -1263,6 +1274,7 @@ class MainActivity : Activity() {
         if (result.accent == albumAccent && result.dark == albumDark && result.lightAccent == albumAccentLight && result.lightTint == albumTint && veilNow == accentVeil) return
         accentVeil = veilNow
         classicCoverBox?.let { box -> box.post { box.invalidate() } }
+        playerCoverView?.let { cv -> cv.post { cv.invalidate() } }
         if (::queueMiniArt.isInitialized) queueMiniArt.post { queueMiniArt.invalidate() }
         albumAccent = result.accent
         albumDark = result.dark
@@ -1291,7 +1303,7 @@ class MainActivity : Activity() {
         if (appliedPlayerSurface == targetSurface && appliedInkSig == inkSig) return
         appliedPlayerSurface = targetSurface
         appliedInkSig = inkSig
-        classicCoverBox?.invalidate()
+        classicCoverBox?.invalidate(); playerCoverView?.invalidate()
         if (::queueMiniArt.isInitialized) queueMiniArt.invalidate()
         playerSurface = targetSurface
         playerInk = if (lightTheme) Color.BLACK else Color.WHITE
@@ -1418,25 +1430,26 @@ class MainActivity : Activity() {
         box.animate().cancel()
         if (!firstCoverRevealDone) {   // Hifi 2.73 classic 123: the very first cover of a start never slides: at once under the splash, or a plain fade if the splash is already gone
             firstCoverRevealDone = true
-            if (startupSplashView?.parent != null) { box.translationY = 0f; box.alpha = 1f; box.visibility = View.VISIBLE; return }
+            if (startupSplashView?.parent != null) { box.translationY = 0f; box.alpha = 1f; box.visibility = View.VISIBLE; playerCoverView?.invalidate(); return }
             if (box.visibility != View.VISIBLE) { box.alpha = 0f; box.translationY = 0f; box.visibility = View.VISIBLE }
-            box.animate().alpha(1f).setDuration(200L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+            box.animate().alpha(1f).setDuration(200L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).setUpdateListener { playerCoverView?.invalidate() }.start()
             return
         }
         if (box.visibility != View.VISIBLE) { box.alpha = 0f; box.translationY = dp(28).toFloat(); box.visibility = View.VISIBLE }
-        box.animate().alpha(1f).translationY(0f).setDuration(280L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+        box.animate().alpha(1f).translationY(0f).setDuration(280L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).setUpdateListener { playerCoverView?.invalidate() }.start()
     }
 
     private fun updateClassicCover() {
         val box = classicCoverBox ?: return
         val bmp = playerCoverBitmap?.takeIf { !it.isRecycled }
         if (classicUi && bmp != null) {
-            box.setImageBitmap(bmp)
-            box.foreground = if (isHiResNow()) coverBadge() else null
+            if (UiMode.round) box.setImageDrawable(null) else box.setImageBitmap(bmp)   // Hifi Fusion 23: TINT draws the CD in the page cover view
+            box.foreground = if (!UiMode.round && isHiResNow()) coverBadge() else null
+            playerCoverView?.hiRes = isHiResNow(); playerCoverView?.invalidate()
             revealClassicCover()   // waits for the first layout when the size is not known yet
         } else {
             box.animate().cancel()
-            box.setImageDrawable(null); box.alpha = 0f; box.visibility = View.INVISIBLE
+            box.setImageDrawable(null); box.alpha = 0f; box.visibility = View.INVISIBLE; playerCoverView?.invalidate()
         }
     }
 
@@ -1633,7 +1646,156 @@ class MainActivity : Activity() {
         }
         private val dstRect = android.graphics.RectF()
 
+        var hiRes = false
+        /** [bottom of the cover box, alpha, translationY, side] in this view's coordinates (Tint only); null = nothing to draw. */
+        var discState: (() -> FloatArray?)? = null
+        private val badge = HiResBadgeDrawable(context)
+        private val badgeRect = android.graphics.Rect()
+
+        private val discPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+        private val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val discShadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val sheenPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val discPath = android.graphics.Path()
+        private val discShadowPath = android.graphics.Path()
+        private val discMatrix = android.graphics.Matrix()
+        private var discBitmap: android.graphics.Bitmap? = null
+        private var discKey = 0f
+
+        /**
+         * TINT: the cover as a CD (his mockup): a large disc that runs off the top and the left of the screen, hole with its stacking ring
+         * at the upper left, a thin line inside the rim, a faint sheen and a soft shadow. Its bottom is level with the bottom of the info block.
+         */
+        private fun drawDisc(canvas: android.graphics.Canvas, bmp: android.graphics.Bitmap, coverBottom: Float, coverSide: Float) {
+            val d = resources.displayMetrics.density
+            val w = width.toFloat()
+            // Simplified Fusion 18: 5dp smaller round the same centre (the hole stays), so the bottom is level with the text of the info line
+            val full = w * 0.611f
+            val radius = full - 5f * d
+            val cx = w * 0.2475f
+            val bottom = coverBottom   // Hifi Fusion 23: the disc ends exactly where the square cover used to end (above the title)
+            val cy = bottom - radius
+            val hole = 44f * d           // Simplified Fusion 19: the black spindle clamp (was a 54dp see-through hole)
+            val clear = 62f * d          // clear plastic up to the stacking ring
+            val hub = 80f * d            // mirror band up to where the print starts
+            val key = bottom * 10000f + w
+            if (discBitmap !== bmp || discKey != key) {
+                discBitmap = bmp; discKey = key
+                // the whole picture sits on the visible part of the disc (screen top to disc bottom, ending at the disc's right edge)
+                val sq = minOf(bmp.width, bmp.height)
+                val k = bottom / sq
+                discMatrix.reset()
+                discMatrix.setTranslate(-(bmp.width - sq) / 2f, -(bmp.height - sq) / 2f)
+                discMatrix.postScale(k, k)
+                discMatrix.postTranslate(cx + radius - bottom, 0f)
+                discPaint.shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(discMatrix) }
+                discPath.reset(); discPath.fillType = android.graphics.Path.FillType.EVEN_ODD
+                discPath.addCircle(cx, cy, radius, android.graphics.Path.Direction.CW)
+                discPath.addCircle(cx, cy, hole, android.graphics.Path.Direction.CW)
+                val outer = radius + 24f * d; val sy = cy + 5f * d
+                discShadowPaint.shader = android.graphics.RadialGradient(cx, sy, outer, intArrayOf(0x47000000, 0x47000000, 0x1A000000, 0),
+                    floatArrayOf(0f, (radius - 6f * d) / outer, (radius + 9f * d) / outer, 1f), android.graphics.Shader.TileMode.CLAMP)
+                discShadowPath.reset(); discShadowPath.fillType = android.graphics.Path.FillType.EVEN_ODD
+                discShadowPath.addCircle(cx, sy, outer, android.graphics.Path.Direction.CW)
+                discShadowPath.addCircle(cx, cy, radius - 8f * d, android.graphics.Path.Direction.CW)
+                val clearR = 62f * d; val hubR = 80f * d
+                hubSheenPaint.style = android.graphics.Paint.Style.STROKE; hubSheenPaint.strokeWidth = hubR - clearR
+                hubSheenPath.reset(); hubSheenPath.addCircle(cx, cy, (clearR + hubR) / 2f, android.graphics.Path.Direction.CW)
+                hubSheenPaint.shader = android.graphics.SweepGradient(cx, cy,
+                    intArrayOf(0x0DFFFFFF, 0x73FFFFFF, 0x0DFFFFFF, 0x1A000000, 0x0DFFFFFF, 0x59FFFFFF, 0x0DFFFFFF, 0x1A000000, 0x0DFFFFFF),
+                    floatArrayOf(0f, 0.11f, 0.22f, 0.36f, 0.50f, 0.61f, 0.72f, 0.86f, 1f))
+                knobColor = 0
+                sheenPaint.shader = android.graphics.SweepGradient(cx, cy,
+                    intArrayOf(0, 0x26FFFFFF, 0, 0, 0x1AFFFFFF, 0, 0),
+                    floatArrayOf(0f, 0.09f, 0.20f, 0.52f, 0.62f, 0.72f, 1f))
+            }
+            canvas.drawPath(discShadowPath, discShadowPaint)
+            canvas.drawPath(discPath, discPaint)
+            canvas.drawPath(discPath, sheenPaint)
+            ringPaint.style = android.graphics.Paint.Style.STROKE
+            fun ring(r: Float, width: Float, color: Int) { ringPaint.strokeWidth = width; ringPaint.color = color; canvas.drawCircle(cx, cy, r, ringPaint) }
+            ring((clear + hub) / 2f, hub - clear, 0x4DE6E9EE)        // mirror band
+            ring((hole + clear) / 2f, clear - hole, 0x2EFFFFFF)      // clear plastic
+            ring(hub, 1f * d, 0x80FFFFFF.toInt())
+            ring(clear, 2f * d, 0x66FFFFFF)                          // stacking ring
+            ring(clear + 1.5f * d, 1f * d, 0x40000000)
+            canvas.drawPath(hubSheenPath, hubSheenPaint)             // the light caught by the mirror band (spins round the spindle)
+            drawSpindle(canvas, cx, cy, hole, d)
+            ring(radius - 7f * d, 2f * d, 0x40FFFFFF)                // line inside the rim
+            ring(radius - 0.5f * d, 1f * d, 0x66000000)
+            if (hiRes) {   // Hifi Fusion 23: same height as on the square cover (bottom-right of its box), right edge on the 20dp side gap
+                val side = maxOf(coverSide * 0.12f, 0f); val margin = maxOf(coverSide * 0.04f, side * 0.12f)
+                val right = w - SEEK_SIDE_PAD_DP * d + margin
+                badgeRect.set(Math.round(right - coverSide), Math.round(coverBottom - coverSide), Math.round(right), Math.round(coverBottom))
+                badge.bounds = badgeRect
+                badge.draw(canvas)
+            }
+        }
+        }
+
+        private val hubSheenPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val hubSheenPath = android.graphics.Path()
+        private val knobPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val spindlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+        /** The page colour (it follows the cover): the spindle is tinted with it so it belongs to the page. */
+        var surfaceProvider: (() -> Int)? = null
+        private var knobColor = 0
+        private var knobCentre = 0f
+
+        private val groovePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+        private val groovePath = android.graphics.Path()
+
+        /**
+         * Simplified Fusion 21: ONE spindle for the dark and the light theme (the dark one): only the hue comes from the page colour, the
+         * brightness and the strength of the tint are fixed. Brushed metal cap, fine circular grooves and two soft light streaks like on a CD.
+         */
+        private fun drawSpindle(canvas: android.graphics.Canvas, cx: Float, cy: Float, r: Float, d: Float) {
+            val surface = (surfaceProvider?.invoke() ?: 0xFF303030.toInt()) or 0xFF000000.toInt()
+            val hsv = FloatArray(3); Color.colorToHSV(surface, hsv)
+            val hue = hsv[0]
+            val tint = if (hsv[1] < 0.04f) 0f else 0.24f   // a grey cover stays neutral
+            fun shade(value: Float, strength: Float = tint) = Color.HSVToColor(floatArrayOf(hue, strength, value))
+            val deep = shade(0.14f)
+            val key = shade(0.5f)
+            if (knobColor != key || knobCentre != cy) {
+                knobColor = key; knobCentre = cy
+                val lo = shade(0.34f); val mid = shade(0.50f, tint * 0.8f); val hi = shade(0.76f, tint * 0.5f)
+                knobPaint.shader = android.graphics.SweepGradient(cx, cy, intArrayOf(mid, hi, lo, mid, hi, lo, mid),
+                    floatArrayOf(0f, 0.12f, 0.31f, 0.50f, 0.62f, 0.81f, 1f))
+                groovePaint.style = android.graphics.Paint.Style.STROKE; groovePaint.strokeWidth = r - 20f * d
+                groovePaint.shader = android.graphics.SweepGradient(cx, cy,
+                    intArrayOf(0x05FFFFFF, 0x4DFFFFFF, 0x05FFFFFF, 0x05FFFFFF, 0x4DFFFFFF, 0x05FFFFFF, 0x05FFFFFF),
+                    floatArrayOf(0f, 0.12f, 0.26f, 0.50f, 0.62f, 0.76f, 1f))
+                groovePath.reset(); groovePath.addCircle(cx, cy, (r + 20f * d) / 2f, android.graphics.Path.Direction.CW)
+            }
+            val p = spindlePaint
+            fun dot(radius: Float, color: Int) { p.style = android.graphics.Paint.Style.FILL; p.color = color; canvas.drawCircle(cx, cy, radius, p) }
+            fun line(radius: Float, width: Float, color: Int) { p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = width; p.color = color; canvas.drawCircle(cx, cy, radius, p) }
+            dot(r, deep)
+            canvas.drawPath(groovePath, groovePaint)                       // light on the clamp
+            var g = 23f
+            while (g < 42f) { line(g * d, 0.6f * d, 0x17FFFFFF); g += 3f }  // circular grooves
+            line(r - 0.5f * d, 1f * d, 0x59FFFFFF)
+            canvas.drawCircle(cx, cy, 20f * d, knobPaint)
+            for (ring in floatArrayOf(8.5f, 11.5f, 14.5f, 17.5f)) { line(ring * d, 0.5f * d, 0x2E000000); line((ring + 0.8f) * d, 0.5f * d, 0x2EFFFFFF) }
+            line(20f * d, 1f * d, 0x66000000)
+            dot(5f * d, deep)
+            line(5.5f * d, 0.6f * d, 0x66FFFFFF)
+        }
+
+
         override fun onDraw(canvas: android.graphics.Canvas) {
+            if (UiMode.round) {   // Hifi Fusion 23: TINT = the cover as a CD (from Simplified Fusion)
+                val bmp = bitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
+                val st = discState?.invoke() ?: return
+                if (st[1] <= 0.01f || st[3] <= 0f) return
+                val save = if (st[1] < 0.99f) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (st[1] * 255f).toInt().coerceIn(0, 255)) else canvas.save()
+                canvas.translate(0f, st[2])
+                drawDisc(canvas, bmp, st[0], st[3])
+                canvas.restoreToCount(save)
+                return
+            }
             if (classicUi) return   // Hifi 2.61: in Classic the page backdrop draws this (grey) cover, the same on every page
             val bmp = bitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 } ?: return
             val w = width.toFloat(); val viewH = height.toFloat()
@@ -3477,7 +3639,8 @@ class MainActivity : Activity() {
         if (hires == hiResBadgeShown) return
         hiResBadgeShown = hires
         hiResLogoView?.visibility = if (hires && !classicUi) View.VISIBLE else View.GONE
-        if (classicUi) classicCoverBox?.foreground = if (hires) coverBadge() else null
+        if (classicUi) classicCoverBox?.foreground = if (hires && !UiMode.round) coverBadge() else null
+        playerCoverView?.let { it.hiRes = hires; it.invalidate() }
         if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat()) else null
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }
