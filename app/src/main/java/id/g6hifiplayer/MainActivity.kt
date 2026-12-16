@@ -1685,7 +1685,7 @@ class MainActivity : Activity() {
             if (!spinWanted()) { lastFrame = 0L; return }
             lastFrame = android.os.SystemClock.uptimeMillis()
             invalidate()
-            postDelayed(frame, 33L)   // Fusion 27: ~30 redraws a second, so the slow turn is smoother
+            postDelayed(frame, 50L)   // Fusion 29: ~20 redraws a second, so the slow turn is smoother
         }
         override fun onAttachedToWindow() { super.onAttachedToWindow(); coverFly?.add(flyListener); startSpin() }
         override fun onDetachedFromWindow() { coverFly?.remove(flyListener); removeCallbacks(frame); lastFrame = 0L; super.onDetachedFromWindow() }
