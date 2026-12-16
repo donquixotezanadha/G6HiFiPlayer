@@ -149,7 +149,6 @@ class MainActivity : Activity() {
     private val BG get() = if (lightTheme) LIGHT_SURFACE else playerSurface
     // Hifi 2.2: the dark greys follow the darkened accent of the cover (the old greys stay for covers without colour / no cover).
     private val hasAlbumTint get() = !UiMode.classic && if (lightTheme) albumTint != AlbumAccent.DEFAULT_LIGHT_TINT else albumDark != AlbumAccent.DEFAULT_DARK
-    private val CARD get() = if (lightTheme) (if (hasAlbumTint) withAlpha(albumTint, 0xCC) else 0xCCFFFFFF.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.BLACK, 0.35f), 0xCC) else 0xCC101014.toInt()
     private val ART get() = if (lightTheme) (if (hasAlbumTint) mixColors(albumTint, Color.BLACK, 0.06f) or 0xFF000000.toInt() else 0xFFE9E9F0.toInt()) else if (hasAlbumTint) mixColors(albumDark, Color.BLACK, 0.20f) or 0xFF000000.toInt() else 0xFF181820.toInt()
     private val LINE get() = if (lightTheme) (if (hasAlbumTint) 0x1F000000 else if (UiMode.classic) 0x1A000000 else 0xCCE1E1EC.toInt()) else if (hasAlbumTint) withAlpha(mixColors(albumDark, Color.WHITE, 0.10f), 0xCC) else 0xCC292932.toInt()
     /**
@@ -309,10 +308,7 @@ class MainActivity : Activity() {
     private var restoringScroll = false
     private var queueMiniHost: FrameLayout? = null   // simplified 48: the host of the Album tab's queue section (it replaced the mini player card)
     private var queueSectionView2: View? = null
-    private val ALBUM_STRIP_GAP_DP = 9   // simplified 82
     private val MINI_H_DP = 89                  // simplified 88: 80 -> 66 (outline 68 -> 54dp, about 20% lower): art 42 + 12 + 12 (6dp gap + 6dp padding above and below the outline card); simplified 80: art 52 + 14 + 14
-    private var lastQueueCurrent = -1
-    private var albumBackBtn: View? = null          // simplified 52: the album tab's button back to Now Playing (floats above the queue, NOT part of it)
     private var emptyAreaView: FrameLayout? = null   // simplified 176: the rounded empty-queue marker on the front layer
     private var frontClearBtn: View? = null          // simplified 113: Clear on the front queue (Now Playing), right of the swipe handler
     /** simplified 48: height of the Album tab's queue host = the Now Playing queue section from its top to the screen bottom (the section itself reaches 4dp below, like on Now Playing). */
@@ -320,14 +316,12 @@ class MainActivity : Activity() {
     private val LIST_TOP_DP = 26   // simplified 85: 31 -> 26: the list rises 5dp towards the handler (the full page keeps its look: see FULL_LIST_DROP_DP and its list margin)
     /** simplified 95: the mini bar (box / mini player) sits at the bottom, above the navigation bar, in front of everything. Its outline top (from the screen bottom), and the real queue host: ONE next-song row above the bar, the rest runs behind it and fades. */
     private val QUEUE_ABOVE_BAR_DP = 46 + GROUP_RISE_DP + 12   // simplified 144: the queue area is 12dp longer at the bottom (its top stays)
-    private fun barOutlineTopPx() = bottomInsetPx + dp(MINI_H_DP) - dp(6)
     /** simplified 141b: the queue list sits between the progress and the controls: its host is only as tall as the visible list (1.5 rows); its bottom = the bottom of the placeholder in the dock (measured, queueHostBottomPx). */
     private fun queueHostHeight() = dp(QUEUE_ABOVE_BAR_DP + 32)   // the list area starts at the top of the old handle; it is the only queue area, fully scrollable
     private var queueHostBottomPx = 0
     private fun albumQueueHostHeight() = realQueueBase() + dp(6) + bottomInsetPx - dp(LIST_TOP_DP)
     /** simplified 50: the content of the queue (header + list) sits QUEUE_DROP_DP lower inside the section, the cut above it stays; the controls came down by the same amount, so the placeholder in the dock is that much shorter. */
     private val QUEUE_DROP_DP = 10
-    private val CONTROL_UP_DP = 4 + GROUP_RISE_DP   // simplified 72: controls 4dp higher: the title group, More album and the list stay exactly where they were (the 4dp go to the gap below the controls)
     private val QUEUE_SHRINK_DP = 30   // simplified 79: queue group (list + handler row + arrow) 10dp lower: the queue area is 10dp smaller, its bottom stays, everything above follows (Android 9 has no gesture area at the bottom)   // simplified 61: 8 -> 12 (another 4dp); 60: 8, 59: 4; was simplified 60: 4 -> 8 (another 4dp); 59: 4
     private val SECTION_SHRINK_DP = 34 - 11   // the freed 23dp: the cut above the queue moves down by this much (the list itself stays where it is)
     private val CONTROL_DROP_DP = 14   // simplified 53: controls 12dp lower than 51 (half of the way the queue top came down); 51: 2dp; simplified 51: the controls are only 2dp lower than in 49 (50: 10dp): they sit in the middle between the info line and the Clear row
@@ -388,7 +382,6 @@ class MainActivity : Activity() {
         if (bb.barTop != bt || bb.barBottom != bbm) { bb.barTop = bt; bb.barBottom = bbm; bb.invalidate() }
     }
     private var liftSig = Int.MIN_VALUE
-    private var topInfoView: View? = null
     private var queueScrollView: ScrollView? = null
     private var queueSectionBasePx = 0
     /**
@@ -1829,12 +1822,11 @@ class MainActivity : Activity() {
      */
     private class DarkBackdropDrawable(private val light: Boolean) : android.graphics.drawable.Drawable() {
         var bitmap: android.graphics.Bitmap? = null
-            set(value) { field = value; tintedVeil = BackdropBlur.veilColor(value, light); invalidateSelf() }
+            set(value) { field = value; if (!UiMode.classic) tintedVeil = BackdropBlur.veilColor(value, light); invalidateSelf() }
         private var tintedVeil = if (light) 0xD0FFFFFF.toInt() else 0xD0000000.toInt()   // Hifi 2.50: neutral, tinted by the cover only when it is colourful   // Hifi 2.8: Light veil is stronger over a mostly black cover
         var veil: Int = 0xB3000000.toInt()
             set(value) { field = value; invalidateSelf() }
         private val bitmapPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
-        private val veilPaint = android.graphics.Paint()
         var windowColor: (() -> Int)? = null   // TINT: the album window sits one step off the page colour
         /** Simplified Fusion 23: CLASSIC windows (album window, bar panel) are only the plain theme colour: no second cover band on top of the page's own one. */
         var plain = false
@@ -2321,28 +2313,6 @@ class MainActivity : Activity() {
         songsPanel.addView(heading)
     }
 
-    /** Hifi 1.38: builds the Album mini player and the (empty) queue row list; the queue itself is the floating window of openQueueWindow(). */
-    /**
-     * simplified 87: the round outline of the mini bar (1.5dp line, 16dp from the screen edges, 6dp from the top and bottom of its 80dp card) that fades out over 25% of its width at one end:
-     * on Now Playing at the RIGHT end, on the Albums tab at the LEFT end: so the bar looks cut off at the side where the other page continues it.
-     */
-    private inner class FadedOutlineDrawable(private val fadeRight: Boolean, lineColor: Int) : android.graphics.drawable.Drawable() {
-        private val strokePx = (1.5f * resources.displayMetrics.density).coerceAtLeast(1f)
-        fun setLine(c: Int) { if (paint.color != c) { paint.color = c; invalidateSelf() } }   // simplified 101: a palette change only changes the colour of the line
-        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = strokePx; color = lineColor }
-        private val maskPaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
-        private val rect = android.graphics.RectF()
-        override fun draw(canvas: android.graphics.Canvas) {
-            val b = bounds
-            val h = strokePx / 2f
-            rect.set(b.left + dp(18) + h, b.top + dp(8) + h, b.right - dp(18) - h, b.bottom - dp(8) - h)
-            canvas.drawRoundRect(rect, dp(16).toFloat(), dp(16).toFloat(), paint)   // simplified 95: the full outline (no fade out at an end any more)
-        }
-        override fun setAlpha(alpha: Int) {}
-        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
-        @Suppress("OVERRIDE_DEPRECATION")
-        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
-    }
 
     /** simplified 111: the lifted cover is drawn 18% bigger under the finger (an icon picked up on the home screen). */
     private inner class LiftedCoverShadow(v: View) : View.DragShadowBuilder(v) {
@@ -5846,7 +5816,6 @@ class MainActivity : Activity() {
         private const val CLASSIC_BAND_FRACTION = 0.64f   // Hifi 2.73 classic 13: grey cover band height as a share of the page height (reaches the progress bar)
         private const val COVER_RAISE_DP_OLD = 18   // classic 8 lift
         private const val COVER_RAISE_STEP_DP = 12   // Hifi 2.73 classic 9: 12dp more lift on top of classic 8
-        private const val META_RAISE_DP = 16   // Hifi 2.73 classic 5: title block 13dp lower (was 16)   // Hifi 1.50: how much higher title / artist / album / logo sit above the progress bar
         private const val GROUP_RISE_DP = 22   // simplified 104: the controls (28 -> 14dp under the counters) and the queue group (list + handler + arrow) rise by this much; the title group stays
         private const val STACK_BOTTOM_PAD_DP = 0   // simplified 35: 4 -> 0 = the whole Now Playing column (title, Hi-Res, dots, progress, controls, queue) 4dp lower; the cover stays
         /** Build 2.7: gap between the Now Playing blocks, space above the title, and the grey of the progress track. */
@@ -5859,12 +5828,9 @@ class MainActivity : Activity() {
         /** Hifi 1.43: progress track thickness (2dp before; 4dp = bolder). */
         private const val PROGRESS_THICKNESS_DP = 4
         /** Build 2.10: grey of the "+" / "x" buttons in the lists. Build 2.11: the gap above the progress times and the transport hit areas are back to the Build 2.8 values. */
-        private const val PROGRESS_TOP_GAP_DP = DOCK_GAP_DP
-        private const val TRANSPORT_SIDE_DP = 56   // Hifi 1.52: 52 -> 56 (icon 32 -> 36dp)
         private const val PLAY_BOX_DP = 57   // simplified 148: the play box = the size of the mini bar cover
         private const val TRANSPORT_PLAY_DP = 66   // Hifi 1.52: 60 -> 66 (icon 38 -> 44dp)
         /** Build 2.13: padding around the play/pause icon inside its 60dp area -> icon 38dp (2.12: 9dp -> 42dp; 2.11: 0 -> 60dp). */
-        private const val PLAY_ICON_PAD_DP = 11
         /** Build 2.13: padding around the previous/next icons inside their 52dp area -> icon 32dp (2.12 and 2.11: 0 -> 52dp). */
         private const val SIDE_ICON_PAD_DP = 10
         /** Build 2.12: how far the touch glow reaches beyond the button edge (the transport row has 6dp spare above and below). */

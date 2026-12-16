@@ -13,32 +13,6 @@ internal object BackdropBlur {
     /** Hifi 2.56: colour strength of the blurred cover (1.0 = as the cover, brightness kept). Grey stays grey. */
     const val SATURATION = 1.0f   // Hifi 3.0 simplified 8: no extra colour strength (was 1.3 in Blur)
 
-    /**
-     * Hifi 2.8: strength (alpha) of the white veil in Light. 70% (0xB3) as before, but over a mostly black cover the veil grows up to 85%
-     * (0xD9) so the page stays light; covers that are not dominated by black keep exactly 70%.
-     */
-    // Hifi 2.57c: the denser veil of 2.66: Light 82% (was 70%), up to 90% over a mostly black cover (was 85%); Dark 69-82% (was 55-70%).
-    fun lightVeilAlpha(soft: Bitmap?): Int {
-        if (soft == null || soft.isRecycled) return 0xD0
-        var sum = 0.0
-        var n = 0
-        val step = 4
-        var y = 0
-        while (y < soft.height) {
-            var x = 0
-            while (x < soft.width) {
-                val p = soft.getPixel(x, y)
-                sum += (0.299 * ((p shr 16) and 0xFF) + 0.587 * ((p shr 8) and 0xFF) + 0.114 * (p and 0xFF)) / 255.0
-                n++
-                x += step
-            }
-            y += step
-        }
-        if (n == 0) return 0xD0
-        val lum = sum / n
-        val f = ((0.40 - lum) / 0.40).coerceIn(0.0, 1.0)
-        return (0xD0 + f * (0xE6 - 0xD0)).toInt()
-    }
 
 
     /**
@@ -131,15 +105,14 @@ internal object BackdropBlur {
 
 
     /** Fusion 6: TINT = the "Color" background of Simplified 207: a plain surface in the accent hue of the cover, no blur. */
-    val colorMode: Boolean get() = UiMode.tint
 
     /** Accent softened (Light) or darkened (Dark), neutral for a grey cover; null without a cover. */
     fun surfaceColor(soft: Bitmap?, light: Boolean): Int? {
         if (soft == null || soft.isRecycled || soft.width <= 0 || soft.height <= 0) return null
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(AlbumAccent.from(soft).dark, hsv)
-        if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF28282B.toInt()
-        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.57f, if (light) 0.96f else 0.30f))   // Simplified Fusion 37: TINT is dark only; between 0.62 / 0.22 (too dark) and 36's 0.52 / 0.40 (too light)
+        if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF1F1F21.toInt()
+        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.60f, if (light) 0.96f else 0.26f))   // Simplified Fusion 40: TINT is dark only; 26 % (32 had 22 %, 37-39 had 30 %)
         val grey = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
         val keep = if (light) 0.75f else 0.81f
         fun calm(v: Int) = (grey + (v - grey) * keep).toInt().coerceIn(0, 255)
@@ -183,8 +156,8 @@ internal object BackdropBlur {
 
     fun veilColor(soft: Bitmap?, light: Boolean): Int {
         if (UiMode.tint) surfaceColor(soft, light)?.let { return it or (0xFF shl 24) }
-        val neutralAlpha = if (light) lightVeilAlpha(soft) else darkVeilAlpha(soft)
-        val neutral = if (light) 0xFFFFFF else 0x000000
+        val neutralAlpha = darkVeilAlpha(soft)   // Simplified Fusion 40: the Blur veil is dark only (Light is only the plain WHITE Classic look, which has no veil)
+        val neutral = 0x000000
         if (soft == null || soft.isRecycled) return (neutralAlpha shl 24) or neutral
         var chromaSum = 0.0
         var n = 0
@@ -234,8 +207,7 @@ internal object BackdropBlur {
         for (d in -1..1) { val q = (best + d + bins) % bins; wr += br[q]; wg += bg[q]; wb += bb2[q]; chromaWin += bch[q] }
         if (chromaWin <= 0.0) return (neutralAlpha shl 24) or neutral
         android.graphics.Color.RGBToHSV((wr / chromaWin).toInt().coerceIn(0, 255), (wg / chromaWin).toInt().coerceIn(0, 255), (wb / chromaWin).toInt().coerceIn(0, 255), hsv)
-        val tint = if (light) android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], 0.34f, 1f))
-                   else android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], hsv[1].coerceIn(0.45f, 0.95f), 0.34f))
+        val tint = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], hsv[1].coerceIn(0.45f, 0.95f), 0.34f))
         val k = (0.85 * t).toFloat()
         val rr = (((neutral shr 16) and 0xFF) * (1 - k) + android.graphics.Color.red(tint) * k).toInt()
         val gg = (((neutral shr 8) and 0xFF) * (1 - k) + android.graphics.Color.green(tint) * k).toInt()
@@ -364,17 +336,6 @@ internal object BackdropBlur {
         )))
     }
 
-    /** Hifi 2.60: Classic tone: grey value of every pixel mapped into the band [lo, hi] (0..1), so a cover loses its colour but stays visible. */
-    fun toneFilter(lo: Float, hi: Float): android.graphics.ColorMatrixColorFilter {
-        val a = hi - lo
-        val o = lo * 255f
-        return android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
-            a * 0.299f, a * 0.587f, a * 0.114f, 0f, o,
-            a * 0.299f, a * 0.587f, a * 0.114f, 0f, o,
-            a * 0.299f, a * 0.587f, a * 0.114f, 0f, o,
-            0f, 0f, 0f, 1f, 0f
-        )))
-    }
 
     /** Hifi 2.61: alpha mask for the bottom fade of the Now Playing cover (smootherstep over the lower [fade] share), as NowPlayingCoverView draws it. */
     fun fadeShader(top: Float, bottom: Float, fade: Float): android.graphics.LinearGradient {

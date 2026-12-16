@@ -48,12 +48,7 @@ object G6Widgets {
      */
     private fun isLightTheme(context: Context): Boolean {
         UiMode.refresh(context)
-        for (name in arrayOf("id.g6hifiplayer.MainActivity", "MainActivity")) {
-            val p = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-            if (UiMode.classic) return !UiMode.black   // WHITE = light, BLACK = dark
-            if (p.contains("light_theme")) return false   // Simplified Fusion 31: BLUR / TINT are always dark
-        }
-        return true   // Hifi 2.27: Light is the default at first install
+        return UiMode.classic && !UiMode.black   // Simplified Fusion 40: only WHITE is light; BLACK, BLUR and TINT are always dark (the old saved "light_theme" choice is gone)
     }
 
     /** Hifi 2.67b: pure Classic, always on (the Adaptive / blur look is gone). */
@@ -72,7 +67,6 @@ object G6Widgets {
     private const val CORNER_FRACTION = 0.12f   // Hifi 2.67b: square cover (no rounded corners) on the 4x1
     /** The 2x2 cover is a circle: radius = half the side. */
     private const val CIRCLE_FRACTION = 0.5f
-    private const val LEGACY_ACCENT = 0xFF6662C6.toInt()   // Hifi 2.1: only the Light widgets keep the old purple
     private const val LIGHT_CARD = 0xFFDADADD.toInt()      // card / button colour of the Light widgets
     private const val COVER_WIDGET_FRACTION = 0.16f   // Blur: rounded cover on the Simple 4x1, Text 4x2 and Blur 4x2 widgets
     /** Legacy sizing threshold retained for compatibility with older widget instances. */
@@ -124,7 +118,7 @@ object G6Widgets {
         val soft = BackdropBlur.soft(raw)
         raw.recycle()
         veilLightNow = (if (UiMode.tint) BackdropBlur.surfaceColor(soft, true) else BackdropBlur.dominantColor(soft)) ?: 0
-        veilDarkNow = (if (UiMode.tint) BackdropBlur.surfaceColor(soft, false) else BackdropBlur.dominantColor(soft)) ?: 0
+        veilDarkNow = (if (UiMode.tint) BackdropBlur.surfaceColor(soft, false) else BackdropBlur.veilColor(soft, false) or 0xFF000000.toInt()) ?: 0   // Simplified Fusion 40: BLUR = the same dark veil as the app
         soft?.recycle()
     }
     private fun bgNow(light: Boolean): Int { val v = if (light) veilLightNow else veilDarkNow; return if (v == 0) (if (light) Color.WHITE else Color.BLACK) else v }
@@ -812,10 +806,6 @@ object G6Widgets {
         }
     }
 
-    private fun isLarge(manager: AppWidgetManager, id: Int): Boolean {
-        val options: Bundle? = try { manager.getAppWidgetOptions(id) } catch (_: Exception) { null }
-        return (options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0) >= LARGE_MIN_HEIGHT_DP
-    }
 
     /** Draw a tiny accent progress line into a bitmap so the launcher only inflates an ordinary ImageView. */
     /** Hifi 2.5: same as LINE in the app: white at 18%, so the card colour shows through. */
