@@ -1906,3 +1906,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Simplified Fusion 44 (versionCode 703)
 - Chevron moved 2dp to the left.
+
+## Simplified Fusion 45 (versionCode 704)
+- Chevron 1dp further left (3dp total from centre).
