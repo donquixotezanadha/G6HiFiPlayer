@@ -2149,7 +2149,7 @@ class MainActivity : Activity() {
             val now = android.os.SystemClock.uptimeMillis()
             lastFrame = now
             invalidate()
-            postDelayed(frame, 40L)   // Simplified Fusion 37: one fixed speed (a turn in SPIN_MS), 25 redraws a second
+            postDelayed(frame, 70L)   // Simplified Fusion 38: 1.2 degrees a second = the rim moves ~1px per 70 ms, so about 14 redraws a second are enough
         }
 
         override fun onAttachedToWindow() { super.onAttachedToWindow(); startSpin() }
@@ -2418,7 +2418,7 @@ class MainActivity : Activity() {
             private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
             private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots
             private const val COVER_SCALE = 0.8f
-            private const val SPIN_MS = 60000L          // TINT: one turn of the disc per minute, whatever the track
+            private const val SPIN_MS = 300000L         // TINT: one turn of the disc per 5 minutes, whatever the track
             private const val COVER_GROW = 1.08f
             private const val SHADOW_DP = 32f           // CLASSIC: room around the cover for its drop shadow (as in Hifi Fusion Classic)
         }
