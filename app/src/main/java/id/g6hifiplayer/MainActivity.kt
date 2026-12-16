@@ -922,7 +922,8 @@ class MainActivity : Activity() {
         // simplified 99: the album window reaches up to the status bar (it lives in the stage above the page, not in the content area); a tap outside it = Back
         // simplified 104: order in the stage: page, full queue page, the mini bar (panel + bar: it stays in front of the full queue page), then the album window (scrim + window: above the bar as before)
         barBackdrop?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1, Gravity.TOP)) }
-        albumStrip?.let { stage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }   // simplified 95: the Now Playing box: bottom, in front of everything
+        albumStrip?.let { stage.addView(it, FrameLayout.LayoutParams(-1, dp(MINI_H_DP), Gravity.BOTTOM).apply { bottomMargin = bottomInsetPx }) }
+        pendingLogDots?.bringToFront()   // Simplified Fusion 42: the dots now stand in the mini bar row: in front of the bar panel and the bar   // simplified 95: the Now Playing box: bottom, in front of everything
         albumScrim?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         albumPopup?.let { stage.addView(it, FrameLayout.LayoutParams(-1, -1).apply { topMargin = statusBarInset + dp(4); bottomMargin = bottomInsetPx + dp(MINI_H_DP) }) }
         // Build 1.55: in Classic the page draws behind the (transparent) Android navigation bar; the app's own bottom bar
@@ -1428,13 +1429,10 @@ class MainActivity : Activity() {
         run {
             val logI = pendingLogDots
             fun align() {
-                val cv = playerCoverView
-                val st = queueStageRef; if (logI == null || cv == null || st == null || st.height <= 0 || logI.width <= 0) return
-                val spot = cv.dotsSpot() ?: return
-                val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); st.getLocationInWindow(c)
-                logI.translationX = (a[0] - c[0]) + spot.x - (logI.left + logI.width / 2f)
-                // Simplified Fusion 41: the three dots stand level with the "<" of the mini bar (centre of the cover row: 16dp padding + half of the 57dp row, from the top of the bar)
+                val st = queueStageRef; if (logI == null || st == null || st.height <= 0 || st.width <= 0 || logI.width <= 0) return
+                // Simplified Fusion 42: the three dots stand level with the "<" of the mini bar, centred on the 22dp side gap (no longer taken from the cover spot)
                 val chevronY = st.height - bottomInsetPx - dp(MINI_H_DP) + dp(16) + dp(57) / 2f
+                logI.translationX = (st.width - dp(22)) - (logI.left + logI.width / 2f)
                 logI.translationY = chevronY - (logI.top + logI.height / 2f)
             }
             logI?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
@@ -1984,7 +1982,7 @@ class MainActivity : Activity() {
             flyAnim.cancel()
             flyAnim.removeAllUpdateListeners()
             val blurLook = !UiMode.classic && !UiMode.tint   // Simplified Fusion 32: the Blur fade is slower and the same speed both ways
-            flyAnim.duration = if (blurLook) 750L else 520L
+            flyAnim.duration = if (blurLook) (if (t == 0f) 620L else 750L) else 520L   // Simplified Fusion 42: the fade that rises (pause) looks slower to the eye than the one that sinks, so it is a little quicker
             flyAnim.interpolator = if (blurLook) android.view.animation.AccelerateDecelerateInterpolator() else android.view.animation.DecelerateInterpolator(1.6f)
             flyAnim.addUpdateListener { fly = from + (flyTarget - from) * (it.animatedValue as Float); invalidate() }
             flyAnim.start()

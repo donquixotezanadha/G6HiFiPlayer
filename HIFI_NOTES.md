@@ -1894,3 +1894,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 - BLUR fade play / pause 1100 ms -> 750 ms (still ease-in-out, same both ways).
 - ALL MODES, mini bar: only four covers show: the cut is 10dp right of the fourth cover with a 10dp fade (was 34dp from the edge + 32dp fade, so a ghost of the fifth cover showed); the "<" stands 8dp after the cut (was on the 22dp side gap); scroll range follows (last cover stops in the fourth slot).
 - The three dots: vertical centre = centre of the cover row of the mini bar = level with the "<" (x unchanged).
+
+## Hifi Simplified Fusion 42 (branch hifi-simplified-fusion-42, vc 701, from Fusion 41)
+- BLUR fade: pause (the fade rises) 620 ms, play (it sinks) 750 ms: the rising one looked slower to the eye.
+- The three dots were hidden in 41: they sit in the stage BELOW the mini bar panel, and 41 moved them into the bar row. Now bringToFront() after the bar is added, and their position no longer depends on dotsSpot(): x = centre on the 22dp side gap, y = centre of the mini bar cover row (level with the "<").
