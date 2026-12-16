@@ -928,7 +928,7 @@ class MainActivity : Activity() {
         coverView.surfaceProvider = { veilSurface() }
         coverView.hiRes = isHiResNow()
         coverView.durationProvider = { durationMs }
-        coverView.positionProvider = { try { val p = player; if (p == null || durationMs <= 0) 0f else p.currentPosition.toFloat() / durationMs } catch (_: Exception) { 0f } }
+        coverView.positionProvider = { try { player?.currentPosition?.toFloat() ?: 0f } catch (_: Exception) { 0f } }
         coverView.setPlaying(try { player?.isPlaying == true } catch (_: Exception) { false })
         coverView.post { playerBottomDock?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> coverView.invalidate() }; coverView.invalidate() }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
@@ -2104,7 +2104,7 @@ class MainActivity : Activity() {
         private var playing = false
         private var flyTarget = 0f      // CLASSIC: 0 = paused (close to the page), 1 = playing (flies up a little)
         private var fly = 0f
-        /** Simplified Fusion 25: TINT: the disc angle follows the song position (0..1 of the track = one turn), so it is right after closing the app, a seek or a theme change. */
+        /** Simplified Fusion 37: TINT: the disc angle = song position in ms (one turn per SPIN_MS, the same for short and long tracks), so it is right after closing the app, a seek or a theme change. */
         var positionProvider: (() -> Float)? = null
         var durationProvider: (() -> Int)? = null
         private var lastFrame = 0L
@@ -2149,11 +2149,7 @@ class MainActivity : Activity() {
             val now = android.os.SystemClock.uptimeMillis()
             lastFrame = now
             invalidate()
-            // Simplified Fusion 36: redraw only when the rim of the disc has moved about one pixel: a long track turns slowly, so it needs far fewer redraws (about 18 a second for 4 minutes, 7 for 10)
-            val dur = (durationProvider?.invoke() ?: 0).coerceAtLeast(1)
-            val rimPx = (width * 0.611f).coerceAtLeast(100f)
-            val gap = ((57.3f / rimPx) / (360f / dur)).toLong().coerceIn(40L, 250L)
-            postDelayed(frame, gap)
+            postDelayed(frame, 40L)   // Simplified Fusion 37: one fixed speed (a turn in SPIN_MS), 25 redraws a second
         }
 
         override fun onAttachedToWindow() { super.onAttachedToWindow(); startSpin() }
@@ -2273,7 +2269,7 @@ class MainActivity : Activity() {
             }
             canvas.drawPath(discShadowPath, discShadowPaint)
             val turn = canvas.save()
-            canvas.rotate((positionProvider?.invoke() ?: 0f).coerceIn(0f, 1f) * 360f, cx, cy)   // only the picture turns, light / shadow / spindle stay
+            canvas.rotate((((positionProvider?.invoke() ?: 0f).toLong() % SPIN_MS).toFloat() / SPIN_MS) * 360f, cx, cy)   // Simplified Fusion 37: one fixed speed for every track, still taken from the song position   // only the picture turns, light / shadow / spindle stay
             canvas.drawPath(discPath, discPaint)
             canvas.restoreToCount(turn)
             canvas.drawPath(discPath, sheenPaint)
@@ -2422,6 +2418,7 @@ class MainActivity : Activity() {
             private const val COVER_BAR_GAP_DP = 23f   // the gap of Simplified 209: progress bar 23dp under the cover
             private const val DOTS_COLUMN_DP = 38f     // room kept at the right of the cover for the three dots
             private const val COVER_SCALE = 0.8f
+            private const val SPIN_MS = 60000L          // TINT: one turn of the disc per minute, whatever the track
             private const val COVER_GROW = 1.08f
             private const val SHADOW_DP = 32f           // CLASSIC: room around the cover for its drop shadow (as in Hifi Fusion Classic)
         }

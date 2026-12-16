@@ -1872,3 +1872,7 @@ the three dots alone in the free column at the right; the small queue starts at 
 - No cover sweep (wipeToCover) in any mode.
 - TINT surface (dark only) half way between dark and light: saturation 0.62 -> 0.52, value 0.22 -> 0.40; grey cover 0x161618 -> 0x3A3A3E.
 - TINT disc redraw interval follows the track length: one redraw per ~1px of rim movement (40..250 ms), instead of a fixed 33 ms. Slow disc = fewer redraws = less work; stays in sync with the song position as before. Still stops in the background.
+
+## Hifi Simplified Fusion 37 (branch hifi-simplified-fusion-37, vc 694, from Fusion 36)
+- TINT disc: ONE fixed speed for every track (one turn per 60 s) - 36's track-length speed made short songs fast and long ones very slow. Angle = song position ms mod 60000, so it still matches after app restart / seek. Redraw every 40 ms; stops in the background.
+- TINT surface between 35 and 36: s 0.57 / v 0.30 (grey 0x28282B).
