@@ -1857,3 +1857,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 ## Hifi Simplified Fusion 32 (branch hifi-simplified-fusion-32, vc 689, from Fusion 31)
 - BLUR background: the page veil was still the adaptive "dominant cover colour" veil (SIMPLE_VEIL) although text was already white. BLUR now uses the Hifi Fusion Dark veil (black tinted by the cover hue, strength by colourfulness); veilSurface() (windows, text contrast) follows it.
 - BLUR paused fade 72 % -> 88 % of the cover height; fade animation 1100 ms with ease-in-out so it is the same speed both ways (was 520 ms ease-out, felt faster going down). Classic fly unchanged (520 ms).
+
+## Hifi Simplified Fusion 33 (branch hifi-simplified-fusion-33, vc 690, from Fusion 32) - TRIAL
+- BLUR: dark veil strength follows the brightness of the cover: bright cover (mean >= 55 %) = 85 % veil, dark cover (<= 10 %) = 40 %, smooth between (was 69-82 %). No theme switch, so no clash with the animation. Checkpoints: Fusion 23 = adaptive theme without animation, Fusion 32 = Blur / Tint dark by default with animation.
