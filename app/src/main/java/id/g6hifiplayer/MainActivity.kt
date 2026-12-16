@@ -1433,7 +1433,9 @@ class MainActivity : Activity() {
                 val spot = cv.dotsSpot() ?: return
                 val a = IntArray(2); val c = IntArray(2); cv.getLocationInWindow(a); st.getLocationInWindow(c)
                 logI.translationX = (a[0] - c[0]) + spot.x - (logI.left + logI.width / 2f)
-                logI.translationY = (a[1] - c[1]) + spot.y - (logI.top + logI.height / 2f)
+                // Simplified Fusion 41: the three dots stand level with the "<" of the mini bar (centre of the cover row: 16dp padding + half of the 57dp row, from the top of the bar)
+                val chevronY = st.height - bottomInsetPx - dp(MINI_H_DP) + dp(16) + dp(57) / 2f
+                logI.translationY = chevronY - (logI.top + logI.height / 2f)
             }
             logI?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
             playerPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> align() }
@@ -1982,7 +1984,7 @@ class MainActivity : Activity() {
             flyAnim.cancel()
             flyAnim.removeAllUpdateListeners()
             val blurLook = !UiMode.classic && !UiMode.tint   // Simplified Fusion 32: the Blur fade is slower and the same speed both ways
-            flyAnim.duration = if (blurLook) 1100L else 520L
+            flyAnim.duration = if (blurLook) 750L else 520L
             flyAnim.interpolator = if (blurLook) android.view.animation.AccelerateDecelerateInterpolator() else android.view.animation.DecelerateInterpolator(1.6f)
             flyAnim.addUpdateListener { fly = from + (flyTarget - from) * (it.animatedValue as Float); invalidate() }
             flyAnim.start()
@@ -2437,8 +2439,9 @@ class MainActivity : Activity() {
         /** Simplified Fusion 5: a "<" stands at the right, its right end on the 22dp side gap; the covers fade out softly before it and come out of that fade. */
         private val arrowW = 6f * resources.displayMetrics.density
         private val arrowH = 10f * resources.displayMetrics.density
-        private val cutPx = dp(34)    // from the right edge: the covers are fully gone here (22dp gap + 6dp arrow + 6dp of air)
-        private val fadeLen = dp(32)  // Simplified Fusion 6: soft fade to the left of that point (was a straight cut)
+        // Simplified Fusion 41: only four covers show: the cut sits 10dp right of the fourth cover (a short 10dp fade, the fifth cover is hidden); the "<" stands just after it
+        private val fadeLen = dp(10)
+        private val cutPx: Int get() = if (width > 0) (width - (3 * pitch + coverW + dp(10))).coerceAtLeast(dp(34)) else dp(34)
         private val fadePaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
         private val arrowPath = android.graphics.Path()
         private val arrowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE }
@@ -2459,7 +2462,7 @@ class MainActivity : Activity() {
             arrowPaint.strokeWidth = (if (round) 2.2f else 1.4f) * d
             arrowPaint.strokeCap = if (round) android.graphics.Paint.Cap.ROUND else android.graphics.Paint.Cap.BUTT
             arrowPaint.strokeJoin = if (round) android.graphics.Paint.Join.ROUND else android.graphics.Paint.Join.MITER
-            val right = w - dp(22) - (if (round) arrowPaint.strokeWidth / 2f else 0f)
+            val right = (w - cutPx) + dp(8) + arrowW + (if (round) arrowPaint.strokeWidth / 2f else 0f)
             val cy = h / 2f
             arrowPath.reset()
             arrowPath.moveTo(right, cy - arrowH / 2f)

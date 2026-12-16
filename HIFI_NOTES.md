@@ -1889,3 +1889,8 @@ the three dots alone in the free column at the right; the small queue starts at 
 - TINT dark surface: option B = value 26 % / saturation 0.60 (32 = 22 %, 37-39 = 30 %); grey cover 0xFF1F1F21. If still not right, the only choice left is back to 32 (22 % / 0.62, grey 0x161618).
 - WIDGETS: isLightTheme() no longer reads the old saved "light_theme" (when the key was missing it fell back to LIGHT, so the widgets were Light while the app was dark): WHITE = light, BLACK / BLUR / TINT = dark. BLUR widget text contrast now uses the same dark veil as the app (was the dominant cover colour).
 - Clean-up: BackdropBlur.lightVeilAlpha / colorMode / toneFilter, the light branch of veilColor, the veil of the DarkBackdropDrawable is not computed in Classic; unused vals / consts in MainActivity (CARD, ALBUM_STRIP_GAP_DP, lastQueueCurrent, albumBackBtn, barOutlineTopPx, CONTROL_UP_DP, topInfoView, veilPaint, META_RAISE_DP, PROGRESS_TOP_GAP_DP, TRANSPORT_SIDE_DP, PLAY_ICON_PAD_DP), FadedOutlineDrawable, G6Widgets LEGACY_ACCENT / isLarge.
+
+## Hifi Simplified Fusion 41 (branch hifi-simplified-fusion-41, vc 700, from Fusion 40)
+- BLUR fade play / pause 1100 ms -> 750 ms (still ease-in-out, same both ways).
+- ALL MODES, mini bar: only four covers show: the cut is 10dp right of the fourth cover with a 10dp fade (was 34dp from the edge + 32dp fade, so a ghost of the fifth cover showed); the "<" stands 8dp after the cut (was on the 22dp side gap); scroll range follows (last cover stops in the fourth slot).
+- The three dots: vertical centre = centre of the cover row of the mini bar = level with the "<" (x unchanged).
