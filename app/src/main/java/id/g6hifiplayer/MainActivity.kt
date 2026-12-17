@@ -3617,10 +3617,8 @@ class MainActivity : Activity() {
         val srcRate = sourceRate
         val srcBits = sourceBits
         val sourceKhz = srcRate?.let { String.format(Locale.US, "%.1f", it / 1000f) } ?: "?"
-        val bitsLabel = srcBits?.let { " / $it-bit" } ?: ""
         val direct = prepared && player != null && DirectOutputState.active
         val jack = wiredJackConnected()
-        val device = if (jack) "headset" else "speaker"
         // Hifi 2.57: Light uses deeper green / orange (the bright Dark ones had almost no contrast on the pale Light backdrop);
         // the grey part (headset / speaker) is the same MUTED grey as the rest of the info text in both themes (it was the Dark grey in Light).
         val green = readableSignal(if (lightTheme) 0xFF1FBF63.toInt() else 0xFF5BD98C.toInt())   // Hifi 2.73 classic 21: Light green a bit more vivid (5BD98C was too pale on pure white); Dark unchanged
@@ -3628,19 +3626,13 @@ class MainActivity : Activity() {
         val grey = MUTED
         // Build 2.0: row 1 = file type + source -> output (no headset / speaker here).
         // Row 2 = route verdict + headset / speaker + a grey note about the data. Both rows are one line and scroll when too long.
-        val typeLabel = sourceFormat?.let { "$it • " } ?: ""
-        val formatLine: String
         var verdict: String
-        var note = ""
         val color: Int
         if (!direct) {
-            formatLine = "$typeLabel$sourceKhz kHz$bitsLabel"
             verdict = "● DIRECT OUTPUT NOT ACTIVE"
             color = orange
         } else {
             val outRate = DirectOutputState.rate
-            val outKhz = String.format(Locale.US, "%.1f", outRate / 1000f)
-            formatLine = "$typeLabel$sourceKhz kHz$bitsLabel → $outKhz kHz"
             // The green label is about the ROUTE only (same as the adb dump): DIRECT flag, not the mixer thread,
             // headphone jack. What the samples contain is a separate grey note, never an orange failure.
             val routeDirect = DirectOutputState.routeIsDirect()

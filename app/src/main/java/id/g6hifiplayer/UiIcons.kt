@@ -31,8 +31,6 @@ internal object UiIcons {
         R.drawable.ic_previous_24 -> R.drawable.ic_previous_24_sharp
         R.drawable.ic_previous_s -> R.drawable.ic_previous_s_sharp
         R.drawable.ic_gear -> R.drawable.ic_gear_sharp
-        R.drawable.ic_row_sun -> R.drawable.ic_row_sun_sharp
-        R.drawable.ic_row_moon -> R.drawable.ic_row_moon_sharp
         R.drawable.ic_row_queue -> R.drawable.ic_row_queue_sharp
         R.drawable.ic_row_album -> R.drawable.ic_row_album_sharp
         R.drawable.ic_more_vert -> R.drawable.ic_more_vert_classic
