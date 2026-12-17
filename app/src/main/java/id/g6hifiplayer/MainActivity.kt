@@ -248,6 +248,11 @@ class MainActivity : Activity() {
     private var songSearchQuery = ""
     private lateinit var settingsPanel: LinearLayout
     private lateinit var queueRows: LinearLayout
+    private lateinit var queueMiniArt: ImageView
+    private lateinit var queueMiniTitle: TextView
+    private lateinit var queueMiniArtist: TextView
+    private lateinit var queueMiniProgress: ProgressBar
+    private lateinit var queueMiniPlayView: ImageView
     private var currentPage = "player"
     private lateinit var titleView: TextView
     private lateinit var artistView: TextView
@@ -285,6 +290,8 @@ class MainActivity : Activity() {
     private var albumSwapToken = 0   // Hifi 2.73 classic 90: cancels an unfinished grid <-> album fade
     private var albumPageScrollY = 0   // Hifi 2.73 classic 82: where the opened album page was, so it stays there after Now Playing
     private var restoringScroll = false
+    private var queueMiniHost: FrameLayout? = null
+    private var scrollFadeHost: EdgeCutLayout? = null
     private var playerTitleRow: View? = null
     private var playerCoverView: NowPlayingCoverView? = null   // Hifi 1.43: the clear cover behind the Now Playing page (and its header)
     private var playerCoverBitmap: android.graphics.Bitmap? = null
@@ -333,6 +340,10 @@ class MainActivity : Activity() {
                     val pos = try { p.currentPosition.toInt() } catch (_: Exception) { 0 }
                     if (seek.max != durationMs.coerceAtLeast(1)) seek.max = durationMs.coerceAtLeast(1)
                     if (!seeking && seek.progress != pos) seek.progress = pos.coerceIn(0, seek.max)
+                    if (::queueMiniProgress.isInitialized) {
+                        if (queueMiniProgress.max != durationMs.coerceAtLeast(1)) queueMiniProgress.max = durationMs.coerceAtLeast(1)
+                        queueMiniProgress.progress = pos.coerceIn(0, queueMiniProgress.max)
+                    }
                     val label = time(pos)
                     if (elapsed.text.toString() != label) elapsed.text = label
                     val widgetNow = System.currentTimeMillis()
@@ -553,7 +564,7 @@ class MainActivity : Activity() {
         }.apply { orientation = LinearLayout.VERTICAL }
         songsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         settingsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        makeQueueRows(); makePlayerPanel(); makeLibraryPanel(); makeSongsPanel()
+        makeQueueRows(); makePlayerPanel(); makeLibraryPanel(); makeSongsPanel(); makeMiniPlayer()
         songsPanel.setPadding(dp(16), statusBarInset + dp(6), dp(16), dp(8))
         settingsPanel.setPadding(0, statusBarInset + dp(6), 0, dp(8))
         val scanCard = card()
@@ -577,7 +588,9 @@ class MainActivity : Activity() {
         val contentStage = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
         val fadeHost = EdgeCutLayout(this)
         fadeHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        scrollFadeHost = fadeHost
         contentStage.addView(fadeHost, FrameLayout.LayoutParams(-1, -1))
+        queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)) }
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
         val stage = FrameLayout(this).apply { setBackgroundColor(if (lightTheme) LIGHT_SURFACE else DARK_SURFACE) }
@@ -587,6 +600,12 @@ class MainActivity : Activity() {
         playerCoverView = coverView
         coverView.topInset = 0   // Hifi 1.49: cover and fade go up to the very top edge (behind the status bar)
         coverView.coverFly = coverFly
+        coverView.infoTopProvider = {
+            if (!::audioInfoInline.isInitialized || audioInfoInline.height <= 0) null else {
+                val c = IntArray(2); val i = IntArray(2); coverView.getLocationInWindow(c); audioInfoInline.getLocationInWindow(i)
+                (i[1] - c[1]).toFloat()
+            }
+        }
         coverView.infoTextBottomProvider = {
             if (!::audioInfoInline.isInitialized || audioInfoInline.height <= 0) null else {
                 val c = IntArray(2); val i = IntArray(2); coverView.getLocationInWindow(c); audioInfoInline.getLocationInWindow(i)
@@ -618,6 +637,8 @@ class MainActivity : Activity() {
             // Hifi 1.5: the page runs down to the real navigation bar; the inset is only padding inside the scroller and queue.
             bottomInsetPx = bottomInset
             if (scroll.paddingBottom != bottomInset) scroll.setPadding(0, 0, 0, bottomInset)
+            queueMiniHost?.let { if (it.paddingBottom != bottomInset + dp(8)) it.setPadding(dp(16), 0, dp(16), bottomInset + dp(8)) }
+            updateBottomFade()
             insets
         }
         var startupSplash: FrameLayout? = null
@@ -1033,6 +1054,7 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
             addView(queueRows, ViewGroup.LayoutParams(-1, -2))
         }
+        queueScroll.setOnScrollChangeListener { _, _, y, _, _ -> if (y < queueHiddenPx) queueScroll.scrollTo(0, queueHiddenPx) }   // the playing row stays hidden
         val qs = EdgeCutLayout(this).apply { clipChildren = false; clipToPadding = false }
         qs.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1079,13 +1101,13 @@ class MainActivity : Activity() {
             val dockTop = top + dp(DOCK_TOP_PAD_DP)
             // Hifi 2.73 classic 5 (fixed in 6): bigger than 2.73 classic 4 on every screen: less room kept above the title (12dp instead of 26dp,
             // the Hi-Res badge is on the cover now), the title block sits 13dp lower, and the side gap is 16dp instead of 20dp.
-            val free = dockTop - dp(12) - dp(INFO_BLOCK_DP)   // Hifi Fusion II: the bit-perfect line hangs between the cover and the title
+            val free = dockTop - dp(12) - (if (UiMode.round) 0 else dp(INFO_BLOCK_DP))   // Hifi Fusion II: the bit-perfect line hangs between the cover and the title (TINT: it stands beside the CD, so the CD keeps its place)
             val side0 = minOf(playerPanel.width - dp(32), free - dp(4)).coerceAtLeast(0)
             val lp = classicCover.layoutParams as FrameLayout.LayoutParams
             // Hifi 2.73 classic 9: the cover rides COVER_RAISE_DP higher. The room above it is limited (it must not slide under the status bar), so
             // where that room runs out the rest of the lift is taken from the cover itself (its bottom edge still rises by the full amount).
             val slack = ((free - side0) / 2).coerceAtLeast(0)
-            val raise = minOf(slack, dp(COVER_RAISE_DP_OLD)) + dp(COVER_RAISE_STEP_DP)   // = what classic 8 really lifted (limited by the room) + 12dp more
+            val raise = minOf(slack, dp(COVER_RAISE_DP_OLD)) + (if (UiMode.round) dp(COVER_RAISE_STEP_DP) else 0)   // = what classic 8 really lifted (limited by the room) + 12dp more
             val side = (side0 - (raise - slack).coerceAtLeast(0)).coerceAtLeast(0)
             val topMargin = (slack - raise).coerceAtLeast(0)
             val halo = if (side <= 0) 0 else if (UiMode.mono) dp(CLASSIC_SHADOW_DP) else 0   // the view is larger than the cover by the shadow
@@ -1284,6 +1306,7 @@ class MainActivity : Activity() {
         accentVeil = veilNow
         classicCoverBox?.let { box -> box.post { box.invalidate() } }
         playerCoverView?.let { cv -> cv.post { cv.invalidate() } }
+        if (::queueMiniArt.isInitialized) queueMiniArt.post { queueMiniArt.invalidate() }
         albumAccent = result.accent
         albumDark = result.dark
         albumAccentLight = result.lightAccent
@@ -1296,6 +1319,7 @@ class MainActivity : Activity() {
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
             seek.invalidate()
         }
+        if (::queueMiniProgress.isInitialized) { val m = queueMiniProgress.max; val pr = queueMiniProgress.progress; queueMiniProgress.progressDrawable = miniProgressDrawable(); queueMiniProgress.max = m; queueMiniProgress.progress = pr }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         if (buildingUi) return
         if (UiMode.round) applyPlayerPalette(playerSurface)
@@ -1311,6 +1335,7 @@ class MainActivity : Activity() {
         appliedPlayerSurface = targetSurface
         appliedInkSig = inkSig
         classicCoverBox?.invalidate(); playerCoverView?.invalidate()
+        if (::queueMiniArt.isInitialized) queueMiniArt.invalidate()
         playerSurface = targetSurface
         playerInk = if (lightTheme) Color.BLACK else Color.WHITE
         val ink = playerInk
@@ -1373,12 +1398,12 @@ class MainActivity : Activity() {
         playerCoverView?.invalidate()
     }
 
-    /** Hifi Fusion II: the info line 14dp under the cover; TINT: two lines, the first one level with the cover edge (as in Simplified Fusion). */
+    /** Hifi Fusion II: the info line 14dp under the cover; TINT: two lines at the right, the last one level with the bottom of the CD. */
     private fun placeInfo() {
         if (!::audioInfoInline.isInitialized || coverBottomInPanel <= 0) return
-        val above = if (UiMode.round) audioInfoInline.lineHeight * (audioInfoInline.lineCount - 1).coerceAtLeast(0) else 0
         val lp = audioInfoInline.layoutParams as? FrameLayout.LayoutParams ?: return
-        val want = coverBottomInPanel + dp(INFO_UNDER_COVER_DP) - above
+        val want = if (UiMode.round) coverBottomInPanel - (audioInfoInline.height.takeIf { it > 0 } ?: (audioInfoInline.lineHeight * 2)) + dp(2)
+                   else coverBottomInPanel + dp(INFO_UNDER_COVER_DP)
         if (lp.topMargin != want) { lp.topMargin = want; audioInfoInline.layoutParams = lp }
         playerCoverView?.let { cv -> cv.post { cv.invalidate() } }
     }
@@ -1603,6 +1628,7 @@ class MainActivity : Activity() {
         var hiRes = false
         /** Hifi Fusion II: y of the bottom of the info text, in this view's coordinates (BLUR puts the Hi-Res logo level with it). */
         var infoTextBottomProvider: (() -> Float?)? = null
+        var infoTopProvider: (() -> Float?)? = null   // TINT: the Hi-Res logo sits above the two info lines
         // Hifi Fusion 26: play / pause animation (state in the activity: CoverFly)
         var coverFly: CoverFly? = null
         var positionProvider: (() -> Float)? = null
@@ -1703,7 +1729,7 @@ class MainActivity : Activity() {
             if (hiRes) {   // Hifi Fusion 23: same height as on the square cover (bottom-right of its box), right edge on the 20dp side gap
                 val box = w * 0.7f; val inset = box * 0.04f   // as Simplified Fusion: on the right, above the two info lines
                 val right = w - SEEK_SIDE_PAD_DP * d + inset
-                badgeRect.set(Math.round(right - box), 0, Math.round(right), Math.round(coverBottom - 8f * d + inset))
+                badgeRect.set(Math.round(right - box), 0, Math.round(right), Math.round((infoTopProvider?.invoke() ?: (coverBottom - 8f * d)) - 6f * d + inset))
                 badge.bounds = badgeRect
                 badge.draw(canvas)
             }
@@ -1922,6 +1948,93 @@ class MainActivity : Activity() {
         queueRowsSig = Int.MIN_VALUE
         queueRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(120)) }   // room under the last row, so it can rise above the fade
     }
+
+    /** Hifi 1.38: builds the Album mini player (one unit with the Album tab). */
+    private fun makeMiniPlayer() {
+        val mini = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            // Hifi 1.36: same background as the floating windows (Setting, album options), 12dp corners; the Album list fades softly behind it (as in 1.20).
+            themed { background = RippleDrawable(rippleTint(0x0E), floatingBackground(), null) }   // Hifi 2.73 classic 12: very faint touch ripple on the mini player card (was 0x30)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { slideToPage("player", true) }   // Hifi 2.73 classic 114: touching the mini player brings Now Playing in sliding up
+        }
+        queueMiniArt = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            themed { background = shape(ART, coverR(8)) }
+            roundCorners(coverR(8))
+            contentDescription = "Currently playing artwork"
+        }
+        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52), dp(52)))
+        val miniInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, dp(8), 0)
+        }
+        queueMiniTitle = text("Nothing playing", 13f, WHITE, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        queueMiniArtist = text("", 11f, MUTED, false).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        queueMiniProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1
+            progress = 0
+            themed { progressDrawable = miniProgressDrawable() }
+        }
+        miniInfo.addView(queueMiniTitle)
+        miniInfo.addView(queueMiniArtist, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+        miniInfo.addView(queueMiniProgress, LinearLayout.LayoutParams(-1, dp(if (UiIcons.classic) 2 else 3)).apply { topMargin = dp(7) })
+        mini.addView(miniInfo, LinearLayout.LayoutParams(0, -2, 1f))
+        queueMiniPlayView = ImageView(this).apply {
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            themed { imageTintList = ColorStateList.valueOf(accentColor) }
+            setImageResource(if (player?.isPlaying == true) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
+            contentDescription = if (player?.isPlaying == true) "Pause" else "Play"
+            isClickable = true
+            isFocusable = true
+            themed { background = RippleDrawable(rippleTint(0x1A), shape(Color.TRANSPARENT, 15), null) }   // Hifi 2.73 classic 12: faint (was 0x55)
+            setOnClickListener { togglePlayback() }
+        }
+        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(44), dp(48)))
+        // The mini player lives on the Album page, at the bottom (see show()).
+        queueMiniHost = FrameLayout(this).apply {
+            setPadding(dp(16), 0, dp(16), bottomInsetPx + dp(8))
+            visibility = View.GONE
+            addView(mini, FrameLayout.LayoutParams(-1, -2))
+            addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop) post { updateBottomFade() }
+            }
+        }
+        updateQueueMiniPlayer()
+    }
+
+    /** Hifi 1.36: the mini player is not part of the queue view any more, so the queue has no animation for it (kept as an empty hook). */
+    @Suppress("UNUSED_PARAMETER")
+    private fun updateQueueMiniPlayer() {
+        if (!::queueMiniTitle.isInitialized) return
+        if (currentIndex !in tracks.indices) {
+            queueMiniTitle.text = "Nothing playing"
+            queueMiniArtist.text = "Choose a track to begin"
+            queueMiniArt.setImageDrawable(null)
+            queueMiniProgress.max = 1
+            queueMiniProgress.progress = 0
+            return
+        }
+        val track = tracks[currentIndex]
+        queueMiniTitle.text = track.title
+        queueMiniArtist.text = track.artist
+        val total = try { player?.duration?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt() ?: durationMs } catch (_: Exception) { durationMs }
+        queueMiniProgress.max = total.coerceAtLeast(1)
+        queueMiniProgress.progress = try { player?.currentPosition?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()?.coerceIn(0, queueMiniProgress.max) ?: 0 } catch (_: Exception) { 0 }
+        loadArtworkInto(queueMiniArt, track)
+    }
+
+
 
     private fun pickFolder() {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
@@ -3045,6 +3158,11 @@ class MainActivity : Activity() {
         playView.contentDescription = if (playing) "Pause" else "Play"
         playView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
         coverFly.setPlaying(playing)   // Hifi Fusion 26
+        if (::queueMiniPlayView.isInitialized) {
+            queueMiniPlayView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
+            queueMiniPlayView.contentDescription = if (playing) "Pause" else "Play"
+            queueMiniPlayView.imageTintList = ColorStateList.valueOf(accentColor)
+        }
     }
 
     /** Build 2.9: white icon button with a soft glow on touch and a tiny press (scale down, smooth return). */
@@ -3595,6 +3713,7 @@ class MainActivity : Activity() {
         if (hires == hiResBadgeShown) return
         hiResBadgeShown = hires
         playerCoverView?.let { it.hiRes = hires; it.invalidate() }
+        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat()) else null
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }
 
@@ -3847,8 +3966,22 @@ class MainActivity : Activity() {
         playerPanel.visibility = if (which == "player") View.VISIBLE else View.GONE
         playerCoverView?.visibility = if (which == "player") View.VISIBLE else View.GONE
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
+        queueMiniHost?.visibility = if (which == "library") View.VISIBLE else View.GONE   // the mini player only lives on Album
         songsPanel.visibility = if (which == "songs") View.VISIBLE else View.GONE
         settingsPanel.visibility = if (which == "settings" || which == "audio" || which == "file") View.VISIBLE else View.GONE
+        updateBottomFade()
+    }
+
+    private fun miniProgressDrawable() = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(if (UiIcons.classic) 2 else 3), progressEnd)
+
+    /**
+     * Hifi 1.38: Album: the list fades softly (as in 1.20) only behind the mini player card, toward the page backdrop: starts 24dp above
+     * the card; Hifi 1.80: the fade keeps going under the card and through the navigation-bar area, fully gone at the middle of the navigation bar (Hifi 1.81; 1.80: bottom edge). The top is a plain cut under the header.
+     * Distances are measured from the bottom of the screen.
+     */
+    private fun updateBottomFade() {
+        val hostH = queueMiniHost?.height?.takeIf { it > 0 } ?: (dp(76) + bottomInsetPx)
+        scrollFadeHost?.configureFade(currentPage == "library", hostH + dp(24), bottomInsetPx / 2)   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
     }
 
     private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)
@@ -3904,6 +4037,8 @@ class MainActivity : Activity() {
 
     private var lastQueueCurrent = -2
     private var lastQueueSnapshot: List<Int> = emptyList()
+    private var queueHiddenPx = 0   // height of the playing row, kept above the top cut of the queue list
+    private var queueScrollHook: android.view.ViewTreeObserver.OnPreDrawListener? = null
 
     /** Hifi Fusion II: position of the playing track in the queue (the k-th occurrence when a track is queued twice), -1 when it is not in it. */
     private fun playingQueuePos(queue: List<Int>): Int {
@@ -3922,17 +4057,18 @@ class MainActivity : Activity() {
     /** Hifi Fusion II: the queue list shows the NEXT tracks only (the playing one is the title above); a new track makes the list slide up. */
     private fun renderQueueRows() {
         if (!::queueRows.isInitialized) return
+        updateQueueMiniPlayer()
         queueRowsSig = playbackQueue.hashCode() * 31 + tracks.size * 7 + currentIndex
         queueRows.removeAllViews()
         queuePlayingMarks.clear()
         val queue = playbackQueue.filter { it in tracks.indices }
         val playingPos = playingQueuePos(queue)
-        val first = playingPos + 1
         val sameList = queue == lastQueueSnapshot
         val trackChanged = lastQueueCurrent != -2 && lastQueueCurrent != currentIndex
         lastQueueSnapshot = queue; lastQueueCurrent = currentIndex
-        if (first >= queue.size) { queueRows.addView(text(if (queue.isEmpty()) "The queue is empty. Add an album from the Albums page." else "No next track.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); return }
-        for (position in first until queue.size) {
+        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums page.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); queueHiddenPx = 0; return }
+        val start = playingPos.coerceAtLeast(0)
+        for (position in start until queue.size) {
             val trackIndex = queue[position]
             val track = tracks[trackIndex]
             val row = LinearLayout(this).apply {
@@ -3944,7 +4080,7 @@ class MainActivity : Activity() {
                 rowRipple()
                 setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position) }
             }
-            val numberView = text((position - first + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+            val numberView = text((position - start + (if (playingPos >= 0) 0 else 1)).toString(), 13f, MUTED, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
             row.addView(numberView, LinearLayout.LayoutParams(dp(27), -2))
             val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
             val titleView = text(track.title, 13f, WHITE, true).apply {
@@ -3962,24 +4098,39 @@ class MainActivity : Activity() {
             }
             row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
             val bars = EqualizerView(this, accentColor).apply { visibility = View.INVISIBLE }
-            row.addView(bars, LinearLayout.LayoutParams(0, 0))
+            row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
             val remove = removeButton {
-                playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows()   // Hifi 2.73 classic 63: only this row
+                if (position == playingPos) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
+                else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows() }   // Hifi 2.73 classic 63: only this row
             }.apply { tintAction(this, ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
             row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(36)))
             queueRows.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
+        if (playingPos >= 0 && playingPos >= queue.size - 1) queueRows.addView(text("No next track.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) })
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
-        if (trackChanged && sameList && queueRows.childCount > 0) {   // the only motion of the list: the tracks slide up by one row
-            queueScroll.scrollTo(0, 0)
-            queueRows.translationY = dp(QUEUE_ROW_DP).toFloat()
-            queueRows.animate().cancel()
-            queueRows.animate().translationY(0f).setDuration(320L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
-        } else {
-            queueRows.animate().cancel(); queueRows.translationY = 0f
-            if (trackChanged) queueScroll.scrollTo(0, 0)
+        // The playing track is the first row, hidden above the top cut of the list; a new track slides the list up by that row (the only motion of the list).
+        val hide = playingPos >= 0
+        val slide = trackChanged && sameList && hide
+        queueScrollHook?.let { queueScroll.viewTreeObserver.removeOnPreDrawListener(it) }
+        val hook = object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (queueScroll.viewTreeObserver.isAlive) queueScroll.viewTreeObserver.removeOnPreDrawListener(this)
+                queueScrollHook = null
+                val h = if (hide) (queueRows.getChildAt(0)?.height ?: 0) else 0
+                queueHiddenPx = h
+                queueScroll.scrollTo(0, h)
+                queueRows.animate().cancel()
+                if (slide && h > 0) {
+                    queueRows.translationY = h.toFloat()
+                    queueRows.animate().translationY(0f).setDuration(320L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+                } else queueRows.translationY = 0f
+                return true
+            }
         }
+        queueScrollHook = hook
+        queueScroll.viewTreeObserver.addOnPreDrawListener(hook)
+        queueScroll.invalidate()
     }
 
     /**
@@ -4413,23 +4564,57 @@ class MainActivity : Activity() {
         val v = pageContentView
         val token = ++pageAnimToken
         v?.animate()?.cancel()
+        queueMiniHost?.animate()?.cancel()
         playerCoverView?.animate()?.cancel()
         v?.let { it.translationX = 0f; it.alpha = 1f; it.translationY = 0f }
         playerCoverView?.alpha = 1f
+        queueMiniHost?.let { it.translationY = 0f; it.alpha = 1f }
         if (v == null || currentPage == target) { show(target); return }
+        val mini = queueMiniHost
+        if (currentPage == "library" && target != "library" && mini != null && mini.visibility == View.VISIBLE) {
+            mini.animate().translationY(mini.height.toFloat()).alpha(0f).setDuration(90L).setInterpolator(android.view.animation.AccelerateInterpolator(1.2f)).start()   // Hifi 2.73 classic 123: the mini player sinks again (92) while it fades; // Hifi 2.73 classic 113: one timing for all cover-area changes: out 70 ms, in 160 ms   // Hifi 2.73 classic 108 (was 50): the mini player just fades with the page (no slide that lingers)
+        }
         // Hifi 2.73 classic 107 (UAPP style): a short simple fade out and a soft fade in, everything the cover touches (page, cover backdrop, mini player) on the same clock and as one layer
         playerCoverView?.animate()?.alpha(0f)?.setDuration(70L)?.setInterpolator(android.view.animation.LinearInterpolator())?.start()   // Hifi 2.73 classic 109: no withLayer (the layer build ate the first frames, so the fade looked like a jump); 110 ms linear, clearly visible
         v.animate().alpha(0f).setDuration(70L).setInterpolator(android.view.animation.LinearInterpolator()).withEndAction {
             if (token != pageAnimToken) return@withEndAction
             show(target)
+            mini?.animate()?.cancel()
+            mini?.let { it.translationY = 0f; it.alpha = 1f }
             v.alpha = 0f
             if (slideUp) { v.translationY = dp(28).toFloat(); v.animate().translationY(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 114: Now Playing slides up 28 dp while it fades in (only after touching the mini player)
             if (slideX != 0) { v.translationX = slideX * dp(28).toFloat(); v.animate().translationX(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 117
             val easeIn = android.view.animation.DecelerateInterpolator(1.4f)
             playerCoverView?.let { it.alpha = 0f; it.animate().alpha(1f).setDuration(160L).setInterpolator(easeIn).start() }
+            if (toLibrary) riseMini(token)
             v.animate().alpha(1f).setDuration(160L).setInterpolator(easeIn).start()
         }.start()
     }
+
+    /** The Album mini player comes up from the bottom edge with a soft overshoot (as in 1.17). */
+    private fun riseMini(token: Int) {
+        val m = queueMiniHost ?: return
+        val from = (m.height.takeIf { it > 0 } ?: dp(90)).toFloat()
+        val bounce = android.view.animation.OvershootInterpolator(1.15f)
+        m.translationY = from; m.alpha = 0f
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 380L
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener { a ->
+                if (token != pageAnimToken) { cancel(); return@addUpdateListener }
+                val t = a.animatedValue as Float
+                m.translationY = from * (1f - bounce.getInterpolation(t))
+                m.alpha = (t / 0.3f).coerceIn(0f, 1f)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (token == pageAnimToken) { m.translationY = 0f; m.alpha = 1f }
+                }
+            })
+            start()
+        }
+    }
+
 
     /** Hifi 2.37: Back inside the Album tab goes one step back: the album opened before this one, or the grid at its old scroll. */
     /** Hifi 2.73 classic 25 / 2.80: the back arrow lives in the fixed header bar while an album is open; the "Album" title then sits right after it. */
@@ -4683,7 +4868,7 @@ class MainActivity : Activity() {
         private const val DEFAULT_ACCENT = 0xFF6662C6.toInt()
         // Build 2.3: cover as wide as the progress bar; side padding of the bar, space under the controls, smallest gap around the cover.
         private const val INFO_UNDER_COVER_DP = 14   // Simplified Fusion: gap between the cover and the info line
-        private const val INFO_BLOCK_DP = 41   // room taken from the cover for the info line (cover bottom to title in Simplified Fusion: about 61dp, Fusion had about 20dp)
+        private const val INFO_BLOCK_DP = 22   // room taken from the cover for the info line (the extra 12dp lift of Fusion is not used any more, so the cover is only 10dp smaller than in Fusion)
         private const val QUEUE_HEADER_DP = 30
         private const val QUEUE_ROW_DP = 44
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
