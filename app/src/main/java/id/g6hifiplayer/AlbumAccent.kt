@@ -23,7 +23,9 @@ internal object AlbumAccent {
         val accent: Int,
         val dark: Int,
         val lightAccent: Int = DEFAULT_LIGHT_ACCENT,
-        val lightTint: Int = DEFAULT_LIGHT_TINT
+        val lightTint: Int = DEFAULT_LIGHT_TINT,
+        /** Simplified Fusion 47 (rule of Hifi Fusion 33): share of the dominant colour among the non-black samples; TINT fades its tint in with it. */
+        val share: Float = 0f
     )
 
     val NEUTRAL = Result(DEFAULT_ACCENT, DEFAULT_DARK)
@@ -94,6 +96,7 @@ internal object AlbumAccent {
             val c = count[lo] + count[b] + count[hi]
             if (c > bestN) { bestN = c; best = b }
         }
+        val share = if (seen > 0) bestN.toFloat() / seen else 0f
         if (seen <= 0 || bestN < 6 || bestN.toFloat() / seen < 0.10f) best = -1
 
         if (best < 0) {
@@ -119,7 +122,7 @@ internal object AlbumAccent {
         val strong = Color.HSVToColor(floatArrayOf(rawHsv[0], maxOf(rawHsv[1], 0.75f).coerceAtMost(1f), 1f))
         val lightAccent = mix(Color.BLACK, strong, COLOUR_SHARE)
         val lightTint = Color.HSVToColor(floatArrayOf(rawHsv[0], (rawHsv[1] * 0.4f).coerceIn(0.16f, 0.30f), 0.96f))
-        return Result(accent or 0xFF000000.toInt(), dark or 0xFF000000.toInt(), lightAccent or 0xFF000000.toInt(), lightTint or 0xFF000000.toInt())
+        return Result(accent or 0xFF000000.toInt(), dark or 0xFF000000.toInt(), lightAccent or 0xFF000000.toInt(), lightTint or 0xFF000000.toInt(), share)
     }
 
     /** Hifi 2.73 classic 19: vivid end colour of the played part of the progress bar (the bar runs from the pure theme colour to this colour).

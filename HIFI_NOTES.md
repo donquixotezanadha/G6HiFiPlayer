@@ -1912,3 +1912,6 @@ the three dots alone in the free column at the right; the small queue starts at 
 
 ## Simplified Fusion 46 (versionCode 705)
 - Chevron 1dp left of centre (replaces 45, which was 3dp by mistake).
+
+## Simplified Fusion 47 (versionCode 706)
+- TINT: the background tint fades in smoothly between 10% and 30% area of the dominant colour (rule of Hifi Fusion 33), so a white cover with a small coloured figure stays neutral in the app and in the widget.

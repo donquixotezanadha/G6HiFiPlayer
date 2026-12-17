@@ -110,13 +110,20 @@ internal object BackdropBlur {
     fun surfaceColor(soft: Bitmap?, light: Boolean): Int? {
         if (soft == null || soft.isRecycled || soft.width <= 0 || soft.height <= 0) return null
         val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(AlbumAccent.from(soft).dark, hsv)
-        if (hsv[1] < 0.2f) return if (light) 0xFFEDEDF0.toInt() else 0xFF1F1F21.toInt()
+        val acc = AlbumAccent.from(soft)
+        android.graphics.Color.colorToHSV(acc.dark, hsv)
+        val neutral = if (light) 0xFFEDEDF0.toInt() else 0xFF1F1F21.toInt()
+        if (hsv[1] < 0.2f) return neutral
+        // Simplified Fusion 47 (rule of Hifi Fusion 33): the tint fades in between 10% and 30% area of the dominant colour instead of switching on at exactly 10%
+        val strength = ((acc.share - 0.10f) / 0.20f).coerceIn(0f, 1f)
+        if (strength <= 0.02f) return neutral
         val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.60f, if (light) 0.96f else 0.26f))   // Simplified Fusion 40: TINT is dark only; 26 % (32 had 22 %, 37-39 had 30 %)
         val grey = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
         val keep = if (light) 0.75f else 0.81f
         fun calm(v: Int) = (grey + (v - grey) * keep).toInt().coerceIn(0, 255)
-        return android.graphics.Color.rgb(calm(android.graphics.Color.red(c)), calm(android.graphics.Color.green(c)), calm(android.graphics.Color.blue(c)))
+        fun fade(v: Int, n: Int) = (n + (v - n) * strength).toInt().coerceIn(0, 255)
+        return android.graphics.Color.rgb(fade(calm(android.graphics.Color.red(c)), android.graphics.Color.red(neutral)),
+            fade(calm(android.graphics.Color.green(c)), android.graphics.Color.green(neutral)), fade(calm(android.graphics.Color.blue(c)), android.graphics.Color.blue(neutral)))
     }
 
     /** Fusion 8: the bottom (app) / right (widget) end of the TINT background: the same hue as the surface, darkened in Light and lightened in Dark. */
