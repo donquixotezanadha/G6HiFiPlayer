@@ -4763,6 +4763,15 @@ class MainActivity : Activity() {
 
     /** simplified 201: full restart: save the track, position and queue, release the player, then start a new process (it comes back paused). */
     private fun restartApp() {
+        // The system keeps a screenshot of the last screen and shows it as the first frame of the new start (old look, e.g. square cover instead of the CD).
+        // So: no screenshot may be taken (FLAG_SECURE) and the screen is covered with the plain window colour before the new process starts.
+        try { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) } catch (_: Exception) { }
+        try {
+            UiMode.refresh(this)
+            val plain = View(this).apply { setBackgroundColor(if (UiMode.light) Color.WHITE else 0xFF101014.toInt()); alpha = 0f; isClickable = true }
+            addContentView(plain, ViewGroup.LayoutParams(-1, -1))
+            plain.animate().alpha(1f).setDuration(200L).start()
+        } catch (_: Exception) { }
         try { player?.pause() } catch (_: Exception) { }
         persistPlaybackState(force = true)
         persistQueueState()
