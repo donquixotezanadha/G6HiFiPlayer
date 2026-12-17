@@ -4853,8 +4853,7 @@ class MainActivity : Activity() {
         // So: no screenshot may be taken (FLAG_SECURE) and the screen is covered with the plain window colour before the new process starts.
         try { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) } catch (_: Exception) { }
         try {
-            UiMode.refresh(this)
-            val plain = View(this).apply { setBackgroundColor(if (UiMode.light) Color.WHITE else 0xFF101014.toInt()); alpha = 0f; isClickable = true }
+            val plain = View(this).apply { setBackgroundColor(if (lightTheme) Color.WHITE else 0xFF101014.toInt()); alpha = 0f; isClickable = true }
             addContentView(plain, ViewGroup.LayoutParams(-1, -1))
             plain.animate().alpha(1f).setDuration(200L).start()
         } catch (_: Exception) { }
