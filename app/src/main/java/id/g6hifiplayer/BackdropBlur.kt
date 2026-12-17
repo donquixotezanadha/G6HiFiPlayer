@@ -11,7 +11,7 @@ internal object BackdropBlur {
     const val PASSES = 2
     private const val SIDE = 96
     /** Hifi 2.56: colour strength of the blurred cover (1.0 = as the cover, brightness kept). Grey stays grey. */
-    const val SATURATION = 1.3f
+    const val SATURATION = 1.0f   // Hifi Fusion II (as Simplified Fusion): no extra colour strength
 
     /**
      * Hifi 2.8: strength (alpha) of the white veil in Light. 70% (0xB3) as before, but over a mostly black cover the veil grows up to 85%
@@ -62,8 +62,9 @@ internal object BackdropBlur {
             y += 4
         }
         if (n == 0) return 0xD0
-        val f = ((sum / n - 0.25) / 0.25).coerceIn(0.0, 1.0)
-        return (0xB0 + f * (0xD0 - 0xB0)).toInt()
+        // Hifi Fusion II (as Simplified Fusion 34): a light, mid-tone Blur: the veil only runs from 16 % (dark cover) to 53 % (bright cover, mean brightness from 55 %)
+        val f = ((sum / n - 0.10) / 0.45).coerceIn(0.0, 1.0)
+        return (0x28 + f * (0x88 - 0x28)).toInt()
     }
 
     /**
@@ -81,13 +82,13 @@ internal object BackdropBlur {
         val hsv = FloatArray(3)
         val acc = AlbumAccent.from(soft)
         android.graphics.Color.colorToHSV(acc.dark, hsv)
-        val neutral = if (light) 0xFFEDEDF0.toInt() else 0xFF161618.toInt()
+        val neutral = if (light) 0xFFEDEDF0.toInt() else 0xFF1F1F21.toInt()
         if (hsv[1] < 0.2f) return neutral
         // Hifi Fusion 33: the tint fades in between 10% and 30% area of the dominant colour (it used to switch on at exactly 10%: a white cover with a small coloured
         // figure was tinted red in the app and grey in the widget, because of tiny differences of the scaled cover)
         val strength = ((acc.share - 0.10f) / 0.20f).coerceIn(0f, 1f)
         if (strength <= 0.02f) return neutral
-        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.62f, if (light) 0.96f else 0.22f))
+        val c = android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], if (light) 0.20f else 0.60f, if (light) 0.96f else 0.26f))
         val grey = 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
         val keep = if (light) 0.75f else 0.81f
         fun calm(v: Int) = (grey + (v - grey) * keep).toInt().coerceIn(0, 255)
@@ -226,7 +227,8 @@ internal object BackdropBlur {
             val small = scaled.copy(Bitmap.Config.ARGB_8888, true)
             val pixels = IntArray(w * h)
             small.getPixels(pixels, 0, w, 0, 0, w, h)
-            repeat(PASSES) { boxBlur(pixels, w, h, RADIUS) }
+            val radius = if (UiMode.mono || UiMode.round) RADIUS else RADIUS * 2   // Hifi Fusion II (Simplified Fusion 35): the Blur look blurs twice as wide
+            repeat(PASSES) { boxBlur(pixels, w, h, radius) }
             saturate(pixels, SATURATION)
             small.setPixels(pixels, 0, w, 0, 0, w, h)
             small

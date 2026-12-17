@@ -11,7 +11,7 @@ internal object UiIcons {
 
     fun refresh(context: Context) {
         UiMode.refresh(context)
-        classic = UiMode.mode == UiMode.CLASSIC   // Fusion 3: Classic mode has its own (sharp) icons; Blur and Tint keep the rounded ones
+        classic = UiMode.mono   // Fusion 3: the Classic looks (WHITE and BLACK) have their own (sharp) icons; Blur and Tint keep the rounded ones
     }
 
     fun pick(id: Int): Int = if (!classic) id else when (id) {

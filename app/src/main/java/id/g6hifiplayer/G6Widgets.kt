@@ -47,11 +47,8 @@ object G6Widgets {
      * thought the theme was Dark. They now read the real file first (and the old name as a fallback).
      */
     private fun isLightTheme(context: Context): Boolean {
-        for (name in arrayOf("id.g6hifiplayer.MainActivity", "MainActivity")) {
-            val p = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-            if (p.contains("light_theme")) return p.getBoolean("light_theme", true)
-        }
-        return true   // Hifi 2.27: Light is the default at first install
+        UiMode.refresh(context)
+        return UiMode.light   // Hifi Fusion II: only WHITE is light; BLUR, TINT and BLACK are always dark
     }
 
     /** Hifi 2.67b: pure Classic, always on (the Adaptive / blur look is gone). */
@@ -137,7 +134,7 @@ object G6Widgets {
             syncTint(context, prefs, true)
             return
         }
-        accentNow = prefs.getInt(K_ACCENT, AlbumAccent.DEFAULT_ACCENT)
+        accentNow = if (UiMode.round) prefs.getInt(K_ACCENT, AlbumAccent.DEFAULT_ACCENT) else Color.WHITE   // Hifi Fusion II (rule of Simplified Fusion 43): BLUR accents are white
         cardColorNow = softCard(context, false)
         syncTint(context, prefs, false)
     }
@@ -151,7 +148,6 @@ object G6Widgets {
     }
 
     // Hifi 3.0 blur 20 (the rule of blur 19 / simplified 10): the widget card / button colour = the widget's own veil colour (opaque) + 28% accent, so widgets match the windows of the app.
-    private const val CARD_ACCENT = 0.28f
     private var veilKey = ""
     private var veilCached = 0
     private fun widgetVeil(context: Context, light: Boolean): Int {
@@ -170,7 +166,7 @@ object G6Widgets {
     }
     private fun softCard(context: Context, light: Boolean): Int {
         val a = widgetVeil(context, light); val b = accentNow
-        fun ch(x: Int, y: Int) = (x + (y - x) * (if (UiMode.round) 0.14f else CARD_ACCENT)).toInt().coerceIn(0, 255)
+        fun ch(x: Int, y: Int) = (x + (y - x) * 0.14f).toInt().coerceIn(0, 255)
         return Color.rgb(ch(Color.red(a), Color.red(b)), ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)))
     }
 

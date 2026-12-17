@@ -239,7 +239,6 @@ class MainActivity : Activity() {
     private lateinit var scanProgressText: TextView
     private lateinit var albumScanSummary: TextView
     private lateinit var audioInfoInline: TextView
-    private lateinit var audioStatusInline: TextView
     private var sourceFormat: String? = null
     private lateinit var playerPanel: FrameLayout
     private lateinit var libraryPanel: LinearLayout
@@ -249,11 +248,6 @@ class MainActivity : Activity() {
     private var songSearchQuery = ""
     private lateinit var settingsPanel: LinearLayout
     private lateinit var queueRows: LinearLayout
-    private lateinit var queueMiniArt: ImageView
-    private lateinit var queueMiniTitle: TextView
-    private lateinit var queueMiniArtist: TextView
-    private lateinit var queueMiniProgress: ProgressBar
-    private lateinit var queueMiniPlayView: ImageView
     private var currentPage = "player"
     private lateinit var titleView: TextView
     private lateinit var artistView: TextView
@@ -280,16 +274,17 @@ class MainActivity : Activity() {
     private var libraryNeedsFolder = false
     private var autoNextAlbum = true   // Hifi 2.73 classic 61: the next album follows only after "Play album"; saved in preferences
     private var headerBack: View? = null   // Hifi 2.73 classic 25 / 2.80
-    private var themeIconView: ImageView? = null   // Hifi 2.11: theme / queue / album row under the controls
     private var albumIconView: ImageView? = null
+    private var queueTitleView: TextView? = null
+    private var queueSection: EdgeCutLayout? = null
+    private lateinit var queueScroll: ScrollView
+    private var coverBottomInPanel = 0   // Hifi Fusion II: bottom edge of the cover / CD in the Now Playing panel (the info line hangs under it)
     private var queueRowsSig = Int.MIN_VALUE
     private var pageScroll: ScrollView? = null
     private var listScrollY = 0
     private var albumSwapToken = 0   // Hifi 2.73 classic 90: cancels an unfinished grid <-> album fade
     private var albumPageScrollY = 0   // Hifi 2.73 classic 82: where the opened album page was, so it stays there after Now Playing
     private var restoringScroll = false
-    private var queueMiniHost: FrameLayout? = null
-    private var scrollFadeHost: EdgeCutLayout? = null
     private var playerTitleRow: View? = null
     private var playerCoverView: NowPlayingCoverView? = null   // Hifi 1.43: the clear cover behind the Now Playing page (and its header)
     private var playerCoverBitmap: android.graphics.Bitmap? = null
@@ -306,9 +301,7 @@ class MainActivity : Activity() {
     private val albumDots = ArrayList<View>()   // Hifi 2.73 classic 89: the 3-dot buttons of the Album grid (round touch area, centred on the marks, reaching ~10dp beyond the cell edge)
     private val coverFly = CoverFly()   // Hifi Fusion 26: play / pause state of the main cover (all modes)
     private var classicCoverBox: ImageView? = null   // Hifi 2.61: Classic only: rounded square cover (in colour) in the free space above the title
-    private var hiResLogoView: ImageView? = null      // Hifi 1.44: Hi-Res logo above the queue button
-    private var queueButton: ImageView? = null      // Hifi 1.37: the 3-line queue button next to the title
-    private var queueDialog: AlertDialog? = null     // Hifi 1.37: the queue is a floating window
+    private var queueLogButton: ImageView? = null   // Hifi Fusion II: list icon of the queue header = audio path log + mode window
     private var bottomInsetPx = 0   // Hifi 1.18: real navigation-bar height, kept for the docked mini player
     private lateinit var albumRows: LinearLayout
     private val audioManager by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
@@ -340,10 +333,6 @@ class MainActivity : Activity() {
                     val pos = try { p.currentPosition.toInt() } catch (_: Exception) { 0 }
                     if (seek.max != durationMs.coerceAtLeast(1)) seek.max = durationMs.coerceAtLeast(1)
                     if (!seeking && seek.progress != pos) seek.progress = pos.coerceIn(0, seek.max)
-                    if (::queueMiniProgress.isInitialized) {
-                        if (queueMiniProgress.max != durationMs.coerceAtLeast(1)) queueMiniProgress.max = durationMs.coerceAtLeast(1)
-                        queueMiniProgress.progress = pos.coerceIn(0, queueMiniProgress.max)
-                    }
                     val label = time(pos)
                     if (elapsed.text.toString() != label) elapsed.text = label
                     val widgetNow = System.currentTimeMillis()
@@ -443,7 +432,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Build 3.17: one launcher entry only; the theme comes from the saved preference (starting window is disabled).
-        val savedLightTheme = getPreferences(MODE_PRIVATE).getBoolean("light_theme", true)
+        UiMode.refresh(this)
+        val savedLightTheme = UiMode.light   // Hifi Fusion II: no theme choice: WHITE = light, every other look is dark
         setTheme(if (savedLightTheme) R.style.Theme_G6HiFiPlayer else R.style.Theme_G6HiFiPlayer_Dark)
         super.onCreate(savedInstanceState)
         // ported from Hifi 3.0 simplified 13: a crash is written to a plain text file (Android/data/<app id>/files/crash.txt, readable with the file manager) before the app closes
@@ -563,7 +553,7 @@ class MainActivity : Activity() {
         }.apply { orientation = LinearLayout.VERTICAL }
         songsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         settingsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        makePlayerPanel(); makeLibraryPanel(); makeSongsPanel(); makeMiniPlayer()
+        makeQueueRows(); makePlayerPanel(); makeLibraryPanel(); makeSongsPanel()
         songsPanel.setPadding(dp(16), statusBarInset + dp(6), dp(16), dp(8))
         settingsPanel.setPadding(0, statusBarInset + dp(6), 0, dp(8))
         val scanCard = card()
@@ -574,14 +564,6 @@ class MainActivity : Activity() {
         librarySummary = text("No folder has been scanned yet.", 12f, MUTED, false).apply { setPadding(0, dp(10), 0, 0) }
         scanCard.addView(librarySummary)
         settingsPanel.addView(scanCard)
-        // Build 3.00: Light mirrors Dark composition; only backdrop veil and ink/surface palette invert.
-        val themeCard = card()
-        themeCard.addView(text("THEME", 12f, MUTED, true))
-        val themeButtons = buttonArea()
-        fillThemeButtons(themeButtons)
-        themeCard.addView(themeButtons, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        themeCard.addView(text("Classic look: plain theme colour with the cover in soft grey at the top. Accent comes from the cover.", 11f, MUTED, false).apply { setPadding(0, dp(8), 0, 0) })
-        settingsPanel.addView(themeCard)
         // Build 1.44: Setting shows only the folder scan and the column option. The audio/file info panels
         // are still created (other code updates their text) but are no longer attached to the screen.
         content.addView(playerPanel); content.addView(libraryPanel)
@@ -595,9 +577,7 @@ class MainActivity : Activity() {
         val contentStage = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
         val fadeHost = EdgeCutLayout(this)
         fadeHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
-        scrollFadeHost = fadeHost
         contentStage.addView(fadeHost, FrameLayout.LayoutParams(-1, -1))
-        queueMiniHost?.let { contentStage.addView(it, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)) }
         root.addView(makeHeaderBar(statusBarInset), LinearLayout.LayoutParams(-1, statusBarInset + dp(HEADER_H_DP)))
         root.addView(contentStage, LinearLayout.LayoutParams(-1, 0, 1f))
         val stage = FrameLayout(this).apply { setBackgroundColor(if (lightTheme) LIGHT_SURFACE else DARK_SURFACE) }
@@ -607,6 +587,12 @@ class MainActivity : Activity() {
         playerCoverView = coverView
         coverView.topInset = 0   // Hifi 1.49: cover and fade go up to the very top edge (behind the status bar)
         coverView.coverFly = coverFly
+        coverView.infoTextBottomProvider = {
+            if (!::audioInfoInline.isInitialized || audioInfoInline.height <= 0) null else {
+                val c = IntArray(2); val i = IntArray(2); coverView.getLocationInWindow(c); audioInfoInline.getLocationInWindow(i)
+                (i[1] - c[1]).toFloat() + audioInfoInline.baseline + dp(3)
+            }
+        }
         coverView.positionProvider = { try { player?.currentPosition?.toFloat() ?: 0f } catch (_: Exception) { 0f } }
         coverView.surfaceProvider = { veilSurface() }   // Hifi Fusion 25: wired here (the cover box is built earlier than this view, so it is read at draw time)
         coverView.discState = {
@@ -632,8 +618,6 @@ class MainActivity : Activity() {
             // Hifi 1.5: the page runs down to the real navigation bar; the inset is only padding inside the scroller and queue.
             bottomInsetPx = bottomInset
             if (scroll.paddingBottom != bottomInset) scroll.setPadding(0, 0, 0, bottomInset)
-            queueMiniHost?.let { if (it.paddingBottom != bottomInset + dp(8)) it.setPadding(dp(16), 0, dp(16), bottomInset + dp(8)) }
-            updateBottomFade()
             insets
         }
         var startupSplash: FrameLayout? = null
@@ -836,32 +820,19 @@ class MainActivity : Activity() {
         // Build 1.44: no status-bar scrim. The system bar is fully transparent and the pages show their own surface.
 
         // Build 2.0: two single-line rows. Each one scrolls sideways (marquee) when it is wider than the screen.
-        audioInfoInline = text("FLAC • — kHz → — kHz", 10f, MUTED, false).apply {
+        // Hifi Fusion II (as Simplified Fusion): ONE info line under the cover (BLUR: left, WHITE / BLACK: centred, TINT: two lines at the right); it is placed from the cover (see placeInfo).
+        audioInfoInline = text("● NOT BIT-PERFECT • — kHz • Speaker", 10f, MUTED, false).apply {
+            isSingleLine = true
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
-            isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
             marqueeRepeatLimit = -1
             isSelected = true
-            setPadding(0, dp(2), 0, 0)
             visibility = View.VISIBLE
         }
-        audioStatusInline = text("BIT-PERFECT NOT CONFIRMED", 10f, MUTED, false).apply {
-            gravity = Gravity.CENTER
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
-            isSingleLine = true
-            ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
-            marqueeRepeatLimit = -1
-            isSelected = true
-            setPadding(0, 0, 0, dp(4))
-            visibility = View.VISIBLE
-        }
-        // Hifi 2.73 classic 68: the audio path log (MD5) opens with a long press on the two info lines of Now Playing: no extra button, no extra icon.
-        // Same window as the queue (80% height, centred, same animation and dim).
-        for (v in listOf(audioInfoInline, audioStatusInline)) {
-            v.isLongClickable = true
-            v.setOnLongClickListener { openSettingsWindow(audioInfoInline); true }
-        }
+        // The audio path log (MD5) and the modes open from the list icon of the queue header; a long press on the info line opens the same window.
+        audioInfoInline.isLongClickable = true
+        audioInfoInline.setOnLongClickListener { openSettingsWindow(audioInfoInline); true }
         // Hifi 1.41: the title is always exactly one line (a long title is cut with "..." at the queue button), the same padding as when a track
         // starts, and the artist is one line too, so the cover size and the positions of title, queue button and the rest never move.
         titleView = text("", 19f, WHITE, true).apply {
@@ -883,83 +854,18 @@ class MainActivity : Activity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
             if (classicUi) { gravity = Gravity.CENTER_HORIZONTAL; textAlignment = View.TEXT_ALIGNMENT_CENTER }
         }
-        // Hifi 1.48: the Hi-Res logo (24-bit tracks) sits on the right, level with the title / artist / album block (centred on its height); the text
-        // always leaves room for it, so the lines never shift. The queue button moved to the bottom centre, below the info lines.
-        val logoSide = (resources.displayMetrics.widthPixels * 0.09f).toInt()
         val metadata = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) + (if (classicUi) 0 else logoSide + dp(10)), 0)
-        }
-        val queueIcon = ImageView(this).apply {
-            setImageResource(UiIcons.pick(R.drawable.ic_row_queue))   // Hifi 2.12: his own icon (alpha mask, tinted)
-            // Hifi 1.55: exactly the colour of the unplayed part of the progress bar (same ARGB incl. its opacity), also after a theme switch
-            imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        queueButton = queueIcon
-        val queueBtn = FrameLayout(this).apply {
-            contentDescription = "Queue"
-            isClickable = true; isFocusable = true
-            setOnClickListener { openQueueWindow() }
-            circleRipple()
-            addView(queueIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))   // Hifi 1.55: icon 22 -> 24dp, the 56 x 40dp touch area is unchanged
-        }
-        // Hifi 2.11: theme - queue - album in one row under the controls: same size (24dp), style (filled) and colour. The theme icon shows
-        // the active mode only (moon in Dark, sun in Light) and switches the theme when tapped; the album icon goes to the Album page.
-        // Hifi 2.13: icon boxes 21dp (were 28dp); his new PNGs share one canvas so the sizes match each other.
-        val themeIcon = ImageView(this).apply {
-            setImageResource(if (lightTheme) UiIcons.pick(R.drawable.ic_row_sun) else UiIcons.pick(R.drawable.ic_row_moon))
-            imageTintList = ColorStateList.valueOf(ICON_SOFT)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        themeIconView = themeIcon
-        val themeBtn = FrameLayout(this).apply {
-            contentDescription = if (lightTheme) "Light theme (tap for Dark)" else "Dark theme (tap for Light)"
-            isClickable = true; isFocusable = true
-            setOnClickListener { switchThemeAnimated(!lightTheme, themeIconView) }
-            setOnLongClickListener { openModeWindow(it); true }
-            circleRipple()
-            addView(themeIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
-        }
-        val albumIcon = ImageView(this).apply {
-            setImageResource(UiIcons.pick(R.drawable.ic_row_album))
-            imageTintList = ColorStateList.valueOf(ICON_SOFT)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            scaleY = if (UiIcons.classic) 1f else -1f   // Hifi 3.0 blur 5: the rounded Blur icon is flipped as before (Hifi 2.70: Classic icon is already drawn the right way (no flip); Adaptive keeps the flip. Hifi 2.49: flipped top-bottom once, so the diagonal runs bottom-left to top-right like the stacked covers in the Album tab
-        }
-        albumIconView = albumIcon
-        val albumBtn = FrameLayout(this).apply {
-            contentDescription = "Albums"
-            isClickable = true; isFocusable = true
-            setOnClickListener { slideToPage("library", slideX = 1) }   // Hifi 2.73 classic 117: Now Playing -> album slides left (the album comes in from the right)
-            circleRipple()
-            addView(albumIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
-        }
-        val iconRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            // Hifi 2.12: slightly wider than prev / play / next (centres 26% of the screen width apart, as in his reference picture)
-            val gap = (resources.displayMetrics.widthPixels * 0.263f).toInt()
-            addView(themeBtn, LinearLayout.LayoutParams(gap, dp(40)))
-            addView(queueBtn, LinearLayout.LayoutParams(gap, dp(40)))
-            addView(albumBtn, LinearLayout.LayoutParams(gap, dp(40)))
+            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP), 0)
         }
         val titleRow = FrameLayout(this)
         playerTitleRow = titleRow
         titleRow.addView(titleView, FrameLayout.LayoutParams(-1, -2))
-        val hiResLogo = ImageView(this).apply {
-            setImageResource(R.drawable.hires_logo)
-            scaleType = ImageView.ScaleType.FIT_END
-            contentDescription = "Hi-Res audio"
-            visibility = View.GONE
-        }
-        hiResLogoView = hiResLogo
         metadata.addView(titleRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
         metadata.addView(artistView, LinearLayout.LayoutParams(-1, -2))
         metadata.addView(albumView, LinearLayout.LayoutParams(-1, -2))
         val metaFrame = FrameLayout(this)
         metaFrame.addView(metadata, FrameLayout.LayoutParams(-1, -2))
-        metaFrame.addView(hiResLogo, FrameLayout.LayoutParams(logoSide, logoSide, Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP); topMargin = dp(2) })   // Hifi 1.49: top level with the title
 
         val times = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1044,16 +950,18 @@ class MainActivity : Activity() {
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
         bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) })
-        // Hifi 2.17: swapped: the info lines now sit right under the transport controls and the theme - queue - album row is at the very bottom.
-        bottomDock.addView(audioInfoInline, LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); topMargin = dp(10)
-            gravity = Gravity.CENTER_HORIZONTAL
-        })
-        bottomDock.addView(audioStatusInline, LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(DOCK_SIDE_PAD_DP); rightMargin = dp(DOCK_SIDE_PAD_DP); bottomMargin = dp(2)
-            gravity = Gravity.CENTER_HORIZONTAL
-        })
-        bottomDock.addView(iconRow, LinearLayout.LayoutParams(-2, dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(14) })   // Hifi 2.18: icon row 6dp lower (info lines stay: the dock bottom padding is 6dp smaller)
+        // Hifi Fusion II: the room the two info lines and the theme / queue / album row had under the controls stays empty here (measured, so title, progress and controls do
+        // not move); the queue section of the page (header + list) is drawn over it and runs on down to the bottom of the screen, see queueSection below.
+        val probeInfo = text("X", 10f, MUTED, false).apply { isSingleLine = true; setPadding(0, dp(2), 0, 0) }
+        val probeStatus = text("X", 10f, MUTED, false).apply { isSingleLine = true; setPadding(0, 0, 0, dp(4)) }
+        val probeSpec = View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.widthPixels - 2 * dp(DOCK_SIDE_PAD_DP), View.MeasureSpec.EXACTLY)
+        val probeFree = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        val oldInfoBlockPx = try {
+            probeInfo.measure(probeSpec, probeFree); probeStatus.measure(probeSpec, probeFree)
+            dp(10) + probeInfo.measuredHeight + probeStatus.measuredHeight + dp(2) + dp(14) + dp(40)
+        } catch (_: Throwable) { dp(10 + 16 + 18 + 2 + 14 + 40) }
+        val queueSpacer = View(this)
+        bottomDock.addView(queueSpacer, LinearLayout.LayoutParams(-1, oldInfoBlockPx))
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
         val stack = LinearLayout(this).apply {
@@ -1065,6 +973,87 @@ class MainActivity : Activity() {
         stack.setPadding(0, topInset, 0, dp(STACK_BOTTOM_PAD_DP))
         stack.addView(bottomDock, LinearLayout.LayoutParams(-1, -2))
         playerPanel.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        // Hifi Fusion II: the bit-perfect line hangs right under the cover (BLUR: left, WHITE / BLACK: centred, TINT: two lines at the right)
+        playerPanel.addView(audioInfoInline, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { leftMargin = dp(SEEK_SIDE_PAD_DP); rightMargin = dp(SEEK_SIDE_PAD_DP) })
+        if (!UiMode.classic) {
+            audioInfoInline.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            audioInfoInline.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+        if (UiMode.round) {
+            audioInfoInline.isSingleLine = false
+            audioInfoInline.maxLines = 2
+            audioInfoInline.ellipsize = null
+            audioInfoInline.gravity = Gravity.END
+            audioInfoInline.textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+            audioInfoInline.setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        audioInfoInline.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> audioInfoInline.post { placeInfo() } }
+        // Hifi Fusion II: the queue section = header ("Queue" + list icon + album icon) and the list of the NEXT tracks. It starts where the old info lines were and
+        // runs down to the very bottom of the screen (through the navigation bar), the list fading out softly toward the bottom edge.
+        val queueIcon = ImageView(this).apply {
+            setImageResource(UiIcons.pick(R.drawable.ic_row_queue))
+            imageTintList = ColorStateList.valueOf(ICON_SOFT)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        queueLogButton = queueIcon
+        val queueBtn = FrameLayout(this).apply {
+            contentDescription = "Audio path log and mode"
+            isClickable = true; isFocusable = true
+            setOnClickListener { openSettingsWindow(queueIcon) }
+            circleRipple()
+            addView(queueIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+        }
+        val albumIcon = ImageView(this).apply {
+            setImageResource(UiIcons.pick(R.drawable.ic_row_album))
+            imageTintList = ColorStateList.valueOf(ICON_SOFT)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleY = if (UiIcons.classic) 1f else -1f   // the rounded Blur icon is flipped as before; the Classic icon is already drawn the right way
+        }
+        albumIconView = albumIcon
+        val albumBtn = FrameLayout(this).apply {
+            contentDescription = "Albums"
+            isClickable = true; isFocusable = true
+            setOnClickListener { slideToPage("library", slideX = 1) }
+            circleRipple()
+            addView(albumIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+        }
+        queueTitleView = text("Queue", 13f, MUTED, false).apply { gravity = Gravity.CENTER_VERTICAL }
+        val queueHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) - dp(11), 0)
+            addView(queueTitleView, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(queueBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
+            addView(albumBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
+        }
+        queueScroll = ScrollView(this).apply {
+            clipToPadding = false
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+            addView(queueRows, ViewGroup.LayoutParams(-1, -2))
+        }
+        val qs = EdgeCutLayout(this).apply { clipChildren = false; clipToPadding = false }
+        qs.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(queueHeader, LinearLayout.LayoutParams(-1, dp(QUEUE_HEADER_DP)))
+            addView(queueScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        }, FrameLayout.LayoutParams(-1, -1))
+        queueSection = qs
+        playerPanel.addView(qs, FrameLayout.LayoutParams(-1, dp(200), Gravity.TOP))
+        fun placeQueue() {
+            val pw = playerPanel
+            if (queueSpacer.height <= 0 || pw.height <= 0) return
+            var y = 0; var cur: View = queueSpacer
+            while (cur !== pw) { y += cur.top; cur = cur.parent as? View ?: return }
+            val top = y + dp(10)   // the old info line started 10dp under the controls
+            val h = (pw.height - top + bottomInsetPx).coerceAtLeast(dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 24))
+            val lp = qs.layoutParams as FrameLayout.LayoutParams
+            if (lp.topMargin != top || lp.height != h) { lp.topMargin = top; lp.height = h; qs.layoutParams = lp }
+            qs.configureFade(true, h - dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 4), 0)   // header and the first row stay whole; the rest fades out down to the bottom edge
+        }
+        queueSpacer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> queueSpacer.post { placeQueue() } }
+        playerPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> playerPanel.post { placeQueue() } }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
         val classicCover = ClassicCoverView(this).apply {
@@ -1089,7 +1078,7 @@ class MainActivity : Activity() {
             val dockTop = top + dp(DOCK_TOP_PAD_DP)
             // Hifi 2.73 classic 5 (fixed in 6): bigger than 2.73 classic 4 on every screen: less room kept above the title (12dp instead of 26dp,
             // the Hi-Res badge is on the cover now), the title block sits 13dp lower, and the side gap is 16dp instead of 20dp.
-            val free = dockTop - dp(12)
+            val free = dockTop - dp(12) - dp(INFO_BLOCK_DP)   // Hifi Fusion II: the bit-perfect line hangs between the cover and the title
             val side0 = minOf(playerPanel.width - dp(32), free - dp(4)).coerceAtLeast(0)
             val lp = classicCover.layoutParams as FrameLayout.LayoutParams
             // Hifi 2.73 classic 9: the cover rides COVER_RAISE_DP higher. The room above it is limited (it must not slide under the status bar), so
@@ -1108,6 +1097,8 @@ class MainActivity : Activity() {
             val gridSide = ((playerPanel.width - dp(32) - dp(14)) / 2 - dp(6)).coerceAtLeast(dp(40))
             val wantR = if (UiIcons.classic) 0f else side * dp(10).toFloat() / gridSide
             if (classicCover.radiusPx != wantR) { classicCover.radiusPx = wantR; classicCover.invalidate() }
+            coverBottomInPanel = viewTop + viewSide - halo
+            audioInfoInline.post { placeInfo() }
             if (side > 0 && classicSide != side) { classicSide = side; revealClassicCover() }
             // Hifi Fusion 32: keep the geometry only when the page is settled: the panel height already matches the scroller (no pending correction pass)
             val sc = pageScroll
@@ -1278,7 +1269,6 @@ class MainActivity : Activity() {
      * Hifi 2.1: switches the accent (progress, playing marks, ripples, play icon of the mini player) and the dark window colour to the ones of the
      * cover. Pages that are built are re-tinted at once (or when Now Playing is left). Light keeps the old purple and surfaces.
      */
-    private fun miniProgressDrawable() = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(if (UiIcons.classic) 2 else 3), progressEnd)
 
     private fun applyAccent(result: AlbumAccent.Result) {
         if (BackdropBlur.setTintFromCoverDark(result.tint)) {   // Hifi 2.73 classic 14: backgrounds follow the cover tint
@@ -1293,7 +1283,6 @@ class MainActivity : Activity() {
         accentVeil = veilNow
         classicCoverBox?.let { box -> box.post { box.invalidate() } }
         playerCoverView?.let { cv -> cv.post { cv.invalidate() } }
-        if (::queueMiniArt.isInitialized) queueMiniArt.post { queueMiniArt.invalidate() }
         albumAccent = result.accent
         albumDark = result.dark
         albumAccentLight = result.lightAccent
@@ -1306,7 +1295,6 @@ class MainActivity : Activity() {
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
             seek.invalidate()
         }
-        if (::queueMiniProgress.isInitialized) { val m = queueMiniProgress.max; val pr = queueMiniProgress.progress; queueMiniProgress.progressDrawable = miniProgressDrawable(); queueMiniProgress.max = m; queueMiniProgress.progress = pr }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         if (buildingUi) return
         if (UiMode.round) applyPlayerPalette(playerSurface)
@@ -1322,7 +1310,6 @@ class MainActivity : Activity() {
         appliedPlayerSurface = targetSurface
         appliedInkSig = inkSig
         classicCoverBox?.invalidate(); playerCoverView?.invalidate()
-        if (::queueMiniArt.isInitialized) queueMiniArt.invalidate()
         playerSurface = targetSurface
         playerInk = if (lightTheme) Color.BLACK else Color.WHITE
         val ink = playerInk
@@ -1336,13 +1323,12 @@ class MainActivity : Activity() {
         if (::elapsed.isInitialized) elapsed.setTextColor(inkMuted)
         if (::duration.isInitialized) duration.setTextColor(inkMuted)
         if (::audioInfoInline.isInitialized) audioInfoInline.setTextColor(inkMuted)
-        if (::audioStatusInline.isInitialized) audioStatusInline.setTextColor(inkMuted)
         refreshAudioInfo()   // Hifi 2.57: re-colour the verdict / grey spans for the new theme
         if (::prevView.isInitialized) prevView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31: accent
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
         if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(accentColor)
-        queueButton?.imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31: a little less dense than the text grey
-        themeIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
+        queueLogButton?.imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31: a little less dense than the text grey
+        queueTitleView?.setTextColor(inkMuted)
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
         if (::seek.isInitialized) {
             // Hifi 1.43: no thumb in both themes; only the rounded progress track is visible.
@@ -1369,73 +1355,6 @@ class MainActivity : Activity() {
 
 
 
-    /** Dark and Light share identical geometry; switching rebuilds the UI, never the player. */
-    private fun fillThemeButtons(container: LinearLayout) {
-        container.removeAllViews()
-        container.addView(action("DARK", !lightTheme) { setLightTheme(false) }, LinearLayout.LayoutParams(0, dp(40), 1f))
-        container.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-        container.addView(action("LIGHT", lightTheme) { setLightTheme(true) }, LinearLayout.LayoutParams(0, dp(40), 1f))
-    }
-
-    private var themeAnimating = false
-
-    /**
-     * Hifi 2.14: theme switch from the icon: a snapshot of the old screen stays on top while the new theme is built underneath, then a circle
-     * opens at the icon and grows over the whole screen (the new theme shows inside it); the new icon spins in. Falls back to a plain switch
-     * when the snapshot cannot be made.
-     */
-    private fun switchThemeAnimated(enabled: Boolean, originView: View?) {
-        if (lightTheme == enabled || themeAnimating) return
-        val decor = window.decorView as? android.view.ViewGroup
-        val w = decor?.width ?: 0
-        val h = decor?.height ?: 0
-        if (decor == null || w <= 0 || h <= 0 || originView == null) { setLightTheme(enabled); return }
-        val shot = try {
-            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { decor.draw(android.graphics.Canvas(it)) }
-        } catch (_: Throwable) { null }
-        if (shot == null) { setLightTheme(enabled); return }
-        val loc = IntArray(2)
-        originView.getLocationInWindow(loc)
-        val cx = loc[0] + originView.width / 2f
-        val cy = loc[1] + originView.height / 2f
-        val maxR = Math.hypot(maxOf(cx, w - cx).toDouble(), maxOf(cy, h - cy).toDouble()).toFloat()
-        themeAnimating = true
-        val overlay = object : View(this) {
-            var radius = 0f
-            private val path = android.graphics.Path()
-            override fun onDraw(canvas: android.graphics.Canvas) {
-                path.reset()
-                path.addCircle(cx, cy, radius, android.graphics.Path.Direction.CW)
-                canvas.save()
-                canvas.clipOutPath(path)
-                canvas.drawBitmap(shot, 0f, 0f, null)
-                canvas.restore()
-            }
-        }
-        overlay.isClickable = true
-        decor.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
-        setLightTheme(enabled)
-        themeIconView?.let { icon ->
-            icon.rotation = -200f; icon.scaleX = 0.3f; icon.scaleY = 0.3f
-            icon.animate().rotation(0f).scaleX(1f).scaleY(1f).setStartDelay(100).setDuration(360)
-                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
-        }
-        val anim = android.animation.ValueAnimator.ofFloat(0f, maxR)
-        anim.duration = 440
-        anim.interpolator = android.view.animation.AccelerateDecelerateInterpolator()
-        anim.addUpdateListener { overlay.radius = it.animatedValue as Float; overlay.invalidate() }
-        anim.addListener(object : android.animation.AnimatorListenerAdapter() {
-            private fun finish() {
-                decor.removeView(overlay)
-                shot.recycle()
-                themeAnimating = false
-            }
-            override fun onAnimationEnd(animation: android.animation.Animator) = finish()
-            override fun onAnimationCancel(animation: android.animation.Animator) = finish()
-        })
-        overlay.post { anim.start() }
-    }
-
     /** Hifi 2.58: Adaptive (blurred cover backdrop) or Classic (no blur at all, also in the Blur widgets); both keep Dark and Light. */
     private var classicSide = 0
     /** Hifi Fusion 32: last SETTLED geometry of the Classic / Tint cover (in the stage); layout passes in between (page change, header, insets) never move it. */
@@ -1451,6 +1370,16 @@ class MainActivity : Activity() {
         box.animate().cancel()
         box.translationY = 0f; box.alpha = 1f; box.visibility = View.VISIBLE
         playerCoverView?.invalidate()
+    }
+
+    /** Hifi Fusion II: the info line 14dp under the cover; TINT: two lines, the first one level with the cover edge (as in Simplified Fusion). */
+    private fun placeInfo() {
+        if (!::audioInfoInline.isInitialized || coverBottomInPanel <= 0) return
+        val above = if (UiMode.round) audioInfoInline.lineHeight * (audioInfoInline.lineCount - 1).coerceAtLeast(0) else 0
+        val lp = audioInfoInline.layoutParams as? FrameLayout.LayoutParams ?: return
+        val want = coverBottomInPanel + dp(INFO_UNDER_COVER_DP) - above
+        if (lp.topMargin != want) { lp.topMargin = want; audioInfoInline.layoutParams = lp }
+        playerCoverView?.let { cv -> cv.post { cv.invalidate() } }
     }
 
     private fun updateClassicCover() {
@@ -1531,18 +1460,6 @@ class MainActivity : Activity() {
             super.onDraw(canvas)
             canvas.restoreToCount(save)
         }
-    }
-
-    private fun setLightTheme(enabled: Boolean) {
-        if (lightTheme == enabled) return
-        lightTheme = enabled
-        getPreferences(MODE_PRIVATE).edit().putBoolean("light_theme", enabled).apply()
-        appliedPlayerSurface = null
-        playerSurface = if (enabled) LIGHT_SURFACE else DARK_SURFACE
-        playerInk = if (enabled) Color.BLACK else Color.WHITE
-        applySystemBars()
-        buildUi()
-        G6Widgets.renderAll(this)
     }
 
     /** Cover for the Classic backdrop: scaled to ~96 px and box-blurred (see [BackdropBlur], shared with the blur widget). */
@@ -1683,6 +1600,8 @@ class MainActivity : Activity() {
         private val dstRect = android.graphics.RectF()
 
         var hiRes = false
+        /** Hifi Fusion II: y of the bottom of the info text, in this view's coordinates (BLUR puts the Hi-Res logo level with it). */
+        var infoTextBottomProvider: (() -> Float?)? = null
         // Hifi Fusion 26: play / pause animation (state in the activity: CoverFly)
         var coverFly: CoverFly? = null
         var positionProvider: (() -> Float)? = null
@@ -1781,9 +1700,9 @@ class MainActivity : Activity() {
             ring(radius - 7f * d, 2f * d, 0x40FFFFFF)                // line inside the rim
             ring(radius - 0.5f * d, 1f * d, 0x66000000)
             if (hiRes) {   // Hifi Fusion 23: same height as on the square cover (bottom-right of its box), right edge on the 20dp side gap
-                val side = maxOf(coverSide * 0.12f, 0f); val margin = maxOf(coverSide * 0.04f, side * 0.12f)
-                val right = w - SEEK_SIDE_PAD_DP * d + margin
-                badgeRect.set(Math.round(right - coverSide), Math.round(coverBottom - coverSide), Math.round(right), Math.round(coverBottom))
+                val box = w * 0.7f; val inset = box * 0.04f   // as Simplified Fusion: on the right, above the two info lines
+                val right = w - SEEK_SIDE_PAD_DP * d + inset
+                badgeRect.set(Math.round(right - box), 0, Math.round(right), Math.round(coverBottom - 8f * d + inset))
                 badge.bounds = badgeRect
                 badge.draw(canvas)
             }
@@ -1939,6 +1858,15 @@ class MainActivity : Activity() {
             )
             canvas.drawRect(0f, top, w, bottom, maskPaint)
             canvas.restoreToCount(save)
+            if (hiRes) {   // Hifi Fusion II (Simplified Fusion 16): right edge on the side gap, bottom level with the text of the info line
+                val textBottom = infoTextBottomProvider?.invoke() ?: return
+                val d = resources.displayMetrics.density
+                val box = w * 0.7f; val inset = box * 0.04f
+                val right = w - SEEK_SIDE_PAD_DP * d + inset
+                badgeRect.set(Math.round(right - box), 0, Math.round(right), Math.round(textBottom + inset))
+                badge.bounds = badgeRect
+                badge.draw(canvas)
+            }
         }
 
         companion object {
@@ -1988,95 +1916,11 @@ class MainActivity : Activity() {
         songsPanel.addView(heading)
     }
 
-    /** Hifi 1.38: builds the Album mini player and the (empty) queue row list; the queue itself is the floating window of openQueueWindow(). */
-    private fun makeMiniPlayer() {
-        val mini = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            // Hifi 1.36: same background as the floating windows (Setting, album options), 12dp corners; the Album list fades softly behind it (as in 1.20).
-            themed { background = RippleDrawable(rippleTint(0x0E), floatingBackground(), null) }   // Hifi 2.73 classic 12: very faint touch ripple on the mini player card (was 0x30)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { slideToPage("player", true) }   // Hifi 2.73 classic 114: touching the mini player brings Now Playing in sliding up
-        }
-        queueMiniArt = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            themed { background = shape(ART, coverR(8)) }
-            roundCorners(coverR(8))
-            contentDescription = "Currently playing artwork"
-        }
-        mini.addView(queueMiniArt, LinearLayout.LayoutParams(dp(52), dp(52)))
-        val miniInfo = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, dp(8), 0)
-        }
-        queueMiniTitle = text("Nothing playing", 13f, WHITE, true).apply {
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-        queueMiniArtist = text("", 11f, MUTED, false).apply {
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-        queueMiniProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 1
-            progress = 0
-            themed { progressDrawable = miniProgressDrawable() }
-        }
-        miniInfo.addView(queueMiniTitle)
-        miniInfo.addView(queueMiniArtist, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
-        miniInfo.addView(queueMiniProgress, LinearLayout.LayoutParams(-1, dp(if (UiIcons.classic) 2 else 3)).apply { topMargin = dp(7) })
-        mini.addView(miniInfo, LinearLayout.LayoutParams(0, -2, 1f))
-        queueMiniPlayView = ImageView(this).apply {
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            themed { imageTintList = ColorStateList.valueOf(accentColor) }
-            setImageResource(if (player?.isPlaying == true) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
-            contentDescription = if (player?.isPlaying == true) "Pause" else "Play"
-            isClickable = true
-            isFocusable = true
-            themed { background = RippleDrawable(rippleTint(0x1A), shape(Color.TRANSPARENT, 15), null) }   // Hifi 2.73 classic 12: faint (was 0x55)
-            setOnClickListener { togglePlayback() }
-        }
-        mini.addView(queueMiniPlayView, LinearLayout.LayoutParams(dp(44), dp(48)))
+    /** Hifi Fusion II: the (empty) list of the queue rows; it lives in the queue section at the bottom of Now Playing (see makePlayerPanel). */
+    private fun makeQueueRows() {
         queueRowsSig = Int.MIN_VALUE
-        // The rows of the queue window: they are moved into the floating window while it is open (see openQueueWindow).
-        queueRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(12)) }
-        // The mini player lives on the Album page, at the bottom (see show()).
-        queueMiniHost = FrameLayout(this).apply {
-            setPadding(dp(16), 0, dp(16), bottomInsetPx + dp(8))
-            visibility = View.GONE
-            addView(mini, FrameLayout.LayoutParams(-1, -2))
-            addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                if (bottom - top != oldBottom - oldTop) post { updateBottomFade() }
-            }
-        }
-        updateQueueMiniPlayer()
+        queueRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(120)) }   // room under the last row, so it can rise above the fade
     }
-
-    /** Hifi 1.36: the mini player is not part of the queue view any more, so the queue has no animation for it (kept as an empty hook). */
-    @Suppress("UNUSED_PARAMETER")
-    private fun updateQueueMiniPlayer() {
-        if (!::queueMiniTitle.isInitialized) return
-        if (currentIndex !in tracks.indices) {
-            queueMiniTitle.text = "Nothing playing"
-            queueMiniArtist.text = "Choose a track to begin"
-            queueMiniArt.setImageDrawable(null)
-            queueMiniProgress.max = 1
-            queueMiniProgress.progress = 0
-            return
-        }
-        val track = tracks[currentIndex]
-        queueMiniTitle.text = track.title
-        queueMiniArtist.text = track.artist
-        val total = try { player?.duration?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt() ?: durationMs } catch (_: Exception) { durationMs }
-        queueMiniProgress.max = total.coerceAtLeast(1)
-        queueMiniProgress.progress = try { player?.currentPosition?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()?.coerceIn(0, queueMiniProgress.max) ?: 0 } catch (_: Exception) { 0 }
-        loadArtworkInto(queueMiniArt, track)
-    }
-
-
 
     private fun pickFolder() {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
@@ -3200,11 +3044,6 @@ class MainActivity : Activity() {
         playView.contentDescription = if (playing) "Pause" else "Play"
         playView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
         coverFly.setPlaying(playing)   // Hifi Fusion 26
-        if (::queueMiniPlayView.isInitialized) {
-            queueMiniPlayView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
-            queueMiniPlayView.contentDescription = if (playing) "Pause" else "Play"
-            queueMiniPlayView.imageTintList = ColorStateList.valueOf(accentColor)
-        }
     }
 
     /** Build 2.9: white icon button with a soft glow on touch and a tiny press (scale down, smooth return). */
@@ -3754,9 +3593,7 @@ class MainActivity : Activity() {
         val hires = isHiResNow()
         if (hires == hiResBadgeShown) return
         hiResBadgeShown = hires
-        hiResLogoView?.visibility = if (hires && !classicUi) View.VISIBLE else View.GONE
         playerCoverView?.let { it.hiRes = hires; it.invalidate() }
-        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat()) else null
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }
 
@@ -3776,7 +3613,7 @@ class MainActivity : Activity() {
      */
     private fun refreshAudioInfo() {
         updateHiResBadges()
-        if (!::audioInfoInline.isInitialized || !::audioStatusInline.isInitialized) return
+        if (!::audioInfoInline.isInitialized) return
         val srcRate = sourceRate
         val srcBits = sourceBits
         val sourceKhz = srcRate?.let { String.format(Locale.US, "%.1f", it / 1000f) } ?: "?"
@@ -3828,15 +3665,16 @@ class MainActivity : Activity() {
                 else -> { verdict = "● NATIVE DIRECT • 24-bit packed"; color = green }
             }
         }
-        // Hifi 1.40: the MD5 verdict is no longer written here (it went by too fast); see LOG AUDIO PATH in the Setting window.
-        val tail = " • $device$note"
-        val status = android.text.SpannableString(verdict + tail)
-        status.setSpan(android.text.style.ForegroundColorSpan(color), 0, verdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        status.setSpan(android.text.style.ForegroundColorSpan(grey), verdict.length, status.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        if (audioInfoInline.text.toString() != formatLine) audioInfoInline.text = formatLine
-        audioStatusInline.text = status
+        // Hifi Fusion II (as Simplified): ONE line = verdict (BIT-PERFECT or NOT BIT-PERFECT, coloured) • source rate (→ output rate when it differs) • headset / speaker.
+        // The MD5 verdict is in the audio path log (list icon of the queue header).
+        val shortVerdict = if (color == green) "● BIT-PERFECT" else "● NOT BIT-PERFECT"
+        val outRateNow = if (direct) DirectOutputState.rate else 0
+        val rateText = if (direct && srcRate != null && outRateNow != srcRate) sourceKhz + " → " + String.format(Locale.US, "%.1f", outRateNow / 1000f) + " kHz" else "$sourceKhz kHz"
+        val oneLine = android.text.SpannableString(shortVerdict + (if (UiMode.round) "\n• " else " • ") + rateText + " • " + (if (jack) "Headset" else "Speaker"))
+        oneLine.setSpan(android.text.style.ForegroundColorSpan(color), 0, shortVerdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        oneLine.setSpan(android.text.style.ForegroundColorSpan(grey), shortVerdict.length, oneLine.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        audioInfoInline.text = oneLine
         audioInfoInline.isSelected = true
-        audioStatusInline.isSelected = true
     }
 
     /** Build 1.66: is a wired headphone / jack output connected right now? */
@@ -4009,7 +3847,6 @@ class MainActivity : Activity() {
         headerGear?.visibility = View.GONE   // Hifi 2.73 classic 60: the gear (MD5 log) is hidden for now
         updateHeaderHeight()
         updateHeaderBack()
-        queueMiniHost?.visibility = if (which == "library") View.VISIBLE else View.GONE   // the mini player only lives on Album
         if (which == "library" && previousPage != "library") restoreListScroll()
         // All pages share the cover-coloured surface; the system bars follow it.
         applySystemBars()
@@ -4019,17 +3856,6 @@ class MainActivity : Activity() {
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         songsPanel.visibility = if (which == "songs") View.VISIBLE else View.GONE
         settingsPanel.visibility = if (which == "settings" || which == "audio" || which == "file") View.VISIBLE else View.GONE
-        updateBottomFade()
-    }
-
-    /**
-     * Hifi 1.38: Album: the list fades softly (as in 1.20) only behind the mini player card, toward the page backdrop: starts 24dp above
-     * the card; Hifi 1.80: the fade keeps going under the card and through the navigation-bar area, fully gone at the middle of the navigation bar (Hifi 1.81; 1.80: bottom edge). The top is a plain cut under the header.
-     * Distances are measured from the bottom of the screen.
-     */
-    private fun updateBottomFade() {
-        val hostH = queueMiniHost?.height?.takeIf { it > 0 } ?: (dp(76) + bottomInsetPx)
-        scrollFadeHost?.configureFade(currentPage == "library", hostH + dp(24), bottomInsetPx / 2)   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
     }
 
     private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)
@@ -4083,28 +3909,50 @@ class MainActivity : Activity() {
         Toast.makeText(this, (if (artistName.isBlank()) albumName else "$albumName - $artistName") + " added to queue", Toast.LENGTH_SHORT).show()
     }
 
+    private var lastQueueCurrent = -2
+    private var lastQueueSnapshot: List<Int> = emptyList()
+
+    /** Hifi Fusion II: position of the playing track in the queue (the k-th occurrence when a track is queued twice), -1 when it is not in it. */
+    private fun playingQueuePos(queue: List<Int>): Int {
+        if (currentIndex !in tracks.indices) return -1
+        var occ = 0
+        val p = player
+        if (p != null) {
+            val uri = tracks[currentIndex].uri.toString()
+            for (i in 0 until minOf(p.currentMediaItemIndex, p.mediaItemCount)) if (p.getMediaItemAt(i).mediaId == uri) occ++
+        }
+        val hits = queue.indices.filter { queue[it] == currentIndex }
+        if (hits.isEmpty()) return -1
+        return hits[occ.coerceAtMost(hits.size - 1)]
+    }
+
+    /** Hifi Fusion II: the queue list shows the NEXT tracks only (the playing one is the title above); a new track makes the list slide up. */
     private fun renderQueueRows() {
         if (!::queueRows.isInitialized) return
-        updateQueueMiniPlayer()
         queueRowsSig = playbackQueue.hashCode() * 31 + tracks.size * 7 + currentIndex
         queueRows.removeAllViews()
         queuePlayingMarks.clear()
         val queue = playbackQueue.filter { it in tracks.indices }
-        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums tab.", 13f, MUTED, false)); return }
-        queue.forEachIndexed { position, trackIndex ->
+        val playingPos = playingQueuePos(queue)
+        val first = playingPos + 1
+        val sameList = queue == lastQueueSnapshot
+        val trackChanged = lastQueueCurrent != -2 && lastQueueCurrent != currentIndex
+        lastQueueSnapshot = queue; lastQueueCurrent = currentIndex
+        if (first >= queue.size) { queueRows.addView(text(if (queue.isEmpty()) "The queue is empty. Add an album from the Albums page." else "No next track.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); return }
+        for (position in first until queue.size) {
+            val trackIndex = queue[position]
             val track = tracks[trackIndex]
-            // Build 2.5: same row as the opened-album list (size, spacing, playing highlight and bars), text only, "x" instead of "+".
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(5), dp(4), dp(5))
+                setPadding(dp(SEEK_SIDE_PAD_DP), dp(3), dp(SEEK_SIDE_PAD_DP) - dp(8), dp(3))
                 isClickable = true
                 isFocusable = true
                 rowRipple()
-                setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position); queueDialog?.dismiss(); if (currentPage != "player") showPlayerAnimated() }   // Hifi 1.37: back to Now Playing at once
+                setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position) }
             }
-            val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }
-            row.addView(numberView, LinearLayout.LayoutParams(dp(34), -2))
+            val numberView = text((position - first + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+            row.addView(numberView, LinearLayout.LayoutParams(dp(27), -2))
             val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
             val titleView = text(track.title, 13f, WHITE, true).apply {
                 maxLines = 1
@@ -4121,22 +3969,26 @@ class MainActivity : Activity() {
             }
             row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
             val bars = EqualizerView(this, accentColor).apply { visibility = View.INVISIBLE }
-            row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
+            row.addView(bars, LinearLayout.LayoutParams(0, 0))
             val remove = removeButton {
-                if (trackIndex == currentIndex && queue.indexOf(currentIndex) == position) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
-                else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows() }   // Hifi 2.73 classic 63: only this row
-            }.apply { tintAction(this, if (trackIndex == currentIndex) accentColor else ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
+                playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows()   // Hifi 2.73 classic 63: only this row
+            }.apply { tintAction(this, ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
             row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(36)))
             queueRows.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
+        if (trackChanged && sameList && queueRows.childCount > 0) {   // the only motion of the list: the tracks slide up by one row
+            queueScroll.scrollTo(0, 0)
+            queueRows.translationY = dp(QUEUE_ROW_DP).toFloat()
+            queueRows.animate().cancel()
+            queueRows.animate().translationY(0f).setDuration(320L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+        } else {
+            queueRows.animate().cancel(); queueRows.translationY = 0f
+            if (trackChanged) queueScroll.scrollTo(0, 0)
+        }
     }
-    /**
-     * Hifi 1.37: the queue is a floating window like Setting and the album options: same background and corners (floatingBackground), same width
-     * (screen minus 16dp each side), 80% of the screen height. Tapping a track plays it and closes the window (back on Now Playing); tapping outside
-     * or Back closes it too. No mini player here. The rows are the same ones as before (renderQueueRows), moved into this window while it is open.
-     */
+
     /**
      * Hifi 2.16: the pop-in of every floating window (queue, Setting, long-press album): it grows from 88% to full size while fading in
      * (220 ms, decelerating), around the icon / card that opened it; the exit is the short shrink + fade of [R.style.G6WindowAnim].
@@ -4165,80 +4017,6 @@ class MainActivity : Activity() {
         }
     }
 
-    /**
-     * Fusion 22: the queue window opens with the selected track as its first row, placed before the first frame (no scroll motion).
-     * Near the end of the list, room is added under the last row so that the selected track can still reach the top.
-     */
-    private fun showPlayingAtTop(scroll: ScrollView) {
-        scroll.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-            private var passes = 0
-            override fun onPreDraw(): Boolean {
-                val row = queuePlayingMarks.firstOrNull { it.index == currentIndex && it.bars.visibility == View.VISIBLE }?.row
-                if (row != null && scroll.height > 0 && row.parent === queueRows) {
-                    val contentBottom = queueRows.height - queueRows.paddingBottom
-                    val room = (scroll.height - (contentBottom - row.top)).coerceAtLeast(0)
-                    if (room > queueRows.paddingBottom && passes++ < 3) {
-                        queueRows.setPadding(queueRows.paddingLeft, queueRows.paddingTop, queueRows.paddingRight, room)
-                        return false   // lay out again with the extra room, then place the row
-                    }
-                    scroll.scrollTo(0, row.top)
-                }
-                scroll.viewTreeObserver.removeOnPreDrawListener(this)
-                return true
-            }
-        })
-    }
-
-    private fun openQueueWindow() {
-        if (!::queueRows.isInitialized || queueDialog?.isShowing == true) return
-        val dialog = AlertDialog.Builder(this).create()
-        val windowH = (resources.displayMetrics.heightPixels * 0.8f).toInt()
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(8))
-            minimumWidth = floatingWindowWidth()
-            minimumHeight = windowH
-            background = floatingBackground()
-        }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(text("PLAYBACK QUEUE", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        header.addView(action("CLEAR", false) {
-            playbackQueue = emptyList()
-            playbackOrder = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
-            persistQueueState()
-            queueRows.setPadding(queueRows.paddingLeft, queueRows.paddingTop, queueRows.paddingRight, 0)   // Fusion 22: drop the room made for the top position
-            renderQueueRows()
-            Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
-        }, LinearLayout.LayoutParams(dp(82), dp(36)))
-        panel.addView(header, LinearLayout.LayoutParams(-1, -2))
-        (queueRows.parent as? ViewGroup)?.removeView(queueRows)
-        renderQueueRows()
-        val scroll = ScrollView(this).apply {
-            clipToPadding = false
-            isFillViewport = false
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            isVerticalScrollBarEnabled = true
-            addView(queueRows, ViewGroup.LayoutParams(-1, -2))
-        }
-        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })   // Hifi 2.73 classic 64: more room under CLEAR
-        dialog.setView(panel)
-        val bottomBefore = queueRows.paddingBottom
-        showPlayingAtTop(scroll)
-        dialog.setOnDismissListener {
-            queueRows.setPadding(queueRows.paddingLeft, queueRows.paddingTop, queueRows.paddingRight, bottomBefore)
-            (queueRows.parent as? ViewGroup)?.removeView(queueRows)
-            if (queueDialog === dialog) queueDialog = null
-        }
-        queueDialog = dialog
-        panel.visibility = View.INVISIBLE
-        dialog.window?.setWindowAnimations(R.style.G6WindowAnim)
-        dialog.show()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.window?.setLayout(floatingWindowWidth(), windowH)
-        dialog.window?.setDimAmount(0.55f)
-        popIn(panel, queueButton)
-    }
 
     private fun showAlbumOptions(album: String, indices: List<Int>, anchor: View? = null, label: String = album, allIndices: List<Int>? = null,
                                  others: List<Triple<String, String, Track>> = emptyList(), onAddToQueue: (() -> Unit)? = null) {
@@ -4594,6 +4372,26 @@ class MainActivity : Activity() {
             minimumHeight = windowH
             background = floatingBackground()
         }
+        // Hifi Fusion II: the four looks in two rows: BLUR | TINT, then WHITE (Classic) | BLACK (Classic dark); a change restarts the app (playback stays paused at the same spot)
+        panel.addView(text("MODE", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
+            LinearLayout.LayoutParams(-1, dp(38)))
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listOf(listOf("BLUR" to UiMode.BLUR, "TINT" to UiMode.ROUND), listOf("WHITE" to UiMode.CLASSIC, "BLACK" to UiMode.BLACK)).forEachIndexed { rowNo, pair ->
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { col, (label, n) ->
+                if (col > 0) line.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+                line.addView(action(label, UiMode.mode == n) {
+                    if (UiMode.mode != n) {
+                        getPreferences(MODE_PRIVATE).edit().putInt(UiMode.KEY, n).commit()
+                        UiMode.mode = n
+                        dialog.dismiss()
+                        restartApp()
+                    }
+                }, LinearLayout.LayoutParams(0, dp(40), 1f))
+            }
+            modes.addView(line, LinearLayout.LayoutParams(-1, -2).apply { if (rowNo > 0) topMargin = dp(8) })
+        }
+        panel.addView(modes, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         panel.addView(text("LOG AUDIO PATH", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
         panel.addView(audioPathLogView(), LinearLayout.LayoutParams(-1, 0, 1f))
@@ -4622,55 +4420,22 @@ class MainActivity : Activity() {
         val v = pageContentView
         val token = ++pageAnimToken
         v?.animate()?.cancel()
-        queueMiniHost?.animate()?.cancel()
         playerCoverView?.animate()?.cancel()
         v?.let { it.translationX = 0f; it.alpha = 1f; it.translationY = 0f }
         playerCoverView?.alpha = 1f
-        queueMiniHost?.let { it.translationY = 0f; it.alpha = 1f }
         if (v == null || currentPage == target) { show(target); return }
-        val mini = queueMiniHost
-        if (currentPage == "library" && target != "library" && mini != null && mini.visibility == View.VISIBLE) {
-            mini.animate().translationY(mini.height.toFloat()).alpha(0f).setDuration(90L).setInterpolator(android.view.animation.AccelerateInterpolator(1.2f)).start()   // Hifi 2.73 classic 123: the mini player sinks again (92) while it fades; // Hifi 2.73 classic 113: one timing for all cover-area changes: out 70 ms, in 160 ms   // Hifi 2.73 classic 108 (was 50): the mini player just fades with the page (no slide that lingers)
-        }
         // Hifi 2.73 classic 107 (UAPP style): a short simple fade out and a soft fade in, everything the cover touches (page, cover backdrop, mini player) on the same clock and as one layer
         playerCoverView?.animate()?.alpha(0f)?.setDuration(70L)?.setInterpolator(android.view.animation.LinearInterpolator())?.start()   // Hifi 2.73 classic 109: no withLayer (the layer build ate the first frames, so the fade looked like a jump); 110 ms linear, clearly visible
         v.animate().alpha(0f).setDuration(70L).setInterpolator(android.view.animation.LinearInterpolator()).withEndAction {
             if (token != pageAnimToken) return@withEndAction
             show(target)
-            mini?.animate()?.cancel()
-            mini?.let { it.translationY = 0f; it.alpha = 1f }
             v.alpha = 0f
             if (slideUp) { v.translationY = dp(28).toFloat(); v.animate().translationY(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 114: Now Playing slides up 28 dp while it fades in (only after touching the mini player)
             if (slideX != 0) { v.translationX = slideX * dp(28).toFloat(); v.animate().translationX(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 117
             val easeIn = android.view.animation.DecelerateInterpolator(1.4f)
             playerCoverView?.let { it.alpha = 0f; it.animate().alpha(1f).setDuration(160L).setInterpolator(easeIn).start() }
-            if (toLibrary) riseMini(token)
             v.animate().alpha(1f).setDuration(160L).setInterpolator(easeIn).start()
         }.start()
-    }
-
-    /** The Album mini player comes up from the bottom edge with a soft overshoot (as in 1.17). */
-    private fun riseMini(token: Int) {
-        val m = queueMiniHost ?: return
-        val from = (m.height.takeIf { it > 0 } ?: dp(90)).toFloat()
-        val bounce = android.view.animation.OvershootInterpolator(1.15f)
-        m.translationY = from; m.alpha = 0f
-        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 380L
-            interpolator = android.view.animation.LinearInterpolator()
-            addUpdateListener { a ->
-                if (token != pageAnimToken) { cancel(); return@addUpdateListener }
-                val t = a.animatedValue as Float
-                m.translationY = from * (1f - bounce.getInterpolation(t))
-                m.alpha = (t / 0.3f).coerceIn(0f, 1f)
-            }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    if (token == pageAnimToken) { m.translationY = 0f; m.alpha = 1f }
-                }
-            })
-            start()
-        }
     }
 
     /** Hifi 2.37: Back inside the Album tab goes one step back: the album opened before this one, or the grid at its old scroll. */
@@ -4818,35 +4583,6 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Fusion: long press on the theme icon. A change restarts the app; playback stays paused at the same spot. */
-    private fun openModeWindow(anchor: View) {
-        val dialog = AlertDialog.Builder(this).create()
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(8))
-            minimumWidth = floatingWindowWidth()
-            background = floatingBackground()
-        }
-        listOf("BLUR" to UiMode.BLUR, "CLASSIC" to UiMode.CLASSIC, "TINT" to UiMode.ROUND).forEach { (label, mode) ->
-            panel.addView(action(label, UiMode.mode == mode) {
-                dialog.dismiss()
-                if (UiMode.mode != mode) {
-                    getPreferences(MODE_PRIVATE).edit().putInt(UiMode.KEY, mode).commit()
-                    UiMode.mode = mode
-                    restartApp()
-                }
-            }, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(8) })
-        }
-        dialog.setView(panel)
-        panel.visibility = View.INVISIBLE
-        dialog.window?.setWindowAnimations(R.style.G6WindowAnim)
-        dialog.show()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.window?.setLayout(floatingWindowWidth(), ViewGroup.LayoutParams.WRAP_CONTENT)
-        dialog.window?.setDimAmount(0.55f)
-        popIn(panel, anchor)
-    }
-
     /** simplified 201: full restart: save the track, position and queue, release the player, then start a new process (it comes back paused). */
     private fun restartApp() {
         try { player?.pause() } catch (_: Exception) { }
@@ -4953,6 +4689,10 @@ class MainActivity : Activity() {
         private const val NOW_PLAYING_COVER_PX = 1440
         private const val DEFAULT_ACCENT = 0xFF6662C6.toInt()
         // Build 2.3: cover as wide as the progress bar; side padding of the bar, space under the controls, smallest gap around the cover.
+        private const val INFO_UNDER_COVER_DP = 14   // Simplified Fusion: gap between the cover and the info line
+        private const val INFO_BLOCK_DP = 41   // room taken from the cover for the info line (cover bottom to title in Simplified Fusion: about 61dp, Fusion had about 20dp)
+        private const val QUEUE_HEADER_DP = 30
+        private const val QUEUE_ROW_DP = 44
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
         private const val DOCK_SIDE_PAD_DP = 30   // transport buttons and info lines keep their old 30dp so they do not move
         private const val HEADER_H_DP = 42
