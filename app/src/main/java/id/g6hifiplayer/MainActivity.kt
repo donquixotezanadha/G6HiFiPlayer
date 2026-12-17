@@ -1049,7 +1049,8 @@ class MainActivity : Activity() {
             val top = y + dp(10)   // the old info line started 10dp under the controls
             val h = (pw.height - top + bottomInsetPx).coerceAtLeast(dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 24))
             val lp = qs.layoutParams as FrameLayout.LayoutParams
-            if (lp.topMargin != top || lp.height != h) { lp.topMargin = top; lp.height = h; qs.layoutParams = lp }
+            // the section hangs out under the panel by the navigation bar height; the negative bottom margin keeps it from making the panel taller (it grew without end otherwise)
+            if (lp.topMargin != top || lp.height != h || lp.bottomMargin != -bottomInsetPx) { lp.topMargin = top; lp.height = h; lp.bottomMargin = -bottomInsetPx; qs.layoutParams = lp }
             qs.configureFade(true, h - dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 4), 0)   // header and the first row stay whole; the rest fades out down to the bottom edge
         }
         queueSpacer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> queueSpacer.post { placeQueue() } }
