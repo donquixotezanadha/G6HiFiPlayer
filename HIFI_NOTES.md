@@ -1188,3 +1188,6 @@ Applied as the diff Classic 92 -> Classic 123 of MainActivity.kt (3-way); the th
 
 ## Hifi Fusion 32 (versionCode 676)
 - Root cause of the shifted / big Classic + Tint cover after Album -> Player: the Now Playing header is taller than the Album one, and the panel height was corrected one layout pass LATE (scroll listener), so one frame showed a taller stack and a bigger cover. Now the panel height is set together with the header (updateHeaderHeight), the cover geometry is only stored when the page is settled (coverGeom) and held in between, and the cover reveal slide/fade was removed. Cover is drawn in the page cover view like Blur.
+
+## Hifi Fusion 33 (versionCode 677)
+- TINT: the background tint used to switch on at exactly 10% area of the dominant colour (a white cover with a small coloured figure sat at 9.7%, so the app and the widget got different results from tiny scaling differences). Now the tint fades in smoothly between 10% and 30% (AlbumAccent.Result.share, BackdropBlur.surfaceColor).

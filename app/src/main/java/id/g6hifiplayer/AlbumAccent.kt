@@ -25,7 +25,9 @@ internal object AlbumAccent {
         val lightAccent: Int = DEFAULT_LIGHT_ACCENT,
         val lightTint: Int = DEFAULT_LIGHT_TINT,
         /** Hifi 2.73 classic round 15: colour that only carries the BACKGROUND tint (hue = dominant colour by area, saturation = 0.45 x strength; grey = no tint). */
-        val tint: Int = DEFAULT_DARK
+        val tint: Int = DEFAULT_DARK,
+        /** Hifi Fusion 33: share of the dominant colour among the non-black samples (0 = none / Classic); TINT fades its background tint in with it. */
+        val share: Float = 0f
     )
 
     val NEUTRAL = Result(DEFAULT_ACCENT, DEFAULT_DARK)
@@ -87,6 +89,7 @@ internal object AlbumAccent {
         if (total == 0) return NEUTRAL
 
         var best = -1
+        var share = 0f
         if (UiMode.mode != UiMode.CLASSIC) {
             // Blur: the dominant colour by area, at least 10% of the non-black samples.
             var bestN = 0
@@ -94,6 +97,7 @@ internal object AlbumAccent {
                 val c = count[(b + HUE_BINS - 1) % HUE_BINS] + count[b] + count[(b + 1) % HUE_BINS]
                 if (c > bestN) { bestN = c; best = b }
             }
+            if (seen > 0) share = bestN.toFloat() / seen
             if (seen <= 0 || bestN < 6 || bestN.toFloat() / seen < 0.10f) best = -1
         } else {
             // The most striking colour: the best average vividness (saturation x brightness), a little help from its area.
@@ -134,7 +138,7 @@ internal object AlbumAccent {
         val strong = Color.HSVToColor(floatArrayOf(rawHsv[0], maxOf(rawHsv[1], 0.75f).coerceAtMost(1f), 1f))
         val lightAccent = mix(Color.BLACK, strong, COLOUR_SHARE)
         val lightTint = Color.HSVToColor(floatArrayOf(rawHsv[0], (rawHsv[1] * 0.4f).coerceIn(0.16f, 0.30f), 0.96f))
-        return Result(accent or 0xFF000000.toInt(), dark or 0xFF000000.toInt(), lightAccent or 0xFF000000.toInt(), lightTint or 0xFF000000.toInt(), tintOf(bitmap))
+        return Result(accent or 0xFF000000.toInt(), dark or 0xFF000000.toInt(), lightAccent or 0xFF000000.toInt(), lightTint or 0xFF000000.toInt(), tintOf(bitmap), share)
     }
 
     /**
