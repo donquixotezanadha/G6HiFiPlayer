@@ -1070,15 +1070,13 @@ class MainActivity : Activity() {
         // just above the top cut. It is worked out here at every layout; when the place CHANGES (cold start / mode change, next track, tracks removed above it) the list
         // glides there (Simplified: 700 ms, soft ease); as long as the place stays the same the list is left alone, so the user's scrolling is never undone, and
         // whatever made the place wrong (late layout, inset, restart) is corrected by the next layout, with no timer or event that could be missed.
-        fitQueueScroll = fit@{
+        fitQueueScroll = {
             val n = queueRows.childCount
             val vp = queueScroll.height
             if (n > 0 && vp > 0 && queueRows.getChildAt(0).height > 0) {
                 val play = if (queuePlayRow in 0 until n) queueRows.getChildAt(queuePlayRow) else null
                 val want = if (play == null) 0 else play.top + (if (queueHasNext) play.height else 0)
-                val last = queueRows.getChildAt(n - 1)
-                val content = last.top + last.height   // the end of the last row itself, not queueRows.height minus a padding that may not be laid out yet
-                if (last.height <= 0 || Math.abs(queueRows.height - (content + queueRows.paddingBottom)) > 1) return@fit   // sizes not settled (a layout is pending): that layout runs this again
+                val content = queueRows.height - queueRows.paddingBottom
                 val need = maxOf(vp + want - content, queueEndReservePx())   // room so that the place can be reached; the list ends above the navigation bar
                 if (queueRows.paddingBottom != need) {
                     recordDiagnostic("QUEUE_FIT vp=$vp content=$content want=$want need=$need was=${queueRows.paddingBottom} inset=$bottomInsetPx rows=$n")
@@ -1098,16 +1096,6 @@ class MainActivity : Activity() {
                                 duration = 700L
                                 interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
                                 addUpdateListener { queueScroll.scrollTo(0, it.animatedValue as Int) }
-                                addListener(object : android.animation.AnimatorListenerAdapter() {
-                                    private var cancelled = false
-                                    override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
-                                    override fun onAnimationEnd(a: android.animation.Animator) {
-                                        if (cancelled) return
-                                        // the glide ended on its own: it must really stand at the place (a range that was too short when it ran would have cut it short)
-                                        if (Math.abs(queueScroll.scrollY - want) > dp(2)) queueScroll.scrollTo(0, want)
-                                        recordDiagnostic("QUEUE_GLIDE_END want=$want at=${queueScroll.scrollY} vp=${queueScroll.height} rowsH=${queueRows.height} pad=${queueRows.paddingBottom}")
-                                    }
-                                })
                                 start()
                             }
                         }
@@ -1118,7 +1106,7 @@ class MainActivity : Activity() {
         // the fit runs when the rows change AND when the list view itself changes size (the section gets its final height one pass later; a stale height left the end of the list wrong)
         queueRows.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitQueueScroll() }
         queueScroll.addOnLayoutChangeListener { _, l, t0, r, b, ol, ot, or0, ob -> if (b - t0 != ob - ot || r - l != or0 - ol) fitQueueScroll() }
-        val qs = EdgeCutLayout(this).apply { clipChildren = false; clipToPadding = false; singlePass = true }
+        val qs = EdgeCutLayout(this).apply { clipChildren = false; clipToPadding = false }
         qs.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(queueHeader, LinearLayout.LayoutParams(-1, dp(QUEUE_HEADER_DP)))
@@ -1135,7 +1123,6 @@ class MainActivity : Activity() {
             val h = (pw.height - top + bottomInsetPx).coerceAtLeast(dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 24))
             val lp = qs.layoutParams as FrameLayout.LayoutParams
             // the section hangs out under the panel by the navigation bar height; the negative bottom margin keeps it from making the panel taller (it grew without end otherwise)
-            if (lp.topMargin != top || lp.height != h || lp.bottomMargin != -bottomInsetPx) recordDiagnostic("QUEUE_PLACE top=$top h=$h panel=${pw.height} inset=$bottomInsetPx was=${lp.height}")
             if (lp.topMargin != top || lp.height != h || lp.bottomMargin != -bottomInsetPx) { lp.topMargin = top; lp.height = h; lp.bottomMargin = -bottomInsetPx; qs.layoutParams = lp }
             qs.configureFade(true, h - dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 4), 0)   // header and the first row stay whole; the rest fades out down to the bottom edge
         }
@@ -4783,8 +4770,6 @@ class MainActivity : Activity() {
         private var fadeOn = false
         private var fadeFull = 0
         private var fadeGone = 0
-        /** the queue section: the whole section is drawn ONCE into one layer and the fade is cut out of its lower part (no second draw of the children, no hard line at the start of the fade) */
-        var singlePass = false
         private val maskPaint = android.graphics.Paint().apply {
             xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
         }
@@ -4801,18 +4786,6 @@ class MainActivity : Activity() {
             val bandTop = h - fadeFull
             if (!fadeOn || bandTop <= 0f || bandTop >= h) { super.dispatchDraw(canvas); return }
             val bandEnd = h - fadeGone
-            if (singlePass) {
-                val whole = canvas.saveLayer(0f, 0f, w, h, null)
-                super.dispatchDraw(canvas)
-                maskPaint.shader = android.graphics.LinearGradient(
-                    0f, bandTop, 0f, bandEnd,
-                    intArrayOf(0x00000000, 0x80000000.toInt(), -0x1000000), floatArrayOf(0f, 0.4f, 1f),
-                    android.graphics.Shader.TileMode.CLAMP
-                )
-                canvas.drawRect(0f, bandTop, w, h, maskPaint)
-                canvas.restoreToCount(whole)
-                return
-            }
             canvas.save()
             canvas.clipRect(0f, 0f, w, bandTop)
             super.dispatchDraw(canvas)
