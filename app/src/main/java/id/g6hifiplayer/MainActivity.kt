@@ -322,7 +322,6 @@ class MainActivity : Activity() {
             // Keep frame-time work low on older devices: update playback position only.
             // Audio route inspection is event-driven elsewhere, not polled every half-second.
             // Build 1.65: the real-24-bit check needs a few seconds of audio; refresh the info line when its answer changes.
-            fitQueueScroll()   // cheap and idempotent: heals the queue list place at any time
             val depthNow = DirectOutputState.depthVerdict()
             if (depthNow != lastDepthVerdict) { lastDepthVerdict = depthNow; refreshAudioInfo() }
             // Hifi 1.24: a whole track went through the MD5 check -> show the verdict once and keep it in the status line.
@@ -1057,7 +1056,7 @@ class MainActivity : Activity() {
         // starts on a row, because the row takes it; dispatchTouchEvent sees every touch.)
         queueScroll = object : ScrollView(this) {
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-                if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) { queueAutoHide = false; queueGlide?.cancel() }
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) { queueGlide?.cancel(); queueSettledWant = queueLastWant }   // the user takes over: nothing is put back until the place itself changes
                 return super.dispatchTouchEvent(ev)
             }
         }.apply {
@@ -1067,31 +1066,40 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
             addView(queueRows, ViewGroup.LayoutParams(-1, -2))
         }
+        // The place of the list is a plain function of the list (where the playing row is) and of the view (its height, the navigation bar): the playing track is
+        // just above the top cut. It is worked out here at every layout; when the place CHANGES (cold start / mode change, next track, tracks removed above it) the list
+        // glides there (Simplified: 700 ms, soft ease); as long as the place stays the same the list is left alone, so the user's scrolling is never undone, and
+        // whatever made the place wrong (late layout, inset, restart) is corrected by the next layout, with no timer or event that could be missed.
         fitQueueScroll = {
             val n = queueRows.childCount
             val vp = queueScroll.height
             if (n > 0 && vp > 0 && queueRows.getChildAt(0).height > 0) {
                 val play = if (queuePlayRow in 0 until n) queueRows.getChildAt(queuePlayRow) else null
-                val t = if (play == null) 0 else play.top + (if (queueHasNext) play.height else 0)
+                val want = if (play == null) 0 else play.top + (if (queueHasNext) play.height else 0)
                 val content = queueRows.height - queueRows.paddingBottom
-                // the end of the list: the last track rests just above the navigation bar and the list goes no further; the target stays reachable in a short list
-                val need = maxOf(vp + t - content, queueEndReservePx())
+                val need = maxOf(vp + want - content, queueEndReservePx())   // room so that the place can be reached; the list ends above the navigation bar
                 if (queueRows.paddingBottom != need) {
-                    recordDiagnostic("QUEUE_FIT vp=$vp content=$content t=$t need=$need was=${queueRows.paddingBottom} inset=$bottomInsetPx")
-                    queueRows.setPadding(0, 0, 0, need)
-                }
-                else if (queueScroll.scrollY > content + need - vp && !(queueGlide?.isRunning == true)) queueScroll.scrollTo(0, (content + need - vp).coerceAtLeast(0))   // never past the end of the list
-                else if (queueAutoHide && queueGlide?.isRunning != true) {
-                    val from = queueScroll.scrollY
-                    if (queueGlideWanted && Math.abs(from - t) > dp(4)) {
-                        queueGlideWanted = false
-                        queueGlide = android.animation.ValueAnimator.ofInt(from, t).apply {
-                            duration = 700L
-                            interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)   // the queue glide of Simplified
-                            addUpdateListener { queueScroll.scrollTo(0, it.animatedValue as Int) }
-                            start()
+                    recordDiagnostic("QUEUE_FIT vp=$vp content=$content want=$want need=$need was=${queueRows.paddingBottom} inset=$bottomInsetPx rows=$n")
+                    queueRows.setPadding(0, 0, 0, need)   // the layout that follows runs this again
+                } else {
+                    queueLastWant = want
+                    val running = queueGlide?.isRunning == true
+                    if (want != queueSettledWant && !(running && queueGlideTarget == want)) {
+                        val from = queueScroll.scrollY
+                        queueGlide?.cancel()
+                        if (Math.abs(from - want) <= dp(4)) { queueScroll.scrollTo(0, want); queueSettledWant = want }
+                        else {
+                            recordDiagnostic("QUEUE_GLIDE from=$from to=$want")
+                            queueSettledWant = want
+                            queueGlideTarget = want
+                            queueGlide = android.animation.ValueAnimator.ofInt(from, want).apply {
+                                duration = 700L
+                                interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
+                                addUpdateListener { queueScroll.scrollTo(0, it.animatedValue as Int) }
+                                start()
+                            }
                         }
-                    } else if (from != t) queueScroll.scrollTo(0, t)
+                    } else if (!running && queueScroll.scrollY > content + need - vp) queueScroll.scrollTo(0, (content + need - vp).coerceAtLeast(0))   // never past the end of the list
                 }
             }
         }
@@ -4027,6 +4035,7 @@ class MainActivity : Activity() {
         applySystemBars()
         if (which != "player" && tabsPaletteDirty) retintPages() else if (which != "player" && playerRetintPending) retintPages(2)
         playerPanel.visibility = if (which == "player") View.VISIBLE else View.GONE
+        if (which == "player") queueScroll.post { fitQueueScroll() }   // back on Now Playing: the place is checked again
         playerCoverView?.visibility = if (which == "player") View.VISIBLE else View.GONE
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         queueMiniHost?.visibility = if (which == "library") View.VISIBLE else View.GONE   // the mini player only lives on Album
@@ -4098,18 +4107,16 @@ class MainActivity : Activity() {
         Toast.makeText(this, (if (artistName.isBlank()) albumName else "$albumName - $artistName") + " added to queue", Toast.LENGTH_SHORT).show()
     }
 
-    private var lastQueueCurrent = -2
-    private var lastQueueSnapshot: List<Int> = emptyList()
     private var queuePlayRow = -1   // child index of the playing row in the list
     private var queueHasNext = false
-    private var queueGlideWanted = false
-    private var lastGlideKey = Int.MIN_VALUE
+    private var queueSettledWant = -1   // the place the list was last sent to
+    private var queueLastWant = -1
+    private var queueGlideTarget = -1
     private var queueGlide: android.animation.ValueAnimator? = null
     /** room under the last track: the navigation bar and a small gap over it; the list goes no further */
     private fun queueEndReservePx() = bottomInsetPx + dp(12)
     private var fitQueueScroll: () -> Unit = { }
     private var relayoutQueue: () -> Unit = { }
-    private var queueAutoHide = false   // until the finger touches the list, the playing row is kept above the top cut
 
     /** Hifi Fusion II: position of the playing track in the queue (the k-th occurrence when a track is queued twice), -1 when it is not in it. */
     private fun playingQueuePos(queue: List<Int>): Int {
@@ -4134,9 +4141,6 @@ class MainActivity : Activity() {
         queuePlayingMarks.clear()
         val queue = playbackQueue.filter { it in tracks.indices }
         val playingPos = playingQueuePos(queue)
-        val sameList = queue == lastQueueSnapshot
-        val trackChanged = lastQueueCurrent != -2 && lastQueueCurrent != currentIndex
-        lastQueueSnapshot = queue; lastQueueCurrent = currentIndex
         if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums page.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); queuePlayRow = -1; return }
         for (position in queue.indices) {
             val trackIndex = queue[position]
@@ -4182,13 +4186,6 @@ class MainActivity : Activity() {
         // like Simplified when the track changes (once per track change, not on pause / play); the layout listener of the list does the scrolling.
         queuePlayRow = playingPos
         queueHasNext = playingPos in 0 until queue.size - 1
-        // A new list (first draw, other album played) or a new playing track puts the list at its place; tracks added by hand or by the next album, or removed,
-        // keep the scroll the user has (the target is only re-fitted while the user has not touched the list).
-        val newPlay = !sameList && trackChanged
-        if (lastGlideKey == Int.MIN_VALUE) { queueAutoHide = true; queueGlideWanted = false }
-        else if (sameList && trackChanged) { queueAutoHide = true; queueGlideWanted = true }
-        else if (newPlay) { queueAutoHide = true; queueGlideWanted = false }
-        lastGlideKey = 0
         queueRows.requestLayout()
         queueScroll.post { fitQueueScroll() }
         // the section gets its final size and the navigation bar inset a little later on a cold start (also after a mode change): settle again, then it is right without a tap
