@@ -1059,7 +1059,7 @@ class MainActivity : Activity() {
             addView(queueRows, ViewGroup.LayoutParams(-1, -2))
         }
         queueScroll.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) { queueAutoHide = false; queueGlide?.cancel() }; false }   // a touch stops the glide at once
-        queueRows.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        fitQueueScroll = {
             val n = queueRows.childCount
             val vp = queueScroll.height
             if (n > 0 && vp > 0 && queueRows.getChildAt(0).height > 0) {
@@ -1069,7 +1069,7 @@ class MainActivity : Activity() {
                 // the end of the list: the last track can come up to the top and no further (and the target stays reachable in a short list)
                 var lastTrack = n - 1
                 while (lastTrack > 0 && queueRows.getChildAt(lastTrack).tag == "clearRow") lastTrack--
-                val need = maxOf(vp - (content - queueRows.getChildAt(lastTrack).top), vp + t - content, 0)
+                val need = maxOf(vp - (content - queueRows.getChildAt(lastTrack).top), vp + t - content, bottomInsetPx + dp(12))
                 if (queueRows.paddingBottom != need) queueRows.setPadding(0, 0, 0, need)
                 else if (queueAutoHide && queueGlide?.isRunning != true) {
                     val from = queueScroll.scrollY
@@ -1085,6 +1085,9 @@ class MainActivity : Activity() {
                 }
             }
         }
+        // the fit runs when the rows change AND when the list view itself changes size (the section gets its final height one pass later; a stale height left the end of the list wrong)
+        queueRows.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitQueueScroll() }
+        queueScroll.addOnLayoutChangeListener { _, l, t0, r, b, ol, ot, or0, ob -> if (b - t0 != ob - ot || r - l != or0 - ol) fitQueueScroll() }
         val qs = EdgeCutLayout(this).apply { clipChildren = false; clipToPadding = false }
         qs.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -4091,6 +4094,7 @@ class MainActivity : Activity() {
     private var queueGlideWanted = false
     private var lastGlideKey = Int.MIN_VALUE
     private var queueGlide: android.animation.ValueAnimator? = null
+    private var fitQueueScroll: () -> Unit = { }
     private var queueAutoHide = false   // until the finger touches the list, the playing row is kept above the top cut
 
     /** Hifi Fusion II: position of the playing track in the queue (the k-th occurrence when a track is queued twice), -1 when it is not in it. */
@@ -4216,6 +4220,7 @@ class MainActivity : Activity() {
         else if (trackChanged) { queueAutoHide = true; queueGlideWanted = true }
         lastGlideKey = 0
         queueRows.requestLayout()
+        queueScroll.post { fitQueueScroll() }
     }
 
     /**
