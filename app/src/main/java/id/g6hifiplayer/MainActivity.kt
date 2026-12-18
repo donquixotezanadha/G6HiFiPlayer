@@ -4116,6 +4116,29 @@ class MainActivity : Activity() {
         return hits[occ.coerceAtMost(hits.size - 1)]
     }
 
+    private var clearAnimating = false
+    /** (from Simplified) Clear queue: every row slides out to the right one after the other (like "clear all" of the notifications), then the list is emptied; the playing track stays. */
+    private fun clearQueueNow() {
+        if (clearAnimating || !::queueRows.isInitialized) return
+        val playingRow = queuePlayRow
+        val rows = (0 until queueRows.childCount).filter { it != playingRow }.map { queueRows.getChildAt(it) }
+        if (rows.isEmpty()) { clearQueueDone(); return }
+        clearAnimating = true
+        queueAutoHide = false
+        val step = minOf(30L, 250L / rows.size)
+        val soft = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
+        rows.forEachIndexed { i, r -> r.animate().translationX(queueRows.width.toFloat()).alpha(0f).setStartDelay(i * step).setDuration(180).setInterpolator(soft).start() }
+        handler.postDelayed({ clearAnimating = false; clearQueueDone() }, (rows.size - 1) * step + 200)
+    }
+
+    private fun clearQueueDone() {
+        playbackQueue = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
+        playbackOrder = playbackQueue
+        persistQueueState()
+        renderQueueRows()
+        Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
+    }
+
     /** Hifi Fusion II: the whole queue; the playing track sits just above the top cut (the title above already shows it); a new track makes the list glide up (Simplified). */
     private fun renderQueueRows() {
         if (!::queueRows.isInitialized) return
@@ -4169,6 +4192,19 @@ class MainActivity : Activity() {
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
+        // Clear queue: text with a ripple at the very end of the list (as the Clear of Simplified); the playing track stays
+        if (queue.size > 1) {
+            val clear = text("Clear queue", 13f, MUTED, false).apply {
+                tag = "clearRow"
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(22 + 27 + 6), 0, dp(22), 0)   // the text starts where the track titles start
+                isClickable = true; isFocusable = true
+                contentDescription = "Clear queue list"
+                rowRipple(insetDp = 22, fade = true)
+                setOnClickListener { clearQueueNow() }
+            }
+            queueRows.addView(clear, LinearLayout.LayoutParams(-1, dp(QUEUE_ROW_DP)))
+        }
         // The playing track sits just above the top cut of the list (the whole queue stays in the list; scroll up to see the tracks before). The list glides there
         // like Simplified when the track changes (once per track change, not on pause / play); the layout listener of the list does the scrolling.
         queuePlayRow = playingPos
