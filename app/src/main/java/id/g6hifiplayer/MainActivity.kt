@@ -1053,14 +1053,20 @@ class MainActivity : Activity() {
             addView(queueBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
             addView(albumBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
         }
-        queueScroll = ScrollView(this).apply {
+        // Any touch on the list is the user's own: the list is no longer put back at its place. (An OnTouchListener on the ScrollView never saw the DOWN of a touch that
+        // starts on a row, because the row takes it; dispatchTouchEvent sees every touch.)
+        queueScroll = object : ScrollView(this) {
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) { queueAutoHide = false; queueGlide?.cancel() }
+                return super.dispatchTouchEvent(ev)
+            }
+        }.apply {
             clipToPadding = false
             isFillViewport = false
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             addView(queueRows, ViewGroup.LayoutParams(-1, -2))
         }
-        queueScroll.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) { queueAutoHide = false; queueGlide?.cancel() }; false }   // a touch stops the glide at once
         fitQueueScroll = {
             val n = queueRows.childCount
             val vp = queueScroll.height
