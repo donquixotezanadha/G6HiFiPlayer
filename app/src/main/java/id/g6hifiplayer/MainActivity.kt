@@ -1067,7 +1067,9 @@ class MainActivity : Activity() {
                 val t = if (play == null) 0 else play.top + (if (queueHasNext) play.height else 0)
                 val content = queueRows.height - queueRows.paddingBottom
                 // the end of the list: the last track can come up to the top and no further (and the target stays reachable in a short list)
-                val need = maxOf(vp - queueRows.getChildAt(n - 1).height, vp + t - content, 0)
+                var lastTrack = n - 1
+                while (lastTrack > 0 && queueRows.getChildAt(lastTrack).tag == "clearRow") lastTrack--
+                val need = maxOf(vp - (content - queueRows.getChildAt(lastTrack).top), vp + t - content, 0)
                 if (queueRows.paddingBottom != need) queueRows.setPadding(0, 0, 0, need)
                 else if (queueAutoHide && queueGlide?.isRunning != true) {
                     val from = queueScroll.scrollY
@@ -1278,35 +1280,9 @@ class MainActivity : Activity() {
         addOnLayoutChangeListener { v, l, t, r, b, ol, ot, orr, ob -> if ((r - l) != (orr - ol) || (b - t) != (ob - ot)) make() }
         return this
     }
-    private fun View.rowRipple(radiusDp: Int = 8, alpha: Int = 0x1A, insetDp: Int = 0, fade: Boolean = false): View {
-        // (from Simplified) fade = the ripple is masked by the same left / right fade as the selected-track highlight; insetDp = the gap on each side
-        themed {
-            foreground = if (fade) android.graphics.drawable.InsetDrawable(RippleDrawable(rippleTint(alpha), null, EdgeFadeHighlightDrawable(Color.WHITE)), dp(insetDp), 0, dp(insetDp), 0)
-            else RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp))
-        }
+    private fun View.rowRipple(radiusDp: Int = 8, alpha: Int = 0x1A): View {
+        themed { foreground = RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)) }
         return this
-    }
-
-    /** (from Simplified) highlight of the queue: no box around the row; the colour is full in the middle and fades out towards the left and right gap. */
-    private inner class EdgeFadeHighlightDrawable(private val color: Int) : android.graphics.drawable.Drawable() {
-        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        private val rect = android.graphics.RectF()
-        override fun draw(canvas: android.graphics.Canvas) {
-            val a = color ushr 24
-            if (a == 0) return
-            val b = bounds
-            if (b.width() <= 0 || b.height() <= 0) return
-            val rgb = color and 0x00FFFFFF
-            fun c(f: Float) = ((a * f).toInt() shl 24) or rgb
-            paint.shader = android.graphics.LinearGradient(b.left.toFloat(), 0f, b.right.toFloat(), 0f,
-                intArrayOf(c(0f), c(0.3f), c(1f), c(1f), c(0.3f), c(0f)), floatArrayOf(0f, 0.08f, 0.24f, 0.76f, 0.92f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            rect.set(b)
-            canvas.drawRoundRect(rect, dp(10).toFloat(), dp(10).toFloat(), paint)
-        }
-        override fun setAlpha(alpha: Int) { }
-        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { }
-        @Suppress("DEPRECATION")
-        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
     }
 
     /** Re-applies every themed colour (backgrounds, ripples, text) of the pages that are built. */
@@ -2849,11 +2825,7 @@ class MainActivity : Activity() {
             m.number.setTextColor(if (current) trackAccent else MUTED)
             // Build 2.10: the queue's "x" is grey except on the selected track, where it keeps the accent.
             m.action?.let { tintAction(it, if (current) trackAccent else ACTION_GREY) }
-            if (queuePlayingMarks.contains(m)) {
-                val pl = m.row.paddingLeft; val pt = m.row.paddingTop; val pr = m.row.paddingRight; val pb = m.row.paddingBottom
-                m.row.background = android.graphics.drawable.InsetDrawable(EdgeFadeHighlightDrawable(if (current) selectedHighlight() else Color.TRANSPARENT), dp(22), 0, dp(22), 0)
-                m.row.setPadding(pl, pt, pr, pb)   // the inset drawable reports its insets as padding: keep the row's own
-            } else m.row.background = shape(if (current) selectedHighlight() else Color.TRANSPARENT, 12)
+            m.row.background = shape(if (current) selectedHighlight() else Color.TRANSPARENT, 12)
         }
     }
 
@@ -2996,15 +2968,34 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Hifi Fusion II 13: the queue list = the live playlist. Returns true when the list was rebuilt from it. */
+    private fun syncOrderFromPlayer(exo: ExoPlayer): Boolean {
+        return try {
+            val byUri = HashMap<String, Int>(tracks.size * 2)
+            tracks.forEachIndexed { i, t -> byUri[t.uri.toString()] = i }
+            val inPlayer = (0 until exo.mediaItemCount).mapNotNull { i -> byUri[exo.getMediaItemAt(i).mediaId] }
+            if (inPlayer.isEmpty() || inPlayer == playbackOrder) false else {
+                playbackOrder = inPlayer
+                playbackQueue = inPlayer.toList()
+                persistQueueState()
+                if (::queueRows.isInitialized) renderQueueRows()
+                recordDiagnostic("QUEUE_RESYNC_FROM_PLAYER size=" + inPlayer.size)
+                true
+            }
+        } catch (e: Exception) { false }
+    }
+
     private fun attachPlaybackListener(exo: ExoPlayer, initialTrack: Track) {
         playerListener?.let { try { exo.removeListener(it) } catch (_: Exception) { } }
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val uri = mediaItem?.localConfiguration?.uri
                 val mediaId = mediaItem?.mediaId
-                val itemPosition = playbackOrder.indexOfFirst { index ->
+                fun positionInOrder() = playbackOrder.indexOfFirst { index ->
                     tracks.getOrNull(index)?.let { it.uri == uri || it.uri.toString() == mediaId } == true
                 }
+                var itemPosition = positionInOrder()
+                if (itemPosition < 0 && syncOrderFromPlayer(exo)) itemPosition = positionInOrder()   // a track that plays but is not in the list: the list is rebuilt from the live playlist
                 if (itemPosition >= 0) {
                     currentIndex = playbackOrder[itemPosition]
                     updateAlbumPlayingMarks(try { exo.isPlaying } catch (_: Exception) { false })
@@ -4134,6 +4125,16 @@ class MainActivity : Activity() {
     private fun clearQueueDone() {
         playbackQueue = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
         playbackOrder = playbackQueue
+        // the live playlist must hold the same: otherwise the old tracks keep playing without being in the list
+        try {
+            player?.let { exo ->
+                val cur = exo.currentMediaItemIndex
+                if (cur in 0 until exo.mediaItemCount) {
+                    if (cur + 1 < exo.mediaItemCount) exo.removeMediaItems(cur + 1, exo.mediaItemCount)
+                    if (cur > 0) exo.removeMediaItems(0, cur)
+                }
+            }
+        } catch (e: Exception) { recordDiagnostic("QUEUE_CLEAR_PLAYLIST_FAILED", e) }
         persistQueueState()
         renderQueueRows()
         Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
@@ -4158,14 +4159,14 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(22), dp(3), dp(14), dp(3))
+                setPadding(dp(4), dp(5), dp(4), dp(5))
                 isClickable = true
                 isFocusable = true
-                rowRipple(insetDp = 22, fade = true)
+                rowRipple()
                 setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position) }
             }
-            val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
-            row.addView(numberView, LinearLayout.LayoutParams(dp(27), -2))
+            val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }
+            row.addView(numberView, LinearLayout.LayoutParams(dp(34), -2))
             val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
             val titleView = text(track.title, 13f, WHITE, true).apply {
                 maxLines = 1
@@ -4188,22 +4189,24 @@ class MainActivity : Activity() {
                 else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows() }   // Hifi 2.73 classic 63: only this row
             }.apply { tintAction(this, ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
             row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(36)))
-            queueRows.addView(row, LinearLayout.LayoutParams(-1, -2))
+            queueRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(16); rightMargin = dp(16) })   // the same side gap as the album list
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
-        // Clear queue: text with a ripple at the very end of the list (as the Clear of Simplified); the playing track stays
+        // Clear queue: a centred round-rectangle button at the very end of the list; the playing track stays
         if (queue.size > 1) {
-            val clear = text("Clear queue", 13f, MUTED, false).apply {
-                tag = "clearRow"
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(22 + 27 + 6), 0, dp(22), 0)   // the text starts where the track titles start
+            val clearBox = LinearLayout(this).apply { tag = "clearRow"; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10)) }
+            val clear = text("Clear queue", 13f, WHITE, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(26), dp(10), dp(26), dp(10))
                 isClickable = true; isFocusable = true
                 contentDescription = "Clear queue list"
-                rowRipple(insetDp = 22, fade = true)
+                themed { background = shape(if (lightTheme) 0x14000000 else 0x1FFFFFFF, 12) }
+                rowRipple(12)
                 setOnClickListener { clearQueueNow() }
             }
-            queueRows.addView(clear, LinearLayout.LayoutParams(-1, dp(QUEUE_ROW_DP)))
+            clearBox.addView(clear, LinearLayout.LayoutParams(-2, -2))
+            queueRows.addView(clearBox, LinearLayout.LayoutParams(-1, -2))
         }
         // The playing track sits just above the top cut of the list (the whole queue stays in the list; scroll up to see the tracks before). The list glides there
         // like Simplified when the track changes (once per track change, not on pause / play); the layout listener of the list does the scrolling.
@@ -4960,7 +4963,7 @@ class MainActivity : Activity() {
         private const val INFO_UNDER_COVER_DP = 14   // Simplified Fusion: gap between the cover and the info line
         private const val INFO_BLOCK_DP = 22   // room taken from the cover for the info line (the extra 12dp lift of Fusion is not used any more, so the cover is only 10dp smaller than in Fusion)
         private const val QUEUE_HEADER_DP = 30
-        private const val QUEUE_ROW_DP = 44
+        private const val QUEUE_ROW_DP = 48
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
         private const val DOCK_SIDE_PAD_DP = 30   // transport buttons and info lines keep their old 30dp so they do not move
         private const val HEADER_H_DP = 42
