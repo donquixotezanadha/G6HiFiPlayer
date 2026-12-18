@@ -1024,7 +1024,7 @@ class MainActivity : Activity() {
             isClickable = true; isFocusable = true
             setOnClickListener { openSettingsWindow(queueIcon) }
             circleRipple()
-            addView(queueIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+            addView(queueIcon, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         }
         val albumIcon = ImageView(this).apply {
             setImageResource(UiIcons.pick(R.drawable.ic_row_album))
@@ -1038,7 +1038,7 @@ class MainActivity : Activity() {
             isClickable = true; isFocusable = true
             setOnClickListener { slideToPage("library", slideX = 1) }
             circleRipple()
-            addView(albumIcon, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+            addView(albumIcon, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         }
         queueTitleView = text("Queue", 13f, MUTED, false).apply { gravity = Gravity.CENTER_VERTICAL }
         val queueHeader = LinearLayout(this).apply {
@@ -1055,6 +1055,19 @@ class MainActivity : Activity() {
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             addView(queueRows, ViewGroup.LayoutParams(-1, -2))
+        }
+        queueScroll.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) queueAutoHide = false; false }
+        queueRows.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val first = queueRows.getChildAt(0)
+            if (queueAutoHide && queueScroll.height > 0 && first != null && first.height > 0) {
+                val h = first.height
+                queueHiddenPx = h
+                // room to scroll: the list must be at least as tall as the view plus the hidden row, also for a short queue
+                val content = queueRows.height - queueRows.paddingBottom
+                val need = maxOf(dp(120), queueScroll.height - (content - h))
+                if (queueRows.paddingBottom != need) queueRows.setPadding(0, 0, 0, need)
+                else if (queueScroll.scrollY != h) queueScroll.scrollTo(0, h)
+            }
         }
         val qs = EdgeCutLayout(this).apply { clipChildren = false; clipToPadding = false }
         qs.addView(LinearLayout(this).apply {
@@ -1251,9 +1264,35 @@ class MainActivity : Activity() {
         addOnLayoutChangeListener { v, l, t, r, b, ol, ot, orr, ob -> if ((r - l) != (orr - ol) || (b - t) != (ob - ot)) make() }
         return this
     }
-    private fun View.rowRipple(radiusDp: Int = 8, alpha: Int = 0x1A): View {
-        themed { foreground = RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp)) }
+    private fun View.rowRipple(radiusDp: Int = 8, alpha: Int = 0x1A, insetDp: Int = 0, fade: Boolean = false): View {
+        // (from Simplified) fade = the ripple is masked by the same left / right fade as the selected-track highlight; insetDp = the gap on each side
+        themed {
+            foreground = if (fade) android.graphics.drawable.InsetDrawable(RippleDrawable(rippleTint(alpha), null, EdgeFadeHighlightDrawable(Color.WHITE)), dp(insetDp), 0, dp(insetDp), 0)
+            else RippleDrawable(rippleTint(alpha), null, shape(Color.WHITE, radiusDp))
+        }
         return this
+    }
+
+    /** (from Simplified) highlight of the queue: no box around the row; the colour is full in the middle and fades out towards the left and right gap. */
+    private inner class EdgeFadeHighlightDrawable(private val color: Int) : android.graphics.drawable.Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val rect = android.graphics.RectF()
+        override fun draw(canvas: android.graphics.Canvas) {
+            val a = color ushr 24
+            if (a == 0) return
+            val b = bounds
+            if (b.width() <= 0 || b.height() <= 0) return
+            val rgb = color and 0x00FFFFFF
+            fun c(f: Float) = ((a * f).toInt() shl 24) or rgb
+            paint.shader = android.graphics.LinearGradient(b.left.toFloat(), 0f, b.right.toFloat(), 0f,
+                intArrayOf(c(0f), c(0.3f), c(1f), c(1f), c(0.3f), c(0f)), floatArrayOf(0f, 0.08f, 0.24f, 0.76f, 0.92f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            rect.set(b)
+            canvas.drawRoundRect(rect, dp(10).toFloat(), dp(10).toFloat(), paint)
+        }
+        override fun setAlpha(alpha: Int) { }
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { }
+        @Suppress("DEPRECATION")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
     }
 
     /** Re-applies every themed colour (backgrounds, ripples, text) of the pages that are built. */
@@ -2796,7 +2835,11 @@ class MainActivity : Activity() {
             m.number.setTextColor(if (current) accentColor else MUTED)
             // Build 2.10: the queue's "x" is grey except on the selected track, where it keeps the accent.
             m.action?.let { tintAction(it, if (current) accentColor else ACTION_GREY) }
-            m.row.background = shape(if (current) selectedHighlight() else Color.TRANSPARENT, 12)
+            if (queuePlayingMarks.contains(m)) {
+                val pl = m.row.paddingLeft; val pt = m.row.paddingTop; val pr = m.row.paddingRight; val pb = m.row.paddingBottom
+                m.row.background = android.graphics.drawable.InsetDrawable(EdgeFadeHighlightDrawable(if (current) selectedHighlight() else Color.TRANSPARENT), dp(22), 0, dp(22), 0)
+                m.row.setPadding(pl, pt, pr, pb)   // the inset drawable reports its insets as padding: keep the row's own
+            } else m.row.background = shape(if (current) selectedHighlight() else Color.TRANSPARENT, 12)
         }
     }
 
@@ -4038,6 +4081,7 @@ class MainActivity : Activity() {
 
     private var lastQueueCurrent = -2
     private var lastQueueSnapshot: List<Int> = emptyList()
+    private var queueAutoHide = false   // until the finger touches the list, the playing row is kept above the top cut
     private var queueHiddenPx = 0   // height of the playing row, kept above the top cut of the queue list
     private var queueScrollHook: android.view.ViewTreeObserver.OnPreDrawListener? = null
 
@@ -4075,13 +4119,13 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(SEEK_SIDE_PAD_DP), dp(3), dp(SEEK_SIDE_PAD_DP) - dp(8), dp(3))
+                setPadding(dp(22), dp(3), dp(14), dp(3))
                 isClickable = true
                 isFocusable = true
-                rowRipple()
+                rowRipple(insetDp = 22, fade = true)
                 setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position) }
             }
-            val numberView = text((position - start + (if (playingPos >= 0) 0 else 1)).toString(), 13f, MUTED, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+            val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
             row.addView(numberView, LinearLayout.LayoutParams(dp(27), -2))
             val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
             val titleView = text(track.title, 13f, WHITE, true).apply {
@@ -4131,6 +4175,7 @@ class MainActivity : Activity() {
         }
         queueScrollHook = hook
         queueScroll.viewTreeObserver.addOnPreDrawListener(hook)
+        queueAutoHide = hide
         queueScroll.invalidate()
     }
 
