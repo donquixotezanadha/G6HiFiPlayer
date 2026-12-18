@@ -116,7 +116,9 @@ class MainActivity : Activity() {
     private var albumAccentLight = AlbumAccent.DEFAULT_LIGHT_ACCENT   // Hifi 2.6
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
     private val progressEnd: Int? get() = if (UiMode.mono) AlbumAccent.vivid(albumDark, lightTheme) else if (UiMode.round) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else null
-    private val accentColor get() = if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
+    /** Hifi Fusion II 12 (as Simplified Fusion 43): BLUR accents are white; only the playing track (marks, bars, highlight in the lists) keeps the cover accent. */
+    private val trackAccent get() = if (UiMode.mono || UiMode.round) accentColor else (if (lightTheme) albumAccentLight else albumAccent)
+    private val accentColor get() = if (!UiMode.mono && !UiMode.round) Color.WHITE else if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
     // Now Playing look (Build 1.41): the surface is the dominant colour of the cover, the ink is the
     // text/button colour with the best contrast on it. This is the default ("Adaptive" in Setting).
@@ -1094,7 +1096,7 @@ class MainActivity : Activity() {
             if (queueSpacer.height <= 0 || pw.height <= 0) return
             var y = 0; var cur: View = queueSpacer
             while (cur !== pw) { y += cur.top; cur = cur.parent as? View ?: return }
-            val top = y + dp(10)   // the old info line started 10dp under the controls
+            val top = y + dp(2)   // the old info line started 10dp under the controls; the list starts 8dp higher so the gaps above and below the controls are even
             val h = (pw.height - top + bottomInsetPx).coerceAtLeast(dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 24))
             val lp = qs.layoutParams as FrameLayout.LayoutParams
             // the section hangs out under the panel by the navigation bar height; the negative bottom margin keeps it from making the panel taller (it grew without end otherwise)
@@ -2841,12 +2843,12 @@ class MainActivity : Activity() {
         (albumPlayingMarks + queuePlayingMarks).forEach { m ->
             val current = currentIndex >= 0 && m.index == currentIndex && (m.occurrence < 0 || m.occurrence == curOcc)
             m.bars.visibility = if (current) View.VISIBLE else View.INVISIBLE
-            m.bars.setBarColor(accentColor)
+            m.bars.setBarColor(trackAccent)
             m.bars.playing = current && playing
-            m.title.setTextColor(if (current) accentColor else WHITE)
-            m.number.setTextColor(if (current) accentColor else MUTED)
+            m.title.setTextColor(if (current) trackAccent else WHITE)
+            m.number.setTextColor(if (current) trackAccent else MUTED)
             // Build 2.10: the queue's "x" is grey except on the selected track, where it keeps the accent.
-            m.action?.let { tintAction(it, if (current) accentColor else ACTION_GREY) }
+            m.action?.let { tintAction(it, if (current) trackAccent else ACTION_GREY) }
             if (queuePlayingMarks.contains(m)) {
                 val pl = m.row.paddingLeft; val pt = m.row.paddingTop; val pr = m.row.paddingRight; val pb = m.row.paddingBottom
                 m.row.background = android.graphics.drawable.InsetDrawable(EdgeFadeHighlightDrawable(if (current) selectedHighlight() else Color.TRANSPARENT), dp(22), 0, dp(22), 0)
@@ -2883,7 +2885,7 @@ class MainActivity : Activity() {
             })
         }
         row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-        val bars = EqualizerView(this, accentColor).apply { visibility = View.INVISIBLE }
+        val bars = EqualizerView(this, trackAccent).apply { visibility = View.INVISIBLE }
         row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
         val addQueue = plusButton { addToQueue(entry.index) }.apply { contentDescription = "Add ${t.title} to queue" }
         row.addView(addQueue, LinearLayout.LayoutParams(dp(40), dp(36)))
@@ -4040,7 +4042,7 @@ class MainActivity : Activity() {
         scrollFadeHost?.configureFade(currentPage == "library", hostH + dp(24), bottomInsetPx / 2)   // Hifi 1.81: fully gone at the middle of the navigation bar (1.80: at the bottom edge; 1.79: middle of the mini player card)
     }
 
-    private fun selectedHighlight(): Int = withAlpha(accentColor, 0x33)
+    private fun selectedHighlight(): Int = withAlpha(trackAccent, 0x33)
 
     /** Hifi 3.0 blur 5: Blur's own text glyph buttons ("+" and "x") in the lists. */
     private fun iconAction(label: String, click: () -> Unit) = text(label, 20f, WHITE, true).apply {
@@ -4156,7 +4158,7 @@ class MainActivity : Activity() {
                 })
             }
             row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-            val bars = EqualizerView(this, accentColor).apply { visibility = View.INVISIBLE }
+            val bars = EqualizerView(this, trackAccent).apply { visibility = View.INVISIBLE }
             row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
             val remove = removeButton {
                 if (position == playingPos) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
@@ -4336,7 +4338,7 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER
         themed {
             setTextColor(if (primary) BG else WHITE)
-            background = RippleDrawable(rippleTint(0x30), shape(if (primary) withAlpha(accentColor, 0xCC) else LINE, 14), null)
+            background = RippleDrawable(rippleTint(0x30), shape(if (primary) withAlpha(trackAccent, 0xCC) else LINE, 14), null)
         }
         isClickable = true; isFocusable = true; setOnClickListener { click() }
     }
