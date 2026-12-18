@@ -529,7 +529,9 @@ class MainActivity : Activity() {
             }
         }
         val statusBarInset = resources.getIdentifier("status_bar_height", "dimen", "android").let { id -> if (id > 0) resources.getDimensionPixelSize(id) else dp(24) }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, 0) }
+        // Hifi Fusion II 6: the queue hangs out under the page (through the navigation bar). A fading page is drawn into a layer that is cut at the page edge,
+        // which cut the queue at the navbar during the page animations; without the layer the alpha is applied to each child and nothing is cut.
+        val content = object : LinearLayout(this) { override fun hasOverlappingRendering() = false }.apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, 0) }
         playerPanel = TouchFrameLayout(this).apply {
             // Keep Now Playing swipe gestures on the artwork surface without stealing control touches.
             minimumHeight = (resources.displayMetrics.heightPixels - dp(150)).coerceAtLeast(dp(500))
