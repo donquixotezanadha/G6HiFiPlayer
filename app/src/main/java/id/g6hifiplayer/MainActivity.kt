@@ -1056,7 +1056,7 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
             addView(queueRows, ViewGroup.LayoutParams(-1, -2))
         }
-        queueScroll.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) queueAutoHide = false; false }
+        queueScroll.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) { queueAutoHide = false; queueRows.animate().cancel(); queueRows.translationY = 0f }; false }   // a touch stops the glide at once
         queueRows.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val first = queueRows.getChildAt(0)
             if (queueAutoHide && queueScroll.height > 0 && first != null && first.height > 0) {
@@ -4168,7 +4168,7 @@ class MainActivity : Activity() {
                 queueRows.animate().cancel()
                 if (slide && h > 0) {
                     queueRows.translationY = h.toFloat()
-                    queueRows.animate().translationY(0f).setDuration(320L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+                    queueRows.animate().translationY(0f).setDuration(700L).setInterpolator(android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)).start()   // the queue glide of Simplified: 700 ms, the same soft ease
                 } else queueRows.translationY = 0f
                 return true
             }
