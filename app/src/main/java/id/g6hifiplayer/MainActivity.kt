@@ -623,7 +623,7 @@ class MainActivity : Activity() {
             val held = coverGeom
             if (!UiMode.classic) null else if (held != null) held.copyOf().also { it[8] = if (lightTheme) 0x66.toFloat() else 0xA6.toFloat() } else if (box == null || classicSide <= 0 || box.width <= 0) null else {
                 var x = 0f; var y = 0f; var cur: View = box; var ok = true
-                while (cur !== stage) { val p = cur.parent as? View; if (p == null) { ok = false; break }; x += cur.left - p.scrollX; y += cur.top - p.scrollY; cur = p }
+                while (cur !== stage) { val p = cur.parent as? View; if (p == null) { ok = false; break }; x += cur.left - p.scrollX; y += cur.top - (if (p === pageScroll) 0 else p.scrollY); cur = p }
                 if (!ok) null else {
                     val halo = if (UiMode.mono) dp(CLASSIC_SHADOW_DP).toFloat() else 0f
                     floatArrayOf(y + box.height, 1f, 0f, box.width - 2f * halo, x, y, x + box.width, (box as? ClassicCoverView)?.radiusPx ?: 0f, if (lightTheme) 0x66.toFloat() else 0xA6.toFloat(), halo)
@@ -1155,7 +1155,7 @@ class MainActivity : Activity() {
             if (side > 0 && sc != null && stageV != null && sc.height > 0 && playerPanel.width > 0 && playerPanel.isShown &&
                 playerPanel.minimumHeight == sc.height - sc.paddingBottom) {
                 var x = (playerPanel.width - viewSide) / 2f; var y = viewTop.toFloat(); var cur: View = playerPanel; var ok = true
-                while (cur !== stageV) { val p = cur.parent as? View; if (p == null) { ok = false; break }; x += cur.left - p.scrollX; y += cur.top - p.scrollY; cur = p }
+                while (cur !== stageV) { val p = cur.parent as? View; if (p == null) { ok = false; break }; x += cur.left - p.scrollX; y += cur.top - (if (p === pageScroll) 0 else p.scrollY); cur = p }   // Hifi Fusion II 11: the scroll of the page scroller (left over from the Album page) is not part of the cover place
                 if (ok) coverGeom = floatArrayOf(y + viewSide, 1f, 0f, side.toFloat(), x, y, x + viewSide, wantR, if (lightTheme) 0x66.toFloat() else 0xA6.toFloat(), halo.toFloat())
             }
             playerCoverView?.let { cv -> cv.post { cv.invalidate() } }   // Hifi Fusion 31
