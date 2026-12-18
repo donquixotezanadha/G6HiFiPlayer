@@ -1056,7 +1056,6 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
             addView(queueRows, ViewGroup.LayoutParams(-1, -2))
         }
-        queueScroll.setOnScrollChangeListener { _, _, y, _, _ -> if (y < queueHiddenPx) queueScroll.scrollTo(0, queueHiddenPx) }   // the playing row stays hidden
         val qs = EdgeCutLayout(this).apply { clipChildren = false; clipToPadding = false }
         qs.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
