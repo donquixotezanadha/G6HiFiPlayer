@@ -643,6 +643,7 @@ class MainActivity : Activity() {
             if (scroll.paddingBottom != bottomInset) scroll.setPadding(0, 0, 0, bottomInset)
             queueMiniHost?.let { if (it.paddingBottom != bottomInset + dp(8)) it.setPadding(dp(16), 0, dp(16), bottomInset + dp(8)) }
             updateBottomFade()
+            playerPanel.post { relayoutQueue() }   // the section reaches down through the navigation bar: its height and the end of the list follow the real inset
             insets
         }
         var startupSplash: FrameLayout? = null
@@ -1066,7 +1067,7 @@ class MainActivity : Activity() {
                 val play = if (queuePlayRow in 0 until n) queueRows.getChildAt(queuePlayRow) else null
                 val t = if (play == null) 0 else play.top + (if (queueHasNext) play.height else 0)
                 val content = queueRows.height - queueRows.paddingBottom
-                // the end of the list: the last track rests above the pinned Clear button (above the navigation bar) and the list goes no further; the target stays reachable in a short list
+                // the end of the list: the last track rests just above the navigation bar and the list goes no further; the target stays reachable in a short list
                 val need = maxOf(vp + t - content, queueEndReservePx())
                 if (queueRows.paddingBottom != need) queueRows.setPadding(0, 0, 0, need)
                 else if (queueAutoHide && queueGlide?.isRunning != true) {
@@ -1106,6 +1107,7 @@ class MainActivity : Activity() {
             if (lp.topMargin != top || lp.height != h || lp.bottomMargin != -bottomInsetPx) { lp.topMargin = top; lp.height = h; lp.bottomMargin = -bottomInsetPx; qs.layoutParams = lp }
             qs.configureFade(true, h - dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 4), 0)   // header and the first row stay whole; the rest fades out down to the bottom edge
         }
+        relayoutQueue = { placeQueue(); fitQueueScroll() }
         queueSpacer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> queueSpacer.post { placeQueue() } }
         playerPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> playerPanel.post { placeQueue() } }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
@@ -4092,9 +4094,10 @@ class MainActivity : Activity() {
     private var queueGlideWanted = false
     private var lastGlideKey = Int.MIN_VALUE
     private var queueGlide: android.animation.ValueAnimator? = null
-    /** room under the end of the list (the Clear row): the navigation bar and a gap over it; the list goes no further */
-    private fun queueEndReservePx() = bottomInsetPx + dp(20)
+    /** room under the last track: the navigation bar and a small gap over it; the list goes no further */
+    private fun queueEndReservePx() = bottomInsetPx + dp(12)
     private var fitQueueScroll: () -> Unit = { }
+    private var relayoutQueue: () -> Unit = { }
     private var queueAutoHide = false   // until the finger touches the list, the playing row is kept above the top cut
 
     /** Hifi Fusion II: position of the playing track in the queue (the k-th occurrence when a track is queued twice), -1 when it is not in it. */
@@ -4109,39 +4112,6 @@ class MainActivity : Activity() {
         val hits = queue.indices.filter { queue[it] == currentIndex }
         if (hits.isEmpty()) return -1
         return hits[occ.coerceAtMost(hits.size - 1)]
-    }
-
-    private var clearAnimating = false
-    /** (from Simplified) Clear queue: every row slides out to the right one after the other (like "clear all" of the notifications), then the list is emptied; the playing track stays. */
-    private fun clearQueueNow() {
-        if (clearAnimating || !::queueRows.isInitialized) return
-        val playingRow = queuePlayRow
-        val rows = (0 until queueRows.childCount).filter { it != playingRow }.map { queueRows.getChildAt(it) }
-        if (rows.isEmpty()) { clearQueueDone(); return }
-        clearAnimating = true
-        queueAutoHide = false
-        val step = minOf(30L, 250L / rows.size)
-        val soft = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
-        rows.forEachIndexed { i, r -> r.animate().translationX(queueRows.width.toFloat()).alpha(0f).setStartDelay(i * step).setDuration(180).setInterpolator(soft).start() }
-        handler.postDelayed({ clearAnimating = false; clearQueueDone() }, (rows.size - 1) * step + 200)
-    }
-
-    private fun clearQueueDone() {
-        playbackQueue = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
-        playbackOrder = playbackQueue
-        // the live playlist must hold the same: otherwise the old tracks keep playing without being in the list
-        try {
-            player?.let { exo ->
-                val cur = exo.currentMediaItemIndex
-                if (cur in 0 until exo.mediaItemCount) {
-                    if (cur + 1 < exo.mediaItemCount) exo.removeMediaItems(cur + 1, exo.mediaItemCount)
-                    if (cur > 0) exo.removeMediaItems(0, cur)
-                }
-            }
-        } catch (e: Exception) { recordDiagnostic("QUEUE_CLEAR_PLAYLIST_FAILED", e) }
-        persistQueueState()
-        renderQueueRows()
-        Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
     }
 
     /** Hifi Fusion II: the whole queue; the playing track sits just above the top cut (the title above already shows it); a new track makes the list glide up (Simplified). */
@@ -4197,21 +4167,6 @@ class MainActivity : Activity() {
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
-        // Clear queue: the last row of the list (a centred round-rectangle button); the list ends with it, above the navigation bar
-        if (queue.size > 1) {
-            val clearBox = LinearLayout(this).apply { tag = "clearRow"; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10)) }
-            val clear = text("Clear queue", 13f, WHITE, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(26), dp(10), dp(26), dp(10))
-                isClickable = true; isFocusable = true
-                contentDescription = "Clear queue list"
-                themed { background = shape(if (lightTheme) 0x14000000 else 0x1FFFFFFF, 12) }
-                rowRipple(12)
-                setOnClickListener { clearQueueNow() }
-            }
-            clearBox.addView(clear, LinearLayout.LayoutParams(-2, -2))
-            queueRows.addView(clearBox, LinearLayout.LayoutParams(-1, -2))
-        }
         // The playing track sits just above the top cut of the list (the whole queue stays in the list; scroll up to see the tracks before). The list glides there
         // like Simplified when the track changes (once per track change, not on pause / play); the layout listener of the list does the scrolling.
         queuePlayRow = playingPos
