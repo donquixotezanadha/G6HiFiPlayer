@@ -1056,17 +1056,29 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
             addView(queueRows, ViewGroup.LayoutParams(-1, -2))
         }
-        queueScroll.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) { queueAutoHide = false; queueRows.animate().cancel(); queueRows.translationY = 0f }; false }   // a touch stops the glide at once
+        queueScroll.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) { queueAutoHide = false; queueGlide?.cancel() }; false }   // a touch stops the glide at once
         queueRows.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val first = queueRows.getChildAt(0)
-            if (queueAutoHide && queueScroll.height > 0 && first != null && first.height > 0) {
-                val h = first.height
-                queueHiddenPx = h
-                // room to scroll: the list must be at least as tall as the view plus the hidden row, also for a short queue
+            val n = queueRows.childCount
+            val vp = queueScroll.height
+            if (n > 0 && vp > 0 && queueRows.getChildAt(0).height > 0) {
+                val play = if (queuePlayRow in 0 until n) queueRows.getChildAt(queuePlayRow) else null
+                val t = if (play == null) 0 else play.top + (if (queueHasNext) play.height else 0)
                 val content = queueRows.height - queueRows.paddingBottom
-                val need = maxOf(dp(120), queueScroll.height - (content - h))
+                // the end of the list: the last track can come up to the top and no further (and the target stays reachable in a short list)
+                val need = maxOf(vp - queueRows.getChildAt(n - 1).height, vp + t - content, 0)
                 if (queueRows.paddingBottom != need) queueRows.setPadding(0, 0, 0, need)
-                else if (queueScroll.scrollY != h) queueScroll.scrollTo(0, h)
+                else if (queueAutoHide && queueGlide?.isRunning != true) {
+                    val from = queueScroll.scrollY
+                    if (queueGlideWanted && Math.abs(from - t) > dp(4)) {
+                        queueGlideWanted = false
+                        queueGlide = android.animation.ValueAnimator.ofInt(from, t).apply {
+                            duration = 700L
+                            interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)   // the queue glide of Simplified
+                            addUpdateListener { queueScroll.scrollTo(0, it.animatedValue as Int) }
+                            start()
+                        }
+                    } else if (from != t) queueScroll.scrollTo(0, t)
+                }
             }
         }
         val qs = EdgeCutLayout(this).apply { clipChildren = false; clipToPadding = false }
@@ -4081,9 +4093,12 @@ class MainActivity : Activity() {
 
     private var lastQueueCurrent = -2
     private var lastQueueSnapshot: List<Int> = emptyList()
+    private var queuePlayRow = -1   // child index of the playing row in the list
+    private var queueHasNext = false
+    private var queueGlideWanted = false
+    private var lastGlideKey = Int.MIN_VALUE
+    private var queueGlide: android.animation.ValueAnimator? = null
     private var queueAutoHide = false   // until the finger touches the list, the playing row is kept above the top cut
-    private var queueHiddenPx = 0   // height of the playing row, kept above the top cut of the queue list
-    private var queueScrollHook: android.view.ViewTreeObserver.OnPreDrawListener? = null
 
     /** Hifi Fusion II: position of the playing track in the queue (the k-th occurrence when a track is queued twice), -1 when it is not in it. */
     private fun playingQueuePos(queue: List<Int>): Int {
@@ -4099,7 +4114,7 @@ class MainActivity : Activity() {
         return hits[occ.coerceAtMost(hits.size - 1)]
     }
 
-    /** Hifi Fusion II: the queue list shows the NEXT tracks only (the playing one is the title above); a new track makes the list slide up. */
+    /** Hifi Fusion II: the whole queue; the playing track sits just above the top cut (the title above already shows it); a new track makes the list glide up (Simplified). */
     private fun renderQueueRows() {
         if (!::queueRows.isInitialized) return
         updateQueueMiniPlayer()
@@ -4111,9 +4126,8 @@ class MainActivity : Activity() {
         val sameList = queue == lastQueueSnapshot
         val trackChanged = lastQueueCurrent != -2 && lastQueueCurrent != currentIndex
         lastQueueSnapshot = queue; lastQueueCurrent = currentIndex
-        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums page.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); queueHiddenPx = 0; return }
-        val start = playingPos.coerceAtLeast(0)
-        for (position in start until queue.size) {
+        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums page.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); queuePlayRow = -1; return }
+        for (position in queue.indices) {
             val trackIndex = queue[position]
             val track = tracks[trackIndex]
             val row = LinearLayout(this).apply {
@@ -4152,31 +4166,15 @@ class MainActivity : Activity() {
             queueRows.addView(row, LinearLayout.LayoutParams(-1, -2))
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
-        if (playingPos >= 0 && playingPos >= queue.size - 1) queueRows.addView(text("No next track.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) })
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
-        // The playing track is the first row, hidden above the top cut of the list; a new track slides the list up by that row (the only motion of the list).
-        val hide = playingPos >= 0
-        val slide = trackChanged && sameList && hide
-        queueScrollHook?.let { queueScroll.viewTreeObserver.removeOnPreDrawListener(it) }
-        val hook = object : android.view.ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean {
-                if (queueScroll.viewTreeObserver.isAlive) queueScroll.viewTreeObserver.removeOnPreDrawListener(this)
-                queueScrollHook = null
-                val h = if (hide) (queueRows.getChildAt(0)?.height ?: 0) else 0
-                queueHiddenPx = h
-                queueScroll.scrollTo(0, h)
-                queueRows.animate().cancel()
-                if (slide && h > 0) {
-                    queueRows.translationY = h.toFloat()
-                    queueRows.animate().translationY(0f).setDuration(700L).setInterpolator(android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)).start()   // the queue glide of Simplified: 700 ms, the same soft ease
-                } else queueRows.translationY = 0f
-                return true
-            }
-        }
-        queueScrollHook = hook
-        queueScroll.viewTreeObserver.addOnPreDrawListener(hook)
-        queueAutoHide = hide
-        queueScroll.invalidate()
+        // The playing track sits just above the top cut of the list (the whole queue stays in the list; scroll up to see the tracks before). The list glides there
+        // like Simplified when the track changes (once per track change, not on pause / play); the layout listener of the list does the scrolling.
+        queuePlayRow = playingPos
+        queueHasNext = playingPos in 0 until queue.size - 1
+        if (!sameList || lastGlideKey == Int.MIN_VALUE) { queueAutoHide = true; queueGlideWanted = false }
+        else if (trackChanged) { queueAutoHide = true; queueGlideWanted = true }
+        lastGlideKey = 0
+        queueRows.requestLayout()
     }
 
     /**
