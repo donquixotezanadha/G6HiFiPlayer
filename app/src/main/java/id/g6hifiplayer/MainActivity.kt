@@ -1094,17 +1094,6 @@ class MainActivity : Activity() {
         }, FrameLayout.LayoutParams(-1, -1))
         queueSection = qs
         playerPanel.addView(qs, FrameLayout.LayoutParams(-1, dp(200), Gravity.TOP))
-        queueClearBtn = text("Clear queue", 13f, WHITE, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(26), 0, dp(26), 0)
-            isClickable = true; isFocusable = true
-            contentDescription = "Clear queue list"
-            themed { background = shape(if (lightTheme) 0x14000000 else 0x1FFFFFFF, 12) }
-            rowRipple(12)
-            visibility = View.GONE
-            setOnClickListener { clearQueueNow() }
-        }
-        playerPanel.addView(queueClearBtn, FrameLayout.LayoutParams(-2, dp(QUEUE_CLEAR_H_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(QUEUE_CLEAR_GAP_DP) })
         fun placeQueue() {
             val pw = playerPanel
             if (queueSpacer.height <= 0 || pw.height <= 0) return
@@ -4103,9 +4092,8 @@ class MainActivity : Activity() {
     private var queueGlideWanted = false
     private var lastGlideKey = Int.MIN_VALUE
     private var queueGlide: android.animation.ValueAnimator? = null
-    private lateinit var queueClearBtn: TextView
-    /** room under the last track: the navigation bar, the gap, the pinned Clear button and the gap over it */
-    private fun queueEndReservePx() = bottomInsetPx + dp(QUEUE_CLEAR_GAP_DP + QUEUE_CLEAR_H_DP + 10)
+    /** room under the end of the list (the Clear row): the navigation bar and a gap over it; the list goes no further */
+    private fun queueEndReservePx() = bottomInsetPx + dp(20)
     private var fitQueueScroll: () -> Unit = { }
     private var queueAutoHide = false   // until the finger touches the list, the playing row is kept above the top cut
 
@@ -4134,7 +4122,6 @@ class MainActivity : Activity() {
         queueAutoHide = false
         val step = minOf(30L, 250L / rows.size)
         val soft = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
-        if (::queueClearBtn.isInitialized) queueClearBtn.animate().alpha(0f).setDuration(180).start()
         rows.forEachIndexed { i, r -> r.animate().translationX(queueRows.width.toFloat()).alpha(0f).setStartDelay(i * step).setDuration(180).setInterpolator(soft).start() }
         handler.postDelayed({ clearAnimating = false; clearQueueDone() }, (rows.size - 1) * step + 200)
     }
@@ -4169,7 +4156,7 @@ class MainActivity : Activity() {
         val sameList = queue == lastQueueSnapshot
         val trackChanged = lastQueueCurrent != -2 && lastQueueCurrent != currentIndex
         lastQueueSnapshot = queue; lastQueueCurrent = currentIndex
-        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums page.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); queuePlayRow = -1; if (::queueClearBtn.isInitialized) queueClearBtn.visibility = View.GONE; return }
+        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums page.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); queuePlayRow = -1; return }
         for (position in queue.indices) {
             val trackIndex = queue[position]
             val track = tracks[trackIndex]
@@ -4210,14 +4197,31 @@ class MainActivity : Activity() {
             queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
-        // Clear queue is pinned at the lower limit (outside the list, not faded); it is there when there is something to clear
-        if (::queueClearBtn.isInitialized) { queueClearBtn.animate().cancel(); queueClearBtn.alpha = 1f; queueClearBtn.visibility = if (queue.size > 1) View.VISIBLE else View.GONE }
+        // Clear queue: the last row of the list (a centred round-rectangle button); the list ends with it, above the navigation bar
+        if (queue.size > 1) {
+            val clearBox = LinearLayout(this).apply { tag = "clearRow"; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10)) }
+            val clear = text("Clear queue", 13f, WHITE, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(26), dp(10), dp(26), dp(10))
+                isClickable = true; isFocusable = true
+                contentDescription = "Clear queue list"
+                themed { background = shape(if (lightTheme) 0x14000000 else 0x1FFFFFFF, 12) }
+                rowRipple(12)
+                setOnClickListener { clearQueueNow() }
+            }
+            clearBox.addView(clear, LinearLayout.LayoutParams(-2, -2))
+            queueRows.addView(clearBox, LinearLayout.LayoutParams(-1, -2))
+        }
         // The playing track sits just above the top cut of the list (the whole queue stays in the list; scroll up to see the tracks before). The list glides there
         // like Simplified when the track changes (once per track change, not on pause / play); the layout listener of the list does the scrolling.
         queuePlayRow = playingPos
         queueHasNext = playingPos in 0 until queue.size - 1
-        if (!sameList || lastGlideKey == Int.MIN_VALUE) { queueAutoHide = true; queueGlideWanted = false }
-        else if (trackChanged) { queueAutoHide = true; queueGlideWanted = true }
+        // A new list (first draw, other album played) or a new playing track puts the list at its place; tracks added by hand or by the next album, or removed,
+        // keep the scroll the user has (the target is only re-fitted while the user has not touched the list).
+        val newPlay = !sameList && trackChanged
+        if (lastGlideKey == Int.MIN_VALUE) { queueAutoHide = true; queueGlideWanted = false }
+        else if (sameList && trackChanged) { queueAutoHide = true; queueGlideWanted = true }
+        else if (newPlay) { queueAutoHide = true; queueGlideWanted = false }
         lastGlideKey = 0
         queueRows.requestLayout()
         queueScroll.post { fitQueueScroll() }
@@ -4969,8 +4973,6 @@ class MainActivity : Activity() {
         private const val INFO_BLOCK_DP = 22   // room taken from the cover for the info line (the extra 12dp lift of Fusion is not used any more, so the cover is only 10dp smaller than in Fusion)
         private const val QUEUE_HEADER_DP = 30
         private const val QUEUE_ROW_DP = 48
-        private const val QUEUE_CLEAR_H_DP = 36
-        private const val QUEUE_CLEAR_GAP_DP = 14
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
         private const val DOCK_SIDE_PAD_DP = 30   // transport buttons and info lines keep their old 30dp so they do not move
         private const val HEADER_H_DP = 42
