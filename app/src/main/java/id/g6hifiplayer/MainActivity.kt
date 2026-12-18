@@ -322,6 +322,7 @@ class MainActivity : Activity() {
             // Keep frame-time work low on older devices: update playback position only.
             // Audio route inspection is event-driven elsewhere, not polled every half-second.
             // Build 1.65: the real-24-bit check needs a few seconds of audio; refresh the info line when its answer changes.
+            fitQueueScroll()   // cheap and idempotent: heals the queue list place at any time
             val depthNow = DirectOutputState.depthVerdict()
             if (depthNow != lastDepthVerdict) { lastDepthVerdict = depthNow; refreshAudioInfo() }
             // Hifi 1.24: a whole track went through the MD5 check -> show the verdict once and keep it in the status line.
@@ -1069,7 +1070,11 @@ class MainActivity : Activity() {
                 val content = queueRows.height - queueRows.paddingBottom
                 // the end of the list: the last track rests just above the navigation bar and the list goes no further; the target stays reachable in a short list
                 val need = maxOf(vp + t - content, queueEndReservePx())
-                if (queueRows.paddingBottom != need) queueRows.setPadding(0, 0, 0, need)
+                if (queueRows.paddingBottom != need) {
+                    recordDiagnostic("QUEUE_FIT vp=$vp content=$content t=$t need=$need was=${queueRows.paddingBottom} inset=$bottomInsetPx")
+                    queueRows.setPadding(0, 0, 0, need)
+                }
+                else if (queueScroll.scrollY > content + need - vp && !(queueGlide?.isRunning == true)) queueScroll.scrollTo(0, (content + need - vp).coerceAtLeast(0))   // never past the end of the list
                 else if (queueAutoHide && queueGlide?.isRunning != true) {
                     val from = queueScroll.scrollY
                     if (queueGlideWanted && Math.abs(from - t) > dp(4)) {
@@ -4180,6 +4185,8 @@ class MainActivity : Activity() {
         lastGlideKey = 0
         queueRows.requestLayout()
         queueScroll.post { fitQueueScroll() }
+        // the section gets its final size and the navigation bar inset a little later on a cold start (also after a mode change): settle again, then it is right without a tap
+        for (delay in longArrayOf(150L, 450L, 1000L)) handler.postDelayed({ fitQueueScroll() }, delay)
     }
 
     /**
