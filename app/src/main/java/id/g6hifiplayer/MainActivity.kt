@@ -973,7 +973,7 @@ class MainActivity : Activity() {
         metaFrame.visibility = View.INVISIBLE   // Fusion II 34: the title block is gone (the playing track is the big first row of the queue picture); it only keeps its place for the layout
         bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
         // Build 2.7: even, slightly larger gaps: cover - title/artist - progress - controls - info.
-        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) + dp(STAGE_EXTRA_DP) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
+        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) + dp(STAGE_EXTRA_DP) - dp(RAISE_DP) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
         bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) + dp(CONTROLS_DOWN_DP) })   // Fusion II 27: the controls sit 10dp lower, in the middle between the progress bar and the queue (all modes)
         // Hifi Fusion II: the room the two info lines and the theme / queue / album row had under the controls stays empty here (measured, so title, progress and controls do
@@ -987,7 +987,7 @@ class MainActivity : Activity() {
             dp(10) + probeInfo.measuredHeight + probeStatus.measuredHeight + dp(2) + dp(14) + dp(40)
         } catch (_: Throwable) { dp(10 + 16 + 18 + 2 + 14 + 40) }
         val queueSpacer = View(this)
-        bottomDock.addView(queueSpacer, LinearLayout.LayoutParams(-1, (oldInfoBlockPx - dp(CONTROLS_DOWN_DP) - dp(STAGE_EXTRA_DP)).coerceAtLeast(0)))   // Fusion II 27: what the controls moved down is taken from here, so the dock keeps its height
+        bottomDock.addView(queueSpacer, LinearLayout.LayoutParams(-1, (oldInfoBlockPx - dp(CONTROLS_DOWN_DP) - dp(STAGE_EXTRA_DP) + dp(RAISE_DP)).coerceAtLeast(0)))   // Fusion II 27: what the controls moved down is taken from here, so the dock keeps its height
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
         val stack = LinearLayout(this).apply {
@@ -1063,13 +1063,44 @@ class MainActivity : Activity() {
         val clearChip = removeButton { onClearChip() }.apply { tintAction(this, ACTION_GREY); contentDescription = "Clear queue list" }
         queueClearBtn = clearChip
         playerPanel.addView(clearChip, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END))
+        // Fusion II 40: three small covers under the controls (visual only, no touch): playing track, next, and the one after it. Blur = rounded, Classic (White/Black) = flat square, Tint = circle.
+        val coverRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isClickable = false; isFocusable = false }
+        queueCoverViews.clear()
+        for (i in 0 until 3) {
+            val iv = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                isClickable = false; isFocusable = false
+                setBackgroundColor(LINE)
+                clipToOutline = true
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(v: View, o: android.graphics.Outline) {
+                        when {
+                            UiMode.round -> o.setOval(0, 0, v.width, v.height)
+                            UiMode.classic -> o.setRect(0, 0, v.width, v.height)
+                            else -> o.setRoundRect(0, 0, v.width, v.height, dp(9).toFloat())
+                        }
+                    }
+                }
+            }
+            queueCoverViews.add(iv)
+            coverRow.addView(iv, LinearLayout.LayoutParams(dp(COVER_TRIO_DP), dp(COVER_TRIO_DP)).apply { if (i > 0) leftMargin = dp(16) })
+        }
+        playerPanel.addView(coverRow, FrameLayout.LayoutParams(-2, dp(COVER_TRIO_DP), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         fun placeQueue() {
             val pw = playerPanel
             if (queueSpacer.height <= 0 || pw.height <= 0 || metaFrame.height <= 0) return
             var y = 0; var cur: View = queueSpacer
             while (cur !== pw) { y += cur.top; cur = cur.parent as? View ?: return }
-            val top = y + dp(22) - dp(CONTROLS_DOWN_DP) - dp(HEADER_UP_DP)   // the header: as before, but the spacer moved down with progress + controls
+            val top = y + dp(22) - dp(CONTROLS_DOWN_DP) - dp(HEADER_UP_DP) + dp(RAISE_DP)   // the header: as before, but the spacer moved down with progress + controls
             val lp = qs.layoutParams as FrameLayout.LayoutParams
+            run {   // Fusion II 40: centred between the play icon and the icon row
+                var ty = 0; var tv: View = transport
+                while (tv !== pw) { ty += tv.top; tv = tv.parent as? View ?: return }
+                val playBottom = ty + transport.height / 2 + dp(16)
+                val cTop = (playBottom + top + dp(3) - dp(COVER_TRIO_DP)) / 2
+                val lr = coverRow.layoutParams as FrameLayout.LayoutParams
+                if (lr.topMargin != cTop || lr.bottomMargin != -dp(COVER_TRIO_DP)) { lr.topMargin = cTop; lr.bottomMargin = -dp(COVER_TRIO_DP); coverRow.layoutParams = lr }
+            }
             // Fusion II 38: the three overlays (header, picture, button) must NEVER make the panel taller: a negative bottom margin of their own height keeps their size out of the panel's height
             // (in 37 the header reached below the dock, the panel grew, the dock moved down, the header followed: everything crept down)
             if (lp.topMargin != top || lp.height != dp(QUEUE_HEADER_DP) || lp.bottomMargin != -dp(QUEUE_HEADER_DP)) { lp.topMargin = top; lp.height = dp(QUEUE_HEADER_DP); lp.bottomMargin = -dp(QUEUE_HEADER_DP); qs.layoutParams = lp }
@@ -4209,6 +4240,7 @@ class MainActivity : Activity() {
     }
 
     private var queueClearBtn: View? = null
+    private val queueCoverViews = ArrayList<ImageView>()   // Fusion II 40: the three small covers under the controls
     private var clearAnimating = false
     private fun onClearChip() {
         val n = playbackQueue.count { it in tracks.indices }
@@ -4269,6 +4301,17 @@ class MainActivity : Activity() {
             QueueStageRow(track.title, parts.joinToString(" • "), track.artist.orEmpty(), track.album.orEmpty())
         }
         queueStage.setData(rows, playingPos, snap)
+        // Fusion II 40: covers = playing track, next in the queue, then the one after it (when the queue ends: the library order, as the player goes on by itself)
+        run {
+            val order = ArrayList<Int>()
+            if (currentIndex in tracks.indices) order.add(currentIndex)
+            if (playingPos >= 0) for (k in playingPos + 1 until queue.size) { if (order.size >= 3) break; order.add(queue[k]) }
+            while (order.size in 1..2 && tracks.size > 1) order.add(((order.last() + 1) % tracks.size))
+            for ((i, iv) in queueCoverViews.withIndex()) {
+                val ti = order.getOrNull(i)
+                if (ti != null && ti in tracks.indices) { iv.visibility = View.VISIBLE; loadArtworkInto(iv, tracks[ti]) } else { iv.setImageDrawable(null); iv.visibility = View.INVISIBLE }
+            }
+        }
     }
 
     /**
@@ -5020,6 +5063,8 @@ class MainActivity : Activity() {
         private const val STAGE_H_DP = 126        // Fusion II 37: height of the queue picture: the 3rd row is cut in half by the bottom fade
         private const val CHIP_GAP_UP_DP = 8      // gap between the picture and the "Queue x" button
         private const val CHIP_H_DP = 32
+        private const val RAISE_DP = 28            // Fusion II 40: progress + controls this much higher (queue and the icon row stay)
+        private const val COVER_TRIO_DP = 38       // Fusion II 40: size of the three small covers (a little bigger than the play icon)
         private const val HEADER_UP_DP = 14       // the icon row at the bottom: only 10dp lower than in 36 (progress + controls moved 24dp)
         private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
         private const val QUEUE_ROW_DP = 48
