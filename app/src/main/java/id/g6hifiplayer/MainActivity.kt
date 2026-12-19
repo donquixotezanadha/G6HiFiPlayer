@@ -4458,7 +4458,7 @@ class MainActivity : Activity() {
     }
 
     private fun showAlbumOptions(album: String, indices: List<Int>, anchor: View? = null, label: String = album, allIndices: List<Int>? = null,
-                                 others: List<Triple<String, String, Track>> = emptyList(), onAddToQueue: (() -> Unit)? = null, aboveAnchor: Boolean = false) {
+                                 others: List<Triple<String, String, Track>> = emptyList(), aboveAnchor: Boolean = false, onAddToQueue: (() -> Unit)? = null) {
         val dialog = AlertDialog.Builder(this).create()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
