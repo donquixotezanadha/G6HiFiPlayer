@@ -1069,10 +1069,10 @@ class MainActivity : Activity() {
                 }
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             }
-            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-                if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) { queueGlide?.cancel(); queueSettledWant = queueLastWant }   // the user takes over: nothing is put back until the place itself changes
-                return super.dispatchTouchEvent(ev)
-            }
+            // Fusion II 30: the user cannot scroll the list any more (no drag, no fling, no wheel): the list only moves by itself (glide to the playing track). Taps on the rows (play, x) still work.
+            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = false
+            override fun onTouchEvent(ev: MotionEvent): Boolean = false
+            override fun onGenericMotionEvent(event: MotionEvent): Boolean = false
         }.apply {
             clipToPadding = false
             isFillViewport = false
