@@ -1048,7 +1048,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) - dp(11), 0)
-            addView(queueTitleView, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(queueTitleView, LinearLayout.LayoutParams(-2, -1))
+            // Fusion II 28: "x" right of the word Queue = clear the whole queue list (the playing track stays); the same x as the rows of each mode (Classic icon / Blur + Tint glyph) with its round ripple
+            val clearBtn = removeButton { clearQueueNow() }.apply { tintAction(this, ACTION_GREY); contentDescription = "Clear queue list"; visibility = View.INVISIBLE }
+            queueClearBtn = clearBtn
+            addView(clearBtn, LinearLayout.LayoutParams(dp(40), dp(QUEUE_HEADER_DP)).apply { leftMargin = dp(4) })
+            addView(android.widget.Space(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
             addView(queueBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
             addView(albumBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
         }
@@ -4136,6 +4141,39 @@ class MainActivity : Activity() {
         Toast.makeText(this, (if (artistName.isBlank()) albumName else "$albumName - $artistName") + " added to queue", Toast.LENGTH_SHORT).show()
     }
 
+    private var queueClearBtn: View? = null
+    private var clearAnimating = false
+    /** Fusion II 28: clear the queue list: every row slides out to the right one after the other, then the list is emptied; the playing track stays. */
+    private fun clearQueueNow() {
+        if (clearAnimating || !::queueRows.isInitialized) return
+        val playingRow = queuePlayRow
+        val rows = (0 until queueRows.childCount).filter { it != playingRow }.map { queueRows.getChildAt(it) }
+        if (rows.isEmpty()) return
+        clearAnimating = true
+        val step = minOf(30L, 250L / rows.size)
+        val soft = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
+        rows.forEachIndexed { i, r -> r.animate().translationX(queueRows.width.toFloat()).alpha(0f).setStartDelay(i * step).setDuration(180).setInterpolator(soft).start() }
+        handler.postDelayed({ clearAnimating = false; clearQueueDone() }, (rows.size - 1) * step + 200)
+    }
+
+    private fun clearQueueDone() {
+        playbackQueue = if (currentIndex in tracks.indices) listOf(currentIndex) else emptyList()
+        playbackOrder = playbackQueue
+        // the live playlist must hold the same: otherwise the old tracks keep playing without being in the list
+        try {
+            player?.let { exo ->
+                val cur = exo.currentMediaItemIndex
+                if (cur in 0 until exo.mediaItemCount) {
+                    if (cur + 1 < exo.mediaItemCount) exo.removeMediaItems(cur + 1, exo.mediaItemCount)
+                    if (cur > 0) exo.removeMediaItems(0, cur)
+                }
+            }
+        } catch (e: Exception) { recordDiagnostic("QUEUE_CLEAR_PLAYLIST_FAILED", e) }
+        persistQueueState()
+        renderQueueRows()
+        Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
+    }
+
     private var queuePlayRow = -1   // child index of the playing row in the list
     private var queueHasNext = false
     private var queueSettledWant = -1   // the place the list was last sent to
@@ -4170,7 +4208,7 @@ class MainActivity : Activity() {
         queuePlayingMarks.clear()
         val queue = playbackQueue.filter { it in tracks.indices }
         val playingPos = playingQueuePos(queue)
-        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums page.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); queuePlayRow = -1; return }
+        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums page.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); queuePlayRow = -1; queueClearBtn?.visibility = View.INVISIBLE; return }
         for (position in queue.indices) {
             val trackIndex = queue[position]
             val track = tracks[trackIndex]
@@ -4215,6 +4253,7 @@ class MainActivity : Activity() {
         // like Simplified when the track changes (once per track change, not on pause / play); the layout listener of the list does the scrolling.
         queuePlayRow = playingPos
         queueHasNext = playingPos in 0 until queue.size - 1
+        queueClearBtn?.visibility = if (queue.size > 1) View.VISIBLE else View.INVISIBLE   // nothing to clear with one track
         queueRows.requestLayout()
         queueScroll.post { fitQueueScroll() }
         // the section gets its final size and the navigation bar inset a little later on a cold start (also after a mode change): settle again, then it is right without a tap
