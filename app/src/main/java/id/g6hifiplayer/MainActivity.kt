@@ -987,7 +987,7 @@ class MainActivity : Activity() {
             dp(10) + probeInfo.measuredHeight + probeStatus.measuredHeight + dp(2) + dp(14) + dp(40)
         } catch (_: Throwable) { dp(10 + 16 + 18 + 2 + 14 + 40) }
         val queueSpacer = View(this)
-        bottomDock.addView(queueSpacer, LinearLayout.LayoutParams(-1, oldInfoBlockPx - dp(CONTROLS_DOWN_DP) - dp(STAGE_EXTRA_DP)))   // Fusion II 27: what the controls moved down is taken from here, so the dock keeps its height
+        bottomDock.addView(queueSpacer, LinearLayout.LayoutParams(-1, (oldInfoBlockPx - dp(CONTROLS_DOWN_DP) - dp(STAGE_EXTRA_DP)).coerceAtLeast(0)))   // Fusion II 27: what the controls moved down is taken from here, so the dock keeps its height
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
         val stack = LinearLayout(this).apply {
@@ -1048,11 +1048,6 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) - dp(11), 0)
-            addView(queueTitleView, LinearLayout.LayoutParams(-2, -1))
-            // Fusion II 28: "x" right of the word Queue = clear the whole queue list (the playing track stays); the same x as the rows of each mode (Classic icon / Blur + Tint glyph) with its round ripple
-            val clearBtn = removeButton { clearQueueNow() }.apply { tintAction(this, ACTION_GREY); contentDescription = "Clear queue list"; visibility = View.INVISIBLE }
-            queueClearBtn = clearBtn
-            addView(clearBtn, LinearLayout.LayoutParams(dp(40), dp(QUEUE_HEADER_DP)).apply { leftMargin = -dp(6) })   // Fusion II 29: 10dp closer to the word (28: +4dp)
             addView(android.widget.Space(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
             addView(queueBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
             addView(albumBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
@@ -1062,21 +1057,42 @@ class MainActivity : Activity() {
         qs.addView(queueHeader, FrameLayout.LayoutParams(-1, -1))
         queueSection = qs
         playerPanel.addView(qs, FrameLayout.LayoutParams(-1, dp(QUEUE_HEADER_DP), Gravity.TOP))
-        playerPanel.addView(queueStage, FrameLayout.LayoutParams(-1, dp(120), Gravity.TOP))
+        playerPanel.addView(queueStage, FrameLayout.LayoutParams(-1, dp(STAGE_H_DP), Gravity.TOP))
+        // Fusion II 37: "Queue x" is ONE button under the queue picture (rounded background + ripple): tap = clear the queue list (the playing track stays), with a toast
+        val clearGlyph: View = if (UiIcons.classic) ImageView(this).apply {
+            setImageResource(R.drawable.ic_x); scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(8) + halfDp(), dp(11), dp(8) + halfDp(), dp(11)); setColorFilter(ACTION_GREY)
+        } else text("×", 22f, ACTION_GREY, true).apply { gravity = Gravity.CENTER }
+        val clearChip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(6), 0)
+            isClickable = true; isFocusable = true
+            contentDescription = "Clear queue list"
+            themed { background = RippleDrawable(rippleTint(0x30), shape(LINE, CHIP_H_DP / 2), null) }
+            setOnClickListener { onClearChip() }
+            addView(queueTitleView, LinearLayout.LayoutParams(-2, -1))
+            addView(clearGlyph, LinearLayout.LayoutParams(dp(28), -1))
+        }
+        queueClearBtn = clearChip
+        playerPanel.addView(clearChip, FrameLayout.LayoutParams(-2, dp(CHIP_H_DP), Gravity.TOP or Gravity.START).apply { leftMargin = dp(SEEK_SIDE_PAD_DP) - dp(14) })
         fun placeQueue() {
             val pw = playerPanel
             if (queueSpacer.height <= 0 || pw.height <= 0 || metaFrame.height <= 0) return
             var y = 0; var cur: View = queueSpacer
             while (cur !== pw) { y += cur.top; cur = cur.parent as? View ?: return }
-            val top = y + dp(22) - dp(CONTROLS_DOWN_DP)   // the header: as before, but the spacer moved down with progress + controls
+            val top = y + dp(22) - dp(CONTROLS_DOWN_DP) - dp(HEADER_UP_DP)   // the header: as before, but the spacer moved down with progress + controls
             val lp = qs.layoutParams as FrameLayout.LayoutParams
             if (lp.topMargin != top || lp.height != dp(QUEUE_HEADER_DP)) { lp.topMargin = top; lp.height = dp(QUEUE_HEADER_DP); lp.bottomMargin = 0; qs.layoutParams = lp }
             // the picture: from the top of the old title block, down to just above the progress labels
             var ym = 0; cur = metaFrame
             while (cur !== pw) { ym += cur.top; cur = cur.parent as? View ?: return }
-            val hs = metaFrame.height + dp(STAGE_EXTRA_DP)
+            val hs = dp(STAGE_H_DP)
             val ls = queueStage.layoutParams as FrameLayout.LayoutParams
             if (ls.topMargin != ym || ls.height != hs) { ls.topMargin = ym; ls.height = hs; queueStage.layoutParams = ls }
+            val lc = clearChip.layoutParams as FrameLayout.LayoutParams
+            val chipTop = ym + hs + dp(CHIP_GAP_UP_DP)
+            if (lc.topMargin != chipTop) { lc.topMargin = chipTop; clearChip.layoutParams = lc }
         }
         relayoutQueue = { placeQueue() }
         queueSpacer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> queueSpacer.post { placeQueue() } }
@@ -1965,6 +1981,7 @@ class MainActivity : Activity() {
         private var clearMs = -1f
         private var clearAnim: android.animation.ValueAnimator? = null
         private val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val fadePaint = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
         private val boldFace = Typeface.create("sans-serif", Typeface.BOLD)
         private val normalFace = Typeface.create("sans-serif", Typeface.NORMAL)
         private val dens get() = resources.displayMetrics.density
@@ -2056,6 +2073,7 @@ class MainActivity : Activity() {
                 return
             }
             val n = rows.size
+            val layer = canvas.saveLayer(0f, 0f, wd, ht, null)
             val pp = p
             val k = Math.floor(pp.toDouble()).toInt()
             val f = pp - k
@@ -2067,7 +2085,6 @@ class MainActivity : Activity() {
                 val h = rowH(wi)
                 var a = 1f
                 if (i == k && k >= 0 && f > 0f) a *= (1f - f)                  // the row that was playing slides up and fades
-                a *= ((ht - y) / h).coerceIn(0f, 1f)                            // the rows at the bottom fade out toward the progress bar
                 var dx = 0f
                 if (clearMs >= 0f && i > playing && playing >= 0) {
                     val t = ((clearMs - (i - playing - 1) * 30f) / 180f).coerceIn(0f, 1f)
@@ -2080,6 +2097,11 @@ class MainActivity : Activity() {
                 y += h
                 i++
             }
+            // Fusion II 37: the bottom of the picture fades out softly (the 3rd row is half in the fade)
+            val fade = dp(44).toFloat()
+            fadePaint.shader = android.graphics.LinearGradient(0f, ht - fade, 0f, ht, intArrayOf(0x00000000, 0x80000000.toInt(), -0x1000000), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, ht - fade, wd, ht, fadePaint)
+            canvas.restoreToCount(layer)
         }
     }
 
@@ -4196,6 +4218,10 @@ class MainActivity : Activity() {
 
     private var queueClearBtn: View? = null
     private var clearAnimating = false
+    private fun onClearChip() {
+        val n = playbackQueue.count { it in tracks.indices }
+        if (n <= 1) Toast.makeText(this, "Nothing to clear.", Toast.LENGTH_SHORT).show() else clearQueueNow()
+    }
     /** Fusion II 34: clear the queue list: the next rows slide out to the right one after the other, then the list is emptied; the playing track stays. */
     private fun clearQueueNow() {
         if (clearAnimating || !::queueStage.isInitialized) return
@@ -4244,7 +4270,6 @@ class MainActivity : Activity() {
         queueRowsSig = playbackQueue.hashCode() * 31 + tracks.size * 7 + currentIndex
         val queue = playbackQueue.filter { it in tracks.indices }
         val playingPos = playingQueuePos(queue)
-        queueClearBtn?.visibility = if (queue.size > 1) View.VISIBLE else View.INVISIBLE   // nothing to clear with one track
         val rows = queue.map { trackIndex ->
             val track = tracks[trackIndex]
             val fileType = track.uri.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..5 }?.uppercase(Locale.ROOT).orEmpty()
@@ -4999,7 +5024,11 @@ class MainActivity : Activity() {
         private const val INFO_UNDER_COVER_DP = 14   // Simplified Fusion: gap between the cover and the info line
         private const val INFO_BLOCK_DP = 22   // room taken from the cover for the info line (the extra 12dp lift of Fusion is not used any more, so the cover is only 10dp smaller than in Fusion)
         private const val QUEUE_HEADER_DP = 30
-        private const val STAGE_EXTRA_DP = 48   // Fusion II 34: how much taller the queue picture is than the old title block (progress + controls moved down by it)
+        private const val STAGE_EXTRA_DP = 72   // Fusion II 34: how much taller the queue picture is than the old title block (progress + controls moved down by it)
+        private const val STAGE_H_DP = 126        // Fusion II 37: height of the queue picture: the 3rd row is cut in half by the bottom fade
+        private const val CHIP_GAP_UP_DP = 8      // gap between the picture and the "Queue x" button
+        private const val CHIP_H_DP = 32
+        private const val HEADER_UP_DP = 14       // the icon row at the bottom: only 10dp lower than in 36 (progress + controls moved 24dp)
         private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
         private const val QUEUE_ROW_DP = 48
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
