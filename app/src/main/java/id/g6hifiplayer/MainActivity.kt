@@ -1096,7 +1096,7 @@ class MainActivity : Activity() {
             run {   // Fusion II 40: centred between the play icon and the icon row
                 var ty = 0; var tv: View = transport
                 while (tv !== pw) { ty += tv.top; tv = tv.parent as? View ?: return }
-                val playBottom = ty + transport.height / 2 + dp(16)
+                val playBottom = ty + transport.height / 2 + dp(16) + dp(15)   // II-41: progress + controls rose 15dp more, the covers stay
                 val cTop = (playBottom + top + dp(3) - dp(COVER_TRIO_DP)) / 2
                 val lr = coverRow.layoutParams as FrameLayout.LayoutParams
                 if (lr.topMargin != cTop || lr.bottomMargin != -dp(COVER_TRIO_DP)) { lr.topMargin = cTop; lr.bottomMargin = -dp(COVER_TRIO_DP); coverRow.layoutParams = lr }
@@ -5060,10 +5060,10 @@ class MainActivity : Activity() {
         private const val INFO_BLOCK_DP = 22   // room taken from the cover for the info line (the extra 12dp lift of Fusion is not used any more, so the cover is only 10dp smaller than in Fusion)
         private const val QUEUE_HEADER_DP = 30
         private const val STAGE_EXTRA_DP = 72   // Fusion II 34: how much taller the queue picture is than the old title block (progress + controls moved down by it)
-        private const val STAGE_H_DP = 126        // Fusion II 37: height of the queue picture: the 3rd row is cut in half by the bottom fade
+        private const val STAGE_H_DP = 111        // Fusion II 37: height of the queue picture: the 3rd row is cut in half by the bottom fade
         private const val CHIP_GAP_UP_DP = 8      // gap between the picture and the "Queue x" button
         private const val CHIP_H_DP = 32
-        private const val RAISE_DP = 28            // Fusion II 40: progress + controls this much higher (queue and the icon row stay)
+        private const val RAISE_DP = 43            // Fusion II 40: progress + controls this much higher (queue and the icon row stay)
         private const val COVER_TRIO_DP = 38       // Fusion II 40: size of the three small covers (a little bigger than the play icon)
         private const val HEADER_UP_DP = 14       // the icon row at the bottom: only 10dp lower than in 36 (progress + controls moved 24dp)
         private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
