@@ -249,7 +249,7 @@ class MainActivity : Activity() {
     private lateinit var songSearchInput: EditText
     private var songSearchQuery = ""
     private lateinit var settingsPanel: LinearLayout
-    private lateinit var queueRows: LinearLayout
+    private lateinit var queueStage: QueueStageView   // Fusion II 34: the queue picture at the place of the old title block
     private lateinit var queueMiniArt: ImageView
     private lateinit var queueMiniTitle: TextView
     private lateinit var queueMiniArtist: TextView
@@ -284,7 +284,6 @@ class MainActivity : Activity() {
     private var albumIconView: ImageView? = null
     private var queueTitleView: TextView? = null
     private var queueSection: EdgeCutLayout? = null
-    private lateinit var queueScroll: ScrollView
     private var coverBottomInPanel = 0   // Hifi Fusion II: bottom edge of the cover / CD in the Now Playing panel (the info line hangs under it)
     private var queueRowsSig = Int.MIN_VALUE
     private var pageScroll: ScrollView? = null
@@ -971,9 +970,10 @@ class MainActivity : Activity() {
             }
         }
         // Track details and transport controls stay together; diagnostics remain below the controls.
+        metaFrame.visibility = View.INVISIBLE   // Fusion II 34: the title block is gone (the playing track is the big first row of the queue picture); it only keeps its place for the layout
         bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
         // Build 2.7: even, slightly larger gaps: cover - title/artist - progress - controls - info.
-        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
+        bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) + dp(STAGE_EXTRA_DP) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
         bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) + dp(CONTROLS_DOWN_DP) })   // Fusion II 27: the controls sit 10dp lower, in the middle between the progress bar and the queue (all modes)
         // Hifi Fusion II: the room the two info lines and the theme / queue / album row had under the controls stays empty here (measured, so title, progress and controls do
@@ -987,7 +987,7 @@ class MainActivity : Activity() {
             dp(10) + probeInfo.measuredHeight + probeStatus.measuredHeight + dp(2) + dp(14) + dp(40)
         } catch (_: Throwable) { dp(10 + 16 + 18 + 2 + 14 + 40) }
         val queueSpacer = View(this)
-        bottomDock.addView(queueSpacer, LinearLayout.LayoutParams(-1, oldInfoBlockPx - dp(CONTROLS_DOWN_DP)))   // Fusion II 27: what the controls moved down is taken from here, so the dock keeps its height
+        bottomDock.addView(queueSpacer, LinearLayout.LayoutParams(-1, oldInfoBlockPx - dp(CONTROLS_DOWN_DP) - dp(STAGE_EXTRA_DP)))   // Fusion II 27: what the controls moved down is taken from here, so the dock keeps its height
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
         val stack = LinearLayout(this).apply {
@@ -1057,89 +1057,30 @@ class MainActivity : Activity() {
             addView(queueBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
             addView(albumBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
         }
-        // Any touch on the list is the user's own: the list is no longer put back at its place. (An OnTouchListener on the ScrollView never saw the DOWN of a touch that
-        // starts on a row, because the row takes it; dispatchTouchEvent sees every touch.)
-        queueScroll = object : ScrollView(this) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                // Fusion II 24: the list is measured WITH the final height of this view (the same pass), so its room is right at once, without a second pass or a timer
-                val qr = queueRows as? QueueRowsLayout
-                if (qr != null && View.MeasureSpec.getMode(heightMeasureSpec) == View.MeasureSpec.EXACTLY) {
-                    val sz = View.MeasureSpec.getSize(heightMeasureSpec)
-                    if (sz != qr.viewportH) { qr.viewportH = sz; qr.forceLayout() }
-                }
-                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-            }
-            // Fusion II 31: the list is only a picture of the next songs: it takes no touch at all (no scroll, no tap on a row, no x). It still moves by itself (glide to the playing track).
-            override fun dispatchTouchEvent(ev: MotionEvent): Boolean = false
-            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = false
-            override fun onTouchEvent(ev: MotionEvent): Boolean = false
-            override fun onGenericMotionEvent(event: MotionEvent): Boolean = false
-        }.apply {
-            clipToPadding = false
-            isFillViewport = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-            addView(queueRows, ViewGroup.LayoutParams(-1, -2))
-        }
-        // The place of the list is a plain function of the list (where the playing row is) and of the view (its height, the navigation bar): the playing track is
-        // just above the top cut. It is worked out here at every layout; when the place CHANGES (cold start / mode change, next track, tracks removed above it) the list
-        // glides there (Simplified: 700 ms, soft ease); as long as the place stays the same the list is left alone, so the user's scrolling is never undone, and
-        // whatever made the place wrong (late layout, inset, restart) is corrected by the next layout, with no timer or event that could be missed.
-        fitQueueScroll = {
-            val n = queueRows.childCount
-            val vp = queueScroll.height
-            val qr = queueRows as QueueRowsLayout
-            if (queueRows.paddingBottom != queueEndReservePx()) queueRows.setPadding(0, 0, 0, queueEndReservePx())   // the navigation bar inset arrived / changed: the layout that follows runs this again
-            else if (vp > 0 && qr.viewportH != vp) { qr.viewportH = vp; qr.requestLayout() }   // safety net: the list was measured with another height than the view has now
-            else if (n > 0 && vp > 0 && queueRows.getChildAt(0).height > 0) {
-                val play = if (queuePlayRow in 0 until n) queueRows.getChildAt(queuePlayRow) else null
-                val want = if (play == null) 0 else play.top + (if (queueHasNext) play.height else 0)
-                queueLastWant = want
-                // Fusion II 33: the slide (glide) to the place is back (700 ms, Simplified ease); the user cannot move the list, so it only runs when the place changes
-                val running = queueGlide?.isRunning == true
-                if (want != queueSettledWant && !(running && queueGlideTarget == want)) {
-                    val from = queueScroll.scrollY
-                    queueGlide?.cancel()
-                    if (Math.abs(from - want) <= dp(4)) { queueScroll.scrollTo(0, want); queueSettledWant = want }
-                    else {
-                        recordDiagnostic("QUEUE_GLIDE from=$from to=$want vp=$vp listH=${queueRows.height} range=${queueRows.height - vp} rows=$n inset=$bottomInsetPx")
-                        queueSettledWant = want
-                        queueGlideTarget = want
-                        queueGlide = android.animation.ValueAnimator.ofInt(from, want).apply {
-                            duration = 700L
-                            interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
-                            addUpdateListener { queueScroll.scrollTo(0, it.animatedValue as Int) }
-                            start()
-                        }
-                    }
-                }
-            }
-        }
-        // the fit runs when the rows change AND when the list view itself changes size (the section gets its final height one pass later; a stale height left the end of the list wrong)
-        queueRows.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitQueueScroll() }
-        queueScroll.addOnLayoutChangeListener { _, l, t0, r, b, ol, ot, or0, ob -> if (b - t0 != ob - ot || r - l != or0 - ol) fitQueueScroll() }
+        // Fusion II 34: the queue header (Queue, x, list icon, album icon) is a section of its own at the bottom; the list itself is the queue picture at the place of the old title block.
         val qs = EdgeCutLayout(this).apply { clipChildren = false; clipToPadding = false }
-        qs.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(queueHeader, LinearLayout.LayoutParams(-1, dp(QUEUE_HEADER_DP)))
-            addView(queueScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        }, FrameLayout.LayoutParams(-1, -1))
+        qs.addView(queueHeader, FrameLayout.LayoutParams(-1, -1))
         queueSection = qs
-        playerPanel.addView(qs, FrameLayout.LayoutParams(-1, dp(200), Gravity.TOP))
+        playerPanel.addView(qs, FrameLayout.LayoutParams(-1, dp(QUEUE_HEADER_DP), Gravity.TOP))
+        playerPanel.addView(queueStage, FrameLayout.LayoutParams(-1, dp(120), Gravity.TOP))
         fun placeQueue() {
             val pw = playerPanel
-            if (queueSpacer.height <= 0 || pw.height <= 0) return
+            if (queueSpacer.height <= 0 || pw.height <= 0 || metaFrame.height <= 0) return
             var y = 0; var cur: View = queueSpacer
             while (cur !== pw) { y += cur.top; cur = cur.parent as? View ?: return }
-            val top = y + dp(22) - dp(CONTROLS_DOWN_DP)   // Fusion II 27: the spacer itself moved down with the controls, the queue stays where it was; Fusion II 26: another 10dp lower (25: dp(12), 24: dp(2)); the whole queue section (a smaller area that is touched less by mistake); was dp(2): the old info line started 10dp under the controls; the list starts 8dp higher so the gaps above and below the controls are even
-            val h = (pw.height - top + bottomInsetPx).coerceAtLeast(dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 24))
+            val top = y + dp(22) - dp(CONTROLS_DOWN_DP)   // the header: as before, but the spacer moved down with progress + controls
             val lp = qs.layoutParams as FrameLayout.LayoutParams
-            // the section hangs out under the panel by the navigation bar height; the negative bottom margin keeps it from making the panel taller (it grew without end otherwise)
-            if (lp.topMargin != top || lp.height != h || lp.bottomMargin != -bottomInsetPx) { lp.topMargin = top; lp.height = h; lp.bottomMargin = -bottomInsetPx; qs.layoutParams = lp }
-            qs.configureFade(true, h - dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 4), 0)   // header and the first row stay whole; the rest fades out down to the bottom edge
+            if (lp.topMargin != top || lp.height != dp(QUEUE_HEADER_DP)) { lp.topMargin = top; lp.height = dp(QUEUE_HEADER_DP); lp.bottomMargin = 0; qs.layoutParams = lp }
+            // the picture: from the top of the old title block, down to just above the progress labels
+            var ym = 0; cur = metaFrame
+            while (cur !== pw) { ym += cur.top; cur = cur.parent as? View ?: return }
+            val hs = metaFrame.height + dp(STAGE_EXTRA_DP)
+            val ls = queueStage.layoutParams as FrameLayout.LayoutParams
+            if (ls.topMargin != ym || ls.height != hs) { ls.topMargin = ym; ls.height = hs; queueStage.layoutParams = ls }
         }
-        relayoutQueue = { placeQueue(); fitQueueScroll() }
+        relayoutQueue = { placeQueue() }
         queueSpacer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> queueSpacer.post { placeQueue() } }
+        metaFrame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> metaFrame.post { placeQueue() } }
         playerPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> playerPanel.post { placeQueue() } }
         // Hifi 2.61 (as 2.59): Classic: rounded square cover in colour in the free space between the header and the info block. The info block
         // is bottom anchored and not touched, so title, progress and controls stay where they are; the cover only takes the room that is left.
@@ -2007,34 +1948,153 @@ class MainActivity : Activity() {
         songsPanel.addView(heading)
     }
 
+    private class QueueStageRow(val title: String, val info: String, val artist: String, val album: String)
+
     /**
-     * Hifi Fusion II 24: the list of the queue rows. Its HEIGHT is worked out in one place, while it is measured, from the rows themselves:
-     * the list is at least as high as "place of the playing track + height of the view", so the list can always be scrolled to its place (the playing row
-     * just above the top cut, see fitQueueScroll), and at least as high as the rows + the end reserve (the last track rests above the navigation bar).
-     * Nothing is set afterwards (no padding that has to be refitted, no timer): a late inset, a later size of the view or a new row set simply measure again.
+     * Hifi Fusion II 34: the queue as ONE picture at the place of the old title block. The playing track is the big first row (title / artist / album, as big as the
+     * old title block), the next tracks follow directly under it, small, fading out toward the progress bar. The picture takes no touch. When the playing track
+     * changes, p moves (700 ms, Simplified ease): the row that was playing shrinks and slides up out of the picture, the next row grows into the big place.
+     * Blur: left, level with the word Queue; Tint / White / Black: centred.
      */
-    private inner class QueueRowsLayout(context: Context) : LinearLayout(context) {
-        var viewportH = 0
-        init { orientation = LinearLayout.VERTICAL }
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-            var want = 0
-            if (queuePlayRow in 0 until childCount) {
-                val upTo = queuePlayRow + (if (queueHasNext) 1 else 0)
-                for (i in 0 until minOf(upTo, childCount)) {
-                    val c = getChildAt(i)
-                    val lp = c.layoutParams as? ViewGroup.MarginLayoutParams
-                    want += c.measuredHeight + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
-                }
+    private inner class QueueStageView(context: Context) : View(context) {
+        private var rows: List<QueueStageRow> = emptyList()
+        private var p = 0f              // the row that is "playing" in the picture (a fraction while it glides)
+        private var playing = -1
+        private var glide: android.animation.ValueAnimator? = null
+        private var glideGoal = Float.NaN
+        private var clearMs = -1f
+        private var clearAnim: android.animation.ValueAnimator? = null
+        private val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val boldFace = Typeface.create("sans-serif", Typeface.BOLD)
+        private val normalFace = Typeface.create("sans-serif", Typeface.NORMAL)
+        private val dens get() = resources.displayMetrics.density
+        private val spx get() = resources.displayMetrics.scaledDensity
+
+        init { isClickable = false; isFocusable = false }
+        override fun onTouchEvent(event: MotionEvent): Boolean = false
+
+        fun setData(newRows: List<QueueStageRow>, newPlaying: Int, snap: Boolean) {
+            rows = newRows
+            playing = newPlaying
+            val goal = if (newPlaying < 0) -1f else newPlaying.toFloat()
+            if (snap || newPlaying < 0) { glide?.cancel(); glideGoal = goal; p = goal; invalidate(); return }
+            if (glide?.isRunning == true && glideGoal == goal) { invalidate(); return }
+            if (p == goal) { glideGoal = goal; invalidate(); return }
+            val from = p.coerceIn(0f, (newRows.size - 1).coerceAtLeast(0).toFloat())
+            glide?.cancel()
+            glideGoal = goal
+            glide = android.animation.ValueAnimator.ofFloat(from, goal).apply {
+                duration = 700L
+                interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
+                addUpdateListener { p = it.animatedValue as Float; invalidate() }
+                start()
             }
-            setMeasuredDimension(measuredWidth, maxOf(measuredHeight, want + viewportH))
+        }
+
+        /** the rows after the playing one slide out to the right, one after the other; then [done] */
+        fun playClear(done: () -> Unit) {
+            val after = rows.size - 1 - playing
+            if (playing < 0 || after <= 0) { done(); return }
+            val shown = minOf(after, 6)
+            val total = (shown - 1) * 30f + 180f
+            clearAnim?.cancel()
+            clearAnim = android.animation.ValueAnimator.ofFloat(0f, total).apply {
+                duration = total.toLong() + 20L
+                interpolator = android.view.animation.LinearInterpolator()
+                addUpdateListener { clearMs = it.animatedValue as Float; invalidate() }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) { clearMs = -1f; done() }
+                })
+                start()
+            }
+        }
+
+        private fun lineH(bold: Boolean, sizeSp: Float): Float {
+            paint.typeface = if (bold) boldFace else normalFace
+            paint.textSize = sizeSp * spx
+            val fm = paint.fontMetrics
+            return fm.descent - fm.ascent
+        }
+
+        /** height of a row: w = 0 small (next track), w = 1 big (playing track) */
+        private fun rowH(w: Float): Float {
+            val d = dens
+            return (5f - 3f * w) * d + lineH(true, 13f + 6f * w) + (1f + 2f * w) * d + lineH(false, 11f + 4f * w) + w * (2f * d + lineH(false, 13f)) + (5f - 2f * w) * d
+        }
+
+        private fun put(c: android.graphics.Canvas, str: String, x: Float, base: Float, avail: Float, color: Int, a: Float) {
+            if (a <= 0.01f || str.isEmpty()) return
+            paint.textAlign = if (UiMode.classic) android.graphics.Paint.Align.CENTER else android.graphics.Paint.Align.LEFT
+            paint.color = color
+            paint.alpha = (Color.alpha(color) * a.coerceIn(0f, 1f)).toInt()
+            val t = android.text.TextUtils.ellipsize(str, paint, avail, android.text.TextUtils.TruncateAt.END)
+            c.drawText(t, 0, t.length, x, base, paint)
+        }
+
+        private fun drawRow(c: android.graphics.Canvas, r: QueueStageRow, y: Float, w: Float, x: Float, avail: Float, a: Float) {
+            val d = dens
+            var cy = y + (5f - 3f * w) * d
+            paint.typeface = boldFace; paint.textSize = (13f + 6f * w) * spx
+            var fm = paint.fontMetrics
+            put(c, r.title, x, cy - fm.ascent, avail, WHITE, a)
+            cy += (fm.descent - fm.ascent) + (1f + 2f * w) * d
+            paint.typeface = normalFace; paint.textSize = (11f + 4f * w) * spx
+            fm = paint.fontMetrics
+            val base2 = cy - fm.ascent
+            if (w < 0.98f) put(c, r.info, x, base2, avail, MUTED, a * (1f - w))   // small: format • year • artist
+            if (w > 0.02f) put(c, r.artist, x, base2, avail, MUTED, a * w)        // big: the artist, as the old title block
+            cy += (fm.descent - fm.ascent)
+            if (w > 0.02f) {
+                cy += 2f * d * w
+                paint.textSize = 13f * spx
+                fm = paint.fontMetrics
+                put(c, r.album, x, cy - fm.ascent, avail, MUTED, a * w * w)           // big: the album
+            }
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val wd = width.toFloat(); val ht = height.toFloat()
+            val d = dens
+            val side = dp(SEEK_SIDE_PAD_DP).toFloat()
+            val avail = wd - 2f * side
+            val x = if (UiMode.classic) wd / 2f else side
+            if (rows.isEmpty()) {
+                paint.typeface = normalFace; paint.textSize = 13f * spx
+                put(canvas, "The queue is empty. Add an album from the Albums page.", x, 8f * d - paint.fontMetrics.ascent, avail, MUTED, 1f)
+                return
+            }
+            val n = rows.size
+            val pp = p
+            val k = Math.floor(pp.toDouble()).toInt()
+            val f = pp - k
+            var i = maxOf(k, 0)
+            fun weight(j: Int) = maxOf(0f, 1f - Math.abs(j - pp))
+            var y = if (k >= 0) -f * rowH(weight(k)) else 0f
+            while (i < n && y < ht) {
+                val wi = weight(i)
+                val h = rowH(wi)
+                var a = 1f
+                if (i == k && k >= 0 && f > 0f) a *= (1f - f)                  // the row that was playing slides up and fades
+                a *= ((ht - y) / h).coerceIn(0f, 1f)                            // the rows at the bottom fade out toward the progress bar
+                var dx = 0f
+                if (clearMs >= 0f && i > playing && playing >= 0) {
+                    val t = ((clearMs - (i - playing - 1) * 30f) / 180f).coerceIn(0f, 1f)
+                    val e = 1f - (1f - t) * (1f - t)
+                    dx = e * wd; a *= (1f - e)
+                }
+                canvas.save(); canvas.translate(dx, 0f)
+                drawRow(canvas, rows[i], y, wi, x, avail, a)
+                canvas.restore()
+                y += h
+                i++
+            }
         }
     }
 
     /** Hifi Fusion II: the (empty) list of the queue rows; it lives in the queue section at the bottom of Now Playing (see makePlayerPanel). */
     private fun makeQueueRows() {
         queueRowsSig = Int.MIN_VALUE
-        queueRows = QueueRowsLayout(this).apply { setPadding(0, 0, 0, queueEndReservePx()) }   // Fusion II 24: the room under the last row is the end reserve only; the room needed for the place of the list is added while measuring
+        queueStage = QueueStageView(this)
     }
 
     /** Hifi 1.38: builds the Album mini player (one unit with the Album tab). */
@@ -2275,7 +2335,7 @@ class MainActivity : Activity() {
             // playTrackAt makes the visible queue equal to the play order; put back what the user had
             // (for example an emptied queue, or queued albums shown while the order is shorter).
             playbackQueue = savedQueue.queue
-            if (::queueRows.isInitialized) renderQueueRows()
+            if (::queueStage.isInitialized) renderQueueRows()
             persistQueueState()
             return
         }
@@ -3017,7 +3077,7 @@ class MainActivity : Activity() {
             playbackOrder = inPlayer + toAdd
             if (!queuedByUser) playbackQueue = playbackOrder.toList()
             persistQueueState()
-            if (::queueRows.isInitialized) renderQueueRows()
+            if (::queueStage.isInitialized) renderQueueRows()
             recordDiagnostic("AUTO_NEXT_ALBUM_QUEUED album=" + tracks[toAdd.first()].album + " tracks=" + toAdd.size + " userQueued=" + queuedByUser + " playlist=" + playbackOrder.size)
             return count
         } catch (e: Exception) {
@@ -3036,7 +3096,7 @@ class MainActivity : Activity() {
                 playbackOrder = inPlayer
                 playbackQueue = inPlayer.toList()
                 persistQueueState()
-                if (::queueRows.isInitialized) renderQueueRows()
+                if (::queueStage.isInitialized) renderQueueRows()
                 recordDiagnostic("QUEUE_RESYNC_FROM_PLAYER size=" + inPlayer.size)
                 true
             }
@@ -3071,7 +3131,7 @@ class MainActivity : Activity() {
                     DirectOutputState.expected = null    // Hifi 1.24: the MD5 of this track is set again once its header was read
                     showMetadata(activeTrack.uri, activeTrack)
                     loadArtwork(activeTrack)
-                    if (::queueRows.isInitialized) renderQueueRows()
+                    if (::queueStage.isInitialized) renderQueueRows()
                     recordDiagnostic("GAPLESS_MEDIA_ITEM_TRANSITION index=" + currentIndex + " playlistIndex=" + itemPosition + " reason=" + reason)
                     ensureNextAlbumQueued(exo) // Build 3.23: last track of the playlist -> line up the next album
                     if (exo.playbackState == Player.STATE_READY) {
@@ -3190,7 +3250,7 @@ class MainActivity : Activity() {
         persistQueueState()
         currentIndex = index
         notificationDismissed = false
-        if (::queueRows.isInitialized) renderQueueRows()
+        if (::queueStage.isInitialized) renderQueueRows()
         val track = tracks[index]
         pendingAutoplay = autoplay
         prepared = false
@@ -4071,7 +4131,6 @@ class MainActivity : Activity() {
         applySystemBars()
         if (which != "player" && tabsPaletteDirty) retintPages() else if (which != "player" && playerRetintPending) retintPages(2)
         playerPanel.visibility = if (which == "player") View.VISIBLE else View.GONE
-        if (which == "player") queueScroll.post { fitQueueScroll() }   // back on Now Playing: the place is checked again
         playerCoverView?.visibility = if (which == "player") View.VISIBLE else View.GONE
         libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         queueMiniHost?.visibility = if (which == "library") View.VISIBLE else View.GONE   // the mini player only lives on Album
@@ -4145,17 +4204,11 @@ class MainActivity : Activity() {
 
     private var queueClearBtn: View? = null
     private var clearAnimating = false
-    /** Fusion II 28: clear the queue list: every row slides out to the right one after the other, then the list is emptied; the playing track stays. */
+    /** Fusion II 34: clear the queue list: the next rows slide out to the right one after the other, then the list is emptied; the playing track stays. */
     private fun clearQueueNow() {
-        if (clearAnimating || !::queueRows.isInitialized) return
-        val playingRow = queuePlayRow
-        val rows = (0 until queueRows.childCount).filter { it != playingRow }.map { queueRows.getChildAt(it) }
-        if (rows.isEmpty()) return
+        if (clearAnimating || !::queueStage.isInitialized) return
         clearAnimating = true
-        val step = minOf(30L, 250L / rows.size)
-        val soft = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
-        rows.forEachIndexed { i, r -> r.animate().translationX(queueRows.width.toFloat()).alpha(0f).setStartDelay(i * step).setDuration(180).setInterpolator(soft).start() }
-        handler.postDelayed({ clearAnimating = false; clearQueueDone() }, (rows.size - 1) * step + 200)
+        queueStage.playClear { clearAnimating = false; clearQueueDone() }
     }
 
     private fun clearQueueDone() {
@@ -4172,19 +4225,10 @@ class MainActivity : Activity() {
             }
         } catch (e: Exception) { recordDiagnostic("QUEUE_CLEAR_PLAYLIST_FAILED", e) }
         persistQueueState()
-        renderQueueRows()
+        renderQueueRows(snap = true)
         Toast.makeText(this, "Queue cleared.", Toast.LENGTH_SHORT).show()
     }
 
-    private var queuePlayRow = -1   // child index of the playing row in the list
-    private var queueHasNext = false
-    private var queueSettledWant = -1   // the place the list was last sent to
-    private var queueLastWant = -1
-    private var queueGlideTarget = -1
-    private var queueGlide: android.animation.ValueAnimator? = null
-    /** room under the last track: the navigation bar and a small gap over it; the list goes no further */
-    private fun queueEndReservePx() = bottomInsetPx + dp(12)
-    private var fitQueueScroll: () -> Unit = { }
     private var relayoutQueue: () -> Unit = { }
 
     /** Hifi Fusion II: position of the playing track in the queue (the k-th occurrence when a track is queued twice), -1 when it is not in it. */
@@ -4202,55 +4246,20 @@ class MainActivity : Activity() {
     }
 
     /** Hifi Fusion II: the whole queue; the playing track sits just above the top cut (the title above already shows it); a new track makes the list glide up (Simplified). */
-    private fun renderQueueRows() {
-        if (!::queueRows.isInitialized) return
+    private fun renderQueueRows(snap: Boolean = false) {
+        if (!::queueStage.isInitialized) return
         updateQueueMiniPlayer()
         queueRowsSig = playbackQueue.hashCode() * 31 + tracks.size * 7 + currentIndex
-        queueRows.removeAllViews()
-        queuePlayingMarks.clear()
         val queue = playbackQueue.filter { it in tracks.indices }
         val playingPos = playingQueuePos(queue)
-        if (queue.isEmpty()) { queueRows.addView(text("The queue is empty. Add an album from the Albums page.", 13f, MUTED, false).apply { setPadding(dp(SEEK_SIDE_PAD_DP), dp(8), dp(SEEK_SIDE_PAD_DP), 0) }); queuePlayRow = -1; queueClearBtn?.visibility = View.INVISIBLE; return }
-        for (position in queue.indices) {
-            val trackIndex = queue[position]
+        queueClearBtn?.visibility = if (queue.size > 1) View.VISIBLE else View.INVISIBLE   // nothing to clear with one track
+        val rows = queue.map { trackIndex ->
             val track = tracks[trackIndex]
-            // Fusion II 32/33: the rows are a picture only (no number, no x, no touch, no playing marks). Blur: left, level with the word Queue; Tint / White / Black: centred.
-            val centred = UiMode.classic
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = if (centred) Gravity.CENTER else Gravity.CENTER_VERTICAL
-                setPadding(0, dp(5), 0, dp(5))
-            }
-            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = if (centred) Gravity.CENTER_HORIZONTAL else Gravity.START }
-            val titleView = text(track.title, 13f, WHITE, true).apply {
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = if (centred) Gravity.CENTER_HORIZONTAL else Gravity.START
-            }
-            details.addView(titleView, LinearLayout.LayoutParams(-1, -2))
             val fileType = track.uri.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..5 }?.uppercase(Locale.ROOT).orEmpty()
             val parts = listOf(formatRate(fileType, track.sampleRate), track.year.orEmpty(), track.artist).filter { it.isNotBlank() }
-            if (parts.isNotEmpty()) {
-                details.addView(text(parts.joinToString(" • "), 11f, MUTED, false).apply {
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    gravity = if (centred) Gravity.CENTER_HORIZONTAL else Gravity.START
-                }, LinearLayout.LayoutParams(-1, -2))
-            }
-            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-            queueRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(SEEK_SIDE_PAD_DP); rightMargin = dp(SEEK_SIDE_PAD_DP) })   // the same side gap as the word Queue
-            // Fusion II 33: no playing marks in the queue list (no bars, no rounded highlight, no accent colour): only text
+            QueueStageRow(track.title, parts.joinToString(" • "), track.artist.orEmpty(), track.album.orEmpty())
         }
-        updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
-        // The playing track sits just above the top cut of the list (the whole queue stays in the list; scroll up to see the tracks before). The list glides there
-        // like Simplified when the track changes (once per track change, not on pause / play); the layout listener of the list does the scrolling.
-        queuePlayRow = playingPos
-        queueHasNext = playingPos in 0 until queue.size - 1
-        queueClearBtn?.visibility = if (queue.size > 1) View.VISIBLE else View.INVISIBLE   // nothing to clear with one track
-        queueRows.requestLayout()
-        queueScroll.post { fitQueueScroll() }
-        // the section gets its final size and the navigation bar inset a little later on a cold start (also after a mode change): settle again, then it is right without a tap
-        for (delay in longArrayOf(150L, 450L, 1000L)) handler.postDelayed({ fitQueueScroll() }, delay)
+        queueStage.setData(rows, playingPos, snap)
     }
 
     /**
@@ -4998,6 +5007,7 @@ class MainActivity : Activity() {
         private const val INFO_UNDER_COVER_DP = 14   // Simplified Fusion: gap between the cover and the info line
         private const val INFO_BLOCK_DP = 22   // room taken from the cover for the info line (the extra 12dp lift of Fusion is not used any more, so the cover is only 10dp smaller than in Fusion)
         private const val QUEUE_HEADER_DP = 30
+        private const val STAGE_EXTRA_DP = 48   // Fusion II 34: how much taller the queue picture is than the old title block (progress + controls moved down by it)
         private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
         private const val QUEUE_ROW_DP = 48
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
