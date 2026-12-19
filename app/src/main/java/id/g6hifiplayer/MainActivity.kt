@@ -1047,7 +1047,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(SEEK_SIDE_PAD_DP), 0, dp(SEEK_SIDE_PAD_DP) - dp(11), 0)
             addView(android.widget.Space(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
-            addView(queueBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
             addView(albumBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
         }
         // Fusion II 34: the queue header (Queue, x, list icon, album icon) is a section of its own at the bottom; the list itself is the queue picture at the place of the old title block.
@@ -4165,7 +4164,7 @@ class MainActivity : Activity() {
         val previousPage = currentPage
         currentPage = which
         if (::headerTitle.isInitialized) headerTitle.text = ""   // Hifi 1.51: no "Now Playing" title on Now Playing (the icons stay)
-        headerGear?.visibility = View.GONE   // Hifi 2.73 classic 60: the gear (MD5 log) is hidden for now
+        headerGear?.visibility = if (which == "player") View.VISIBLE else View.GONE   // Fusion II 45: the three dots (Setting) belong to Now Playing only
         updateHeaderHeight()
         updateHeaderBack()
         if (which == "library" && previousPage != "library") restoreListScroll()
@@ -4245,6 +4244,8 @@ class MainActivity : Activity() {
     }
 
     private var queueClearBtn: View? = null
+    private var suggestKey = ""
+    private var suggestTracks: List<Int> = emptyList()
     private val queueCoverViews = ArrayList<ImageView>()   // Fusion II 40: the three small covers under the controls
     private var clearAnimating = false
     private fun onClearChip() {
@@ -4306,14 +4307,18 @@ class MainActivity : Activity() {
             QueueStageRow(track.title, parts.joinToString(" • "), track.artist.orEmpty(), track.album.orEmpty())
         }
         queueStage.setData(rows, playingPos, snap)
-        // Fusion II 40: covers = playing track, next in the queue, then the one after it (when the queue ends: the library order, as the player goes on by itself)
+        // Fusion II 45: the three small covers = suggestions of OTHER albums (never the playing album); stable for one album, different for the next
         run {
-            val order = ArrayList<Int>()
-            if (currentIndex in tracks.indices) order.add(currentIndex)
-            if (playingPos >= 0) for (k in playingPos + 1 until queue.size) { if (order.size >= 3) break; order.add(queue[k]) }
-            while (order.size in 1..2 && tracks.size > 1) order.add(((order.last() + 1) % tracks.size))
+            val curFolder = tracks.getOrNull(currentIndex)?.folder
+            val key = (curFolder ?: "") + "|" + tracks.size
+            if (key != suggestKey) {
+                suggestKey = key
+                val firstOf = LinkedHashMap<String, Int>()
+                for ((i, t) in tracks.withIndex()) if (!firstOf.containsKey(t.folder)) firstOf[t.folder] = i
+                suggestTracks = firstOf.filterKeys { it != curFolder }.values.toList().shuffled(java.util.Random((curFolder ?: "").hashCode().toLong())).take(3)
+            }
             for ((i, iv) in queueCoverViews.withIndex()) {
-                val ti = order.getOrNull(i)
+                val ti = suggestTracks.getOrNull(i)
                 if (ti != null && ti in tracks.indices) { iv.visibility = View.VISIBLE; loadArtworkInto(iv, tracks[ti]) } else { iv.setImageDrawable(null); iv.visibility = View.INVISIBLE }
             }
         }
@@ -4632,20 +4637,17 @@ class MainActivity : Activity() {
         titleRow.addView(scanBox, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
         bar.addView(titleRow, FrameLayout.LayoutParams(-1, dp(HEADER_H_DP), Gravity.START or Gravity.TOP).apply { rightMargin = dp(HEADER_H_DP) + dp(8) })
         val gear = ImageView(this).apply {
-            setImageResource(UiIcons.pick(R.drawable.ic_gear))   // Hifi 2.19: his own gear icon (alpha mask, tinted)
-            contentDescription = "Settings"
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(12), dp(12), dp(12), dp(12))   // Hifi 2.20: a little smaller (was 10dp)
-            themed {
-                imageTintList = ColorStateList.valueOf(ICON_SOFT)
-                background = RippleDrawable(rippleTint(0x30), null, shape(Color.WHITE, 15))
-            }
+            setImageResource(UiIcons.pick(R.drawable.ic_more_vert))   // Fusion II 45: Setting = the three dots of Simplified Fusion (round for Blur / Tint, square for the Classic looks), top right of Now Playing
+            contentDescription = "Setting"
+            scaleType = ImageView.ScaleType.CENTER
+            themed { imageTintList = ColorStateList.valueOf(WHITE) }
+            circleRipple()
             isClickable = true; isFocusable = true
-            setOnClickListener { openSettingsWindow() }
+            setOnClickListener { openSettingsWindow(this) }
             visibility = View.GONE
         }
         headerGear = gear
-        bar.addView(gear, FrameLayout.LayoutParams(dp(HEADER_H_DP), dp(HEADER_H_DP), Gravity.END or Gravity.TOP).apply { rightMargin = dp(8) })
+        bar.addView(gear, FrameLayout.LayoutParams(dp(40), dp(HEADER_H_DP), Gravity.END or Gravity.TOP).apply { rightMargin = dp(SEEK_SIDE_PAD_DP) - dp(19) })   // the three marks end on the 20dp side gap of the player
         return bar
     }
 
