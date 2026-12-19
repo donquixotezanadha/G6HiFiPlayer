@@ -1124,7 +1124,7 @@ class MainActivity : Activity() {
             if (queueSpacer.height <= 0 || pw.height <= 0) return
             var y = 0; var cur: View = queueSpacer
             while (cur !== pw) { y += cur.top; cur = cur.parent as? View ?: return }
-            val top = y + dp(2)   // the old info line started 10dp under the controls; the list starts 8dp higher so the gaps above and below the controls are even
+            val top = y + dp(12)   // Fusion II 25: the whole queue section 10dp lower (a smaller area that is touched less by mistake); was dp(2): the old info line started 10dp under the controls; the list starts 8dp higher so the gaps above and below the controls are even
             val h = (pw.height - top + bottomInsetPx).coerceAtLeast(dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 24))
             val lp = qs.layoutParams as FrameLayout.LayoutParams
             // the section hangs out under the panel by the navigation bar height; the negative bottom margin keeps it from making the panel taller (it grew without end otherwise)
