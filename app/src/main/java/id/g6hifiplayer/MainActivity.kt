@@ -975,7 +975,7 @@ class MainActivity : Activity() {
         // Build 2.7: even, slightly larger gaps: cover - title/artist - progress - controls - info.
         bottomDock.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(PROGRESS_TOP_GAP_DP) + dp(META_RAISE_DP) - dp(4) })   // Hifi 1.50: extra gap = title block rides up, progress and below stay
         bottomDock.addView(seek, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(1) })   // Hifi 1.51: time labels 4dp higher above the bar (title block, bar and below unchanged)
-        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) })
+        bottomDock.addView(transport, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(DOCK_GAP_DP - 2) + dp(CONTROLS_DOWN_DP) })   // Fusion II 27: the controls sit 10dp lower, in the middle between the progress bar and the queue (all modes)
         // Hifi Fusion II: the room the two info lines and the theme / queue / album row had under the controls stays empty here (measured, so title, progress and controls do
         // not move); the queue section of the page (header + list) is drawn over it and runs on down to the bottom of the screen, see queueSection below.
         val probeInfo = text("X", 10f, MUTED, false).apply { isSingleLine = true; setPadding(0, dp(2), 0, 0) }
@@ -987,7 +987,7 @@ class MainActivity : Activity() {
             dp(10) + probeInfo.measuredHeight + probeStatus.measuredHeight + dp(2) + dp(14) + dp(40)
         } catch (_: Throwable) { dp(10 + 16 + 18 + 2 + 14 + 40) }
         val queueSpacer = View(this)
-        bottomDock.addView(queueSpacer, LinearLayout.LayoutParams(-1, oldInfoBlockPx))
+        bottomDock.addView(queueSpacer, LinearLayout.LayoutParams(-1, oldInfoBlockPx - dp(CONTROLS_DOWN_DP)))   // Fusion II 27: what the controls moved down is taken from here, so the dock keeps its height
 
         // Hifi 1.43: no album art box: the cover is the clear top of the page backdrop (see NowPlayingCoverView); only the controls column is left.
         val stack = LinearLayout(this).apply {
@@ -1124,7 +1124,7 @@ class MainActivity : Activity() {
             if (queueSpacer.height <= 0 || pw.height <= 0) return
             var y = 0; var cur: View = queueSpacer
             while (cur !== pw) { y += cur.top; cur = cur.parent as? View ?: return }
-            val top = y + dp(22)   // Fusion II 26: another 10dp lower (25: dp(12), 24: dp(2)); the whole queue section (a smaller area that is touched less by mistake); was dp(2): the old info line started 10dp under the controls; the list starts 8dp higher so the gaps above and below the controls are even
+            val top = y + dp(22) - dp(CONTROLS_DOWN_DP)   // Fusion II 27: the spacer itself moved down with the controls, the queue stays where it was; Fusion II 26: another 10dp lower (25: dp(12), 24: dp(2)); the whole queue section (a smaller area that is touched less by mistake); was dp(2): the old info line started 10dp under the controls; the list starts 8dp higher so the gaps above and below the controls are even
             val h = (pw.height - top + bottomInsetPx).coerceAtLeast(dp(QUEUE_HEADER_DP + QUEUE_ROW_DP + 24))
             val lp = qs.layoutParams as FrameLayout.LayoutParams
             // the section hangs out under the panel by the navigation bar height; the negative bottom margin keeps it from making the panel taller (it grew without end otherwise)
@@ -4966,6 +4966,7 @@ class MainActivity : Activity() {
         private const val INFO_UNDER_COVER_DP = 14   // Simplified Fusion: gap between the cover and the info line
         private const val INFO_BLOCK_DP = 22   // room taken from the cover for the info line (the extra 12dp lift of Fusion is not used any more, so the cover is only 10dp smaller than in Fusion)
         private const val QUEUE_HEADER_DP = 30
+        private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
         private const val QUEUE_ROW_DP = 48
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
         private const val DOCK_SIDE_PAD_DP = 30   // transport buttons and info lines keep their old 30dp so they do not move
