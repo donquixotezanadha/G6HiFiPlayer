@@ -2019,7 +2019,7 @@ class MainActivity : Activity() {
         /** height of a row: w = 0 small (next track), w = 1 big (playing track) */
         private fun rowH(w: Float): Float {
             val d = dens
-            return (5f - 3f * w) * d + lineH(true, 13f + 6f * w) + (1f + 2f * w) * d + lineH(false, 11f + 4f * w) + (5f - 2f * w) * d
+            return (5f - 3f * w) * d + lineH(true, 13f + 6f * w) + (1f + 2f * w) * d + lineH(false, 11f + 2f * w) + (5f + 4f * w) * d   // Fusion II 36: info line grows 11 -> 13sp (was 15); the big row has 6dp more room under it
         }
 
         private fun put(c: android.graphics.Canvas, str: String, x: Float, base: Float, avail: Float, color: Int, a: Float) {
@@ -2038,7 +2038,7 @@ class MainActivity : Activity() {
             var fm = paint.fontMetrics
             put(c, r.title, x, cy - fm.ascent, avail, WHITE, a)
             cy += (fm.descent - fm.ascent) + (1f + 2f * w) * d
-            paint.typeface = normalFace; paint.textSize = (11f + 4f * w) * spx
+            paint.typeface = normalFace; paint.textSize = (11f + 2f * w) * spx
             fm = paint.fontMetrics
             val base2 = cy - fm.ascent
             put(c, r.info, x, base2, avail, MUTED, a)   // Fusion II 35: the same two lines for every row (format • year • artist), the playing one only bigger: no artist / album lines, so nothing jumps while it grows
