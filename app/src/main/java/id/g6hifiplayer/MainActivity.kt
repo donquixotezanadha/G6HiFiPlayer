@@ -5074,7 +5074,7 @@ class MainActivity : Activity() {
         private const val CLASSIC_BAND_FRACTION = 0.64f   // Hifi 2.73 classic 13: grey cover band height as a share of the page height (reaches the progress bar)
         private const val COVER_RAISE_DP_OLD = 18   // classic 8 lift
         private const val COVER_RAISE_STEP_DP = 12   // Hifi 2.73 classic 9: 12dp more lift on top of classic 8
-        private val META_RAISE_DP get() = if (classicUi) 3 else 16  //   // Hifi 2.73 classic 5: title block 13dp lower (was 16)   // Hifi 1.50: how much higher title / artist / album / logo sit above the progress bar
+        private val META_RAISE_DP get() = 3   // Fusion II 42: every mode follows Classic (Blur was 16: its title / queue top and info line sat 13dp higher)  //   // Hifi 2.73 classic 5: title block 13dp lower (was 16)   // Hifi 1.50: how much higher title / artist / album / logo sit above the progress bar
         private const val STACK_BOTTOM_PAD_DP = 4
         /** Fusion 20: Classic: room around the Now Playing cover for its drop shadow. */
         private const val CLASSIC_SHADOW_DP = 32
