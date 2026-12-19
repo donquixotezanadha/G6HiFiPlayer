@@ -1055,6 +1055,15 @@ class MainActivity : Activity() {
         // Any touch on the list is the user's own: the list is no longer put back at its place. (An OnTouchListener on the ScrollView never saw the DOWN of a touch that
         // starts on a row, because the row takes it; dispatchTouchEvent sees every touch.)
         queueScroll = object : ScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                // Fusion II 24: the list is measured WITH the final height of this view (the same pass), so its room is right at once, without a second pass or a timer
+                val qr = queueRows as? QueueRowsLayout
+                if (qr != null && View.MeasureSpec.getMode(heightMeasureSpec) == View.MeasureSpec.EXACTLY) {
+                    val sz = View.MeasureSpec.getSize(heightMeasureSpec)
+                    if (sz != qr.viewportH) { qr.viewportH = sz; qr.forceLayout() }
+                }
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
                 if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) { queueGlide?.cancel(); queueSettledWant = queueLastWant }   // the user takes over: nothing is put back until the place itself changes
                 return super.dispatchTouchEvent(ev)
@@ -1073,33 +1082,29 @@ class MainActivity : Activity() {
         fitQueueScroll = {
             val n = queueRows.childCount
             val vp = queueScroll.height
-            if (n > 0 && vp > 0 && queueRows.getChildAt(0).height > 0) {
+            val qr = queueRows as QueueRowsLayout
+            if (queueRows.paddingBottom != queueEndReservePx()) queueRows.setPadding(0, 0, 0, queueEndReservePx())   // the navigation bar inset arrived / changed: the layout that follows runs this again
+            else if (vp > 0 && qr.viewportH != vp) { qr.viewportH = vp; qr.requestLayout() }   // safety net: the list was measured with another height than the view has now
+            else if (n > 0 && vp > 0 && queueRows.getChildAt(0).height > 0) {
                 val play = if (queuePlayRow in 0 until n) queueRows.getChildAt(queuePlayRow) else null
                 val want = if (play == null) 0 else play.top + (if (queueHasNext) play.height else 0)
-                val content = queueRows.height - queueRows.paddingBottom
-                val need = maxOf(vp + want - content, queueEndReservePx())   // room so that the place can be reached; the list ends above the navigation bar
-                if (queueRows.paddingBottom != need) {
-                    recordDiagnostic("QUEUE_FIT vp=$vp content=$content want=$want need=$need was=${queueRows.paddingBottom} inset=$bottomInsetPx rows=$n")
-                    queueRows.setPadding(0, 0, 0, need)   // the layout that follows runs this again
-                } else {
-                    queueLastWant = want
-                    val running = queueGlide?.isRunning == true
-                    if (want != queueSettledWant && !(running && queueGlideTarget == want)) {
-                        val from = queueScroll.scrollY
-                        queueGlide?.cancel()
-                        if (Math.abs(from - want) <= dp(4)) { queueScroll.scrollTo(0, want); queueSettledWant = want }
-                        else {
-                            recordDiagnostic("QUEUE_GLIDE from=$from to=$want")
-                            queueSettledWant = want
-                            queueGlideTarget = want
-                            queueGlide = android.animation.ValueAnimator.ofInt(from, want).apply {
-                                duration = 700L
-                                interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
-                                addUpdateListener { queueScroll.scrollTo(0, it.animatedValue as Int) }
-                                start()
-                            }
+                queueLastWant = want
+                val running = queueGlide?.isRunning == true
+                if (want != queueSettledWant && !(running && queueGlideTarget == want)) {
+                    val from = queueScroll.scrollY
+                    queueGlide?.cancel()
+                    if (Math.abs(from - want) <= dp(4)) { queueScroll.scrollTo(0, want); queueSettledWant = want }
+                    else {
+                        recordDiagnostic("QUEUE_GLIDE from=$from to=$want vp=$vp listH=${queueRows.height} range=${queueRows.height - vp} rows=$n inset=$bottomInsetPx")
+                        queueSettledWant = want
+                        queueGlideTarget = want
+                        queueGlide = android.animation.ValueAnimator.ofInt(from, want).apply {
+                            duration = 700L
+                            interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
+                            addUpdateListener { queueScroll.scrollTo(0, it.animatedValue as Int) }
+                            start()
                         }
-                    } else if (!running && queueScroll.scrollY > content + need - vp) queueScroll.scrollTo(0, (content + need - vp).coerceAtLeast(0))   // never past the end of the list
+                    }
                 }
             }
         }
@@ -1995,10 +2000,34 @@ class MainActivity : Activity() {
         songsPanel.addView(heading)
     }
 
+    /**
+     * Hifi Fusion II 24: the list of the queue rows. Its HEIGHT is worked out in one place, while it is measured, from the rows themselves:
+     * the list is at least as high as "place of the playing track + height of the view", so the list can always be scrolled to its place (the playing row
+     * just above the top cut, see fitQueueScroll), and at least as high as the rows + the end reserve (the last track rests above the navigation bar).
+     * Nothing is set afterwards (no padding that has to be refitted, no timer): a late inset, a later size of the view or a new row set simply measure again.
+     */
+    private inner class QueueRowsLayout(context: Context) : LinearLayout(context) {
+        var viewportH = 0
+        init { orientation = LinearLayout.VERTICAL }
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            var want = 0
+            if (queuePlayRow in 0 until childCount) {
+                val upTo = queuePlayRow + (if (queueHasNext) 1 else 0)
+                for (i in 0 until minOf(upTo, childCount)) {
+                    val c = getChildAt(i)
+                    val lp = c.layoutParams as? ViewGroup.MarginLayoutParams
+                    want += c.measuredHeight + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
+                }
+            }
+            setMeasuredDimension(measuredWidth, maxOf(measuredHeight, want + viewportH))
+        }
+    }
+
     /** Hifi Fusion II: the (empty) list of the queue rows; it lives in the queue section at the bottom of Now Playing (see makePlayerPanel). */
     private fun makeQueueRows() {
         queueRowsSig = Int.MIN_VALUE
-        queueRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(120)) }   // room under the last row, so it can rise above the fade
+        queueRows = QueueRowsLayout(this).apply { setPadding(0, 0, 0, queueEndReservePx()) }   // Fusion II 24: the room under the last row is the end reserve only; the room needed for the place of the list is added while measuring
     }
 
     /** Hifi 1.38: builds the Album mini player (one unit with the Album tab). */
