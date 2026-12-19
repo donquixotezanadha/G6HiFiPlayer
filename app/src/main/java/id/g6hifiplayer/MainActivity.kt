@@ -1097,7 +1097,7 @@ class MainActivity : Activity() {
                 var ty = 0; var tv: View = transport
                 while (tv !== pw) { ty += tv.top; tv = tv.parent as? View ?: return }
                 val playBottom = ty + transport.height / 2 + dp(16) + dp(15)   // II-41: progress + controls rose 15dp more, the covers stay
-                val cTop = (playBottom + top + dp(3) - dp(COVER_TRIO_DP)) / 2
+                val cTop = top + dp(27) - dp(COVER_TRIO_DP)   // Fusion II 43: bottom of the covers level with the bottom of the album icon
                 val lr = coverRow.layoutParams as FrameLayout.LayoutParams
                 if (lr.topMargin != cTop || lr.bottomMargin != -dp(COVER_TRIO_DP)) { lr.topMargin = cTop; lr.bottomMargin = -dp(COVER_TRIO_DP); coverRow.layoutParams = lr }
             }
@@ -1444,7 +1444,7 @@ class MainActivity : Activity() {
     private fun placeInfo() {
         if (!::audioInfoInline.isInitialized || coverBottomInPanel <= 0) return
         val lp = audioInfoInline.layoutParams as? FrameLayout.LayoutParams ?: return
-        val want = if (UiMode.round) coverBottomInPanel - (audioInfoInline.height.takeIf { it > 0 } ?: (audioInfoInline.lineHeight * 2)) + dp(2)
+        val want = if (UiMode.round) coverBottomInPanel - (audioInfoInline.height.takeIf { it > 0 } ?: (audioInfoInline.lineHeight * 2)) + dp(2) + dp(18)   // Fusion II 43: the last Tint line sits level with the single info line of the other modes
                    else coverBottomInPanel + dp(INFO_UNDER_COVER_DP)
         if (lp.topMargin != want) { lp.topMargin = want; audioInfoInline.layoutParams = lp }
         playerCoverView?.let { cv -> cv.post { cv.invalidate() } }
