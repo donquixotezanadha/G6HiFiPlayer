@@ -1060,13 +1060,34 @@ class MainActivity : Activity() {
         val clearChip = removeButton { onClearChip() }.apply { tintAction(this, ACTION_GREY); contentDescription = "Clear queue list" }
         queueClearBtn = clearChip
         playerPanel.addView(clearChip, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END))
-        // Fusion II 40: three small covers under the controls (visual only, no touch): playing track, next, and the one after it. Blur = rounded, Classic (White/Black) = flat square, Tint = circle.
+        // Fusion II 47: up arrow under the clear x = opens the whole queue as a floating window (the old Hifi queue window, ported); an overlay of its own, like the x
+        val queueArrow = ImageView(this).apply {
+            setImageResource(UiIcons.pick(R.drawable.ic_chevron_up))
+            scaleType = ImageView.ScaleType.CENTER
+            themed { imageTintList = ColorStateList.valueOf(ACTION_GREY) }
+            imageTintList = ColorStateList.valueOf(ACTION_GREY)
+            circleRipple()
+            isClickable = true; isFocusable = true
+            contentDescription = "Open the queue"
+            setOnClickListener { openQueueFloat(this) }
+        }
+        playerPanel.addView(queueArrow, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.END))
+        // Fusion II 40/47: four small covers under the controls (hold = album options): playing track, next, and the one after it. Blur = rounded, Classic (White/Black) = flat square, Tint = circle.
         val coverRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isClickable = false; isFocusable = false }
         queueCoverViews.clear()
-        for (i in 0 until 3) {
+        for (i in 0 until 4) {
             val iv = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                isClickable = false; isFocusable = false
+                isClickable = true; isFocusable = false; isHapticFeedbackEnabled = false
+                // Fusion II 47: hold = the album options of the Album tab (Play album / Add to queue); a plain tap does nothing
+                setOnLongClickListener {
+                    val ti = suggestTracks.getOrNull(i)
+                    if (ti != null && ti in tracks.indices) {
+                        val t = tracks[ti]
+                        showAlbumOptions(t.folder, tracks.indices.filter { tracks[it].folder == t.folder }, this, albumLabel(t.artist.orEmpty(), t.album.orEmpty().ifBlank { t.folder }))
+                    }
+                    true
+                }
                 setBackgroundColor(LINE)
                 clipToOutline = true
                 outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -1107,6 +1128,10 @@ class MainActivity : Activity() {
             val hs = dp(STAGE_H_DP)
             val ls = queueStage.layoutParams as FrameLayout.LayoutParams
             if (ls.topMargin != ym || ls.height != hs || ls.bottomMargin != -hs) { ls.topMargin = ym; ls.height = hs; ls.bottomMargin = -hs; queueStage.layoutParams = ls }
+            val la = queueArrow.layoutParams as FrameLayout.LayoutParams
+            val arTop = ym + dp(13) + dp(38) - dp(18)               // under the x
+            val arRight = dp(SEEK_SIDE_PAD_DP) - dp(18)             // the chevron is centred in a 36dp button: its middle on the middle of the x
+            if (la.topMargin != arTop || la.rightMargin != arRight || la.bottomMargin != -dp(36)) { la.topMargin = arTop; la.rightMargin = arRight; la.bottomMargin = -dp(36); queueArrow.layoutParams = la }
             val lc = clearChip.layoutParams as FrameLayout.LayoutParams
             val btnTop = ym + dp(13) - dp(20)                        // centre of the x = centre of the big title line
             val btnRight = dp(SEEK_SIDE_PAD_DP) - dp(14)             // the picture of the x ends at the right side gap
@@ -2085,7 +2110,7 @@ class MainActivity : Activity() {
             paint.typeface = normalFace; paint.textSize = (11f + 2f * w) * spx
             fm = paint.fontMetrics
             val base2 = cy - fm.ascent
-            put(c, r.info, x, base2, avail, MUTED, a)   // Fusion II 35: the same two lines for every row (format • year • artist), the playing one only bigger: no artist / album lines, so nothing jumps while it grows
+            put(c, r.info, x, base2, avail - (if (UiMode.classic) 2f else 1f) * reserve, MUTED, a)   // Fusion II 47: the up arrow sits under the x, so the big info line is shortened as well   // Fusion II 35: the same two lines for every row (format • year • artist), the playing one only bigger: no artist / album lines, so nothing jumps while it grows
         }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
@@ -4315,7 +4340,7 @@ class MainActivity : Activity() {
                 suggestKey = key
                 val firstOf = LinkedHashMap<String, Int>()
                 for ((i, t) in tracks.withIndex()) if (!firstOf.containsKey(t.folder)) firstOf[t.folder] = i
-                suggestTracks = firstOf.filterKeys { it != curFolder }.values.toList().shuffled(java.util.Random((curFolder ?: "").hashCode().toLong())).take(3)
+                suggestTracks = firstOf.filterKeys { it != curFolder }.values.toList().shuffled(java.util.Random((curFolder ?: "").hashCode().toLong())).take(4)
             }
             for ((i, iv) in queueCoverViews.withIndex()) {
                 val ti = suggestTracks.getOrNull(i)
@@ -4352,6 +4377,80 @@ class MainActivity : Activity() {
         }
     }
 
+
+
+    /** Fusion II 47: the whole queue as a floating window (ported from the old Hifi queue window): tap a row = play it, x = remove, CLEAR = clear all; opens with the up arrow under the clear x. */
+    private var queueFloatDialog: AlertDialog? = null
+    private fun openQueueFloat(anchor: View?) {
+        if (queueFloatDialog?.isShowing == true) return
+        val dialog = AlertDialog.Builder(this).create()
+        val windowH = (resources.displayMetrics.heightPixels * 0.8f).toInt()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(8))
+            minimumWidth = floatingWindowWidth()
+            minimumHeight = windowH
+            background = floatingBackground()
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(text("PLAYBACK QUEUE", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        header.addView(action("CLEAR", false) { dialog.dismiss(); onClearChip() }, LinearLayout.LayoutParams(dp(82), dp(36)))
+        panel.addView(header, LinearLayout.LayoutParams(-1, -2))
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false; isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            isVerticalScrollBarEnabled = true
+            addView(box, ViewGroup.LayoutParams(-1, -2))
+        }
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })
+        fun fill() {
+            box.removeAllViews()
+            val queue = playbackQueue.filter { it in tracks.indices }
+            if (queue.isEmpty()) { box.addView(text("The queue is empty. Add an album from the Albums tab.", 13f, MUTED, false)); return }
+            val playingPos = playingQueuePos(queue)
+            var playingRow: View? = null
+            queue.forEachIndexed { position, trackIndex ->
+                val track = tracks[trackIndex]
+                val isPlaying = position == playingPos
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(4), dp(5), dp(4), dp(5))
+                    isClickable = true; isFocusable = true
+                    rowRipple()
+                    setOnClickListener { dialog.dismiss(); playTrackAt(trackIndex, true, playbackQueue, null, position); if (currentPage != "player") showPlayerAnimated() }
+                }
+                row.addView(text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(34), -2))
+                val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
+                details.addView(text(track.title, 13f, if (isPlaying) accentColor else WHITE, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                val fileType = track.uri.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..5 }?.uppercase(Locale.ROOT).orEmpty()
+                val parts = listOf(formatRate(fileType, track.sampleRate), track.year.orEmpty(), track.artist).filter { it.isNotBlank() }
+                if (parts.isNotEmpty()) details.addView(text(parts.joinToString(" • "), 11f, MUTED, false).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                if (!isPlaying) {
+                    val remove = removeButton {
+                        playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue
+                        persistQueueState(); fill(); renderQueueRows()
+                    }.apply { tintAction(this, ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
+                    row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(36)))
+                }
+                box.addView(row, LinearLayout.LayoutParams(-1, -2))
+                if (isPlaying) playingRow = row
+            }
+            playingRow?.let { pr -> scroll.post { scroll.scrollTo(0, maxOf(0, pr.top - dp(8))) } }
+        }
+        fill()
+        dialog.setView(panel)
+        dialog.setOnDismissListener { if (queueFloatDialog === dialog) queueFloatDialog = null }
+        queueFloatDialog = dialog
+        panel.visibility = View.INVISIBLE
+        dialog.window?.setWindowAnimations(R.style.G6WindowAnim)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(floatingWindowWidth(), windowH)
+        dialog.window?.setDimAmount(0.55f)
+        popIn(panel, anchor)
+    }
 
     private fun showAlbumOptions(album: String, indices: List<Int>, anchor: View? = null, label: String = album, allIndices: List<Int>? = null,
                                  others: List<Triple<String, String, Track>> = emptyList(), onAddToQueue: (() -> Unit)? = null) {

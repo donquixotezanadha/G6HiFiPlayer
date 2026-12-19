@@ -34,6 +34,7 @@ internal object UiIcons {
         R.drawable.ic_row_queue -> R.drawable.ic_row_queue_sharp
         R.drawable.ic_row_album -> R.drawable.ic_row_album_sharp
         R.drawable.ic_more_vert -> R.drawable.ic_more_vert_classic
+        R.drawable.ic_chevron_up -> R.drawable.ic_chevron_up_sharp
         else -> id
     }
 }
