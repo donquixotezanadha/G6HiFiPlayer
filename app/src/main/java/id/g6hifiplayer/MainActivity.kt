@@ -1095,23 +1095,9 @@ class MainActivity : Activity() {
                 val play = if (queuePlayRow in 0 until n) queueRows.getChildAt(queuePlayRow) else null
                 val want = if (play == null) 0 else play.top + (if (queueHasNext) play.height else 0)
                 queueLastWant = want
-                val running = queueGlide?.isRunning == true
-                if (want != queueSettledWant && !(running && queueGlideTarget == want)) {
-                    val from = queueScroll.scrollY
-                    queueGlide?.cancel()
-                    if (Math.abs(from - want) <= dp(4)) { queueScroll.scrollTo(0, want); queueSettledWant = want }
-                    else {
-                        recordDiagnostic("QUEUE_GLIDE from=$from to=$want vp=$vp listH=${queueRows.height} range=${queueRows.height - vp} rows=$n inset=$bottomInsetPx")
-                        queueSettledWant = want
-                        queueGlideTarget = want
-                        queueGlide = android.animation.ValueAnimator.ofInt(from, want).apply {
-                            duration = 700L
-                            interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
-                            addUpdateListener { queueScroll.scrollTo(0, it.animatedValue as Int) }
-                            start()
-                        }
-                    }
-                }
+                // Fusion II 32: no glide any more: the list is only a picture of the next songs (the user cannot move it), so it is simply kept at its place
+                if (queueScroll.scrollY != want) queueScroll.scrollTo(0, want)
+                queueSettledWant = want
             }
         }
         // the fit runs when the rows change AND when the list view itself changes size (the section gets its final height one pass later; a stale height left the end of the list wrong)
@@ -4213,41 +4199,34 @@ class MainActivity : Activity() {
         for (position in queue.indices) {
             val trackIndex = queue[position]
             val track = tracks[trackIndex]
+            // Fusion II 32: the rows are a picture only (no number, no x, no touch). Blur: left, level with the word Queue; Tint / White / Black: centred.
+            val centred = UiMode.classic
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(5), dp(4), dp(5))
-                isClickable = true
-                isFocusable = true
-                rowRipple()
-                setOnClickListener { playTrackAt(trackIndex, true, playbackQueue, null, position) }
+                gravity = if (centred) Gravity.CENTER else Gravity.CENTER_VERTICAL
+                setPadding(0, dp(5), 0, dp(5))
             }
-            val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }
-            row.addView(numberView, LinearLayout.LayoutParams(dp(34), -2))
-            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
+            val numberView = text((position + 1).toString(), 13f, MUTED, false)   // not shown: only kept for the playing marks
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = if (centred) Gravity.CENTER_HORIZONTAL else Gravity.START }
             val titleView = text(track.title, 13f, WHITE, true).apply {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = if (centred) Gravity.CENTER_HORIZONTAL else Gravity.START
             }
-            details.addView(titleView)
+            details.addView(titleView, LinearLayout.LayoutParams(-1, -2))
             val fileType = track.uri.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..5 }?.uppercase(Locale.ROOT).orEmpty()
             val parts = listOf(formatRate(fileType, track.sampleRate), track.year.orEmpty(), track.artist).filter { it.isNotBlank() }
             if (parts.isNotEmpty()) {
                 details.addView(text(parts.joinToString(" • "), 11f, MUTED, false).apply {
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                })
+                    gravity = if (centred) Gravity.CENTER_HORIZONTAL else Gravity.START
+                }, LinearLayout.LayoutParams(-1, -2))
             }
             row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-            val bars = EqualizerView(this, trackAccent).apply { visibility = View.INVISIBLE }
-            row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
-            val remove = removeButton {
-                if (position == playingPos) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
-                else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); renderQueueRows() }   // Hifi 2.73 classic 63: only this row
-            }.apply { tintAction(this, ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
-            row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(36)))
-            queueRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(16); rightMargin = dp(16) })   // the same side gap as the album list
-            queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
+            val bars = EqualizerView(this, trackAccent).apply { visibility = View.INVISIBLE }   // not shown: only kept for the playing marks
+            queueRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(SEEK_SIDE_PAD_DP); rightMargin = dp(SEEK_SIDE_PAD_DP) })   // the same side gap as the word Queue
+            queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, null, queue.subList(0, position).count { it == trackIndex }))
         }
         updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         // The playing track sits just above the top cut of the list (the whole queue stays in the list; scroll up to see the tracks before). The list glides there
