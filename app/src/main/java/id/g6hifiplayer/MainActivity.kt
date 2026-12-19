@@ -1069,7 +1069,8 @@ class MainActivity : Activity() {
                 }
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             }
-            // Fusion II 30: the user cannot scroll the list any more (no drag, no fling, no wheel): the list only moves by itself (glide to the playing track). Taps on the rows (play, x) still work.
+            // Fusion II 31: the list is only a picture of the next songs: it takes no touch at all (no scroll, no tap on a row, no x). It still moves by itself (glide to the playing track).
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean = false
             override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = false
             override fun onTouchEvent(ev: MotionEvent): Boolean = false
             override fun onGenericMotionEvent(event: MotionEvent): Boolean = false
