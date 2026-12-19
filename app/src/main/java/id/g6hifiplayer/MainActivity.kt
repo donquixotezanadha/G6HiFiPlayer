@@ -1058,24 +1058,11 @@ class MainActivity : Activity() {
         queueSection = qs
         playerPanel.addView(qs, FrameLayout.LayoutParams(-1, dp(QUEUE_HEADER_DP), Gravity.TOP))
         playerPanel.addView(queueStage, FrameLayout.LayoutParams(-1, dp(STAGE_H_DP), Gravity.TOP))
-        // Fusion II 37: "Queue x" is ONE button under the queue picture (rounded background + ripple): tap = clear the queue list (the playing track stays), with a toast
-        val clearGlyph: View = if (UiIcons.classic) ImageView(this).apply {
-            setImageResource(R.drawable.ic_x); scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(8) + halfDp(), dp(11), dp(8) + halfDp(), dp(11)); setColorFilter(ACTION_GREY)
-        } else text("×", 22f, ACTION_GREY, true).apply { gravity = Gravity.CENTER }
-        val clearChip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), 0, dp(6), 0)
-            isClickable = true; isFocusable = true
-            contentDescription = "Clear queue list"
-            themed { background = RippleDrawable(rippleTint(0x30), shape(LINE, CHIP_H_DP / 2), null) }
-            setOnClickListener { onClearChip() }
-            addView(queueTitleView, LinearLayout.LayoutParams(-2, -1))
-            addView(clearGlyph, LinearLayout.LayoutParams(dp(28), -1))
-        }
+        // Fusion II 39: clear queue = ONLY the x (the same x as the rows of each mode), round ripple, no background, in an overlay of its own in front of the picture:
+        // at the right side gap, level with the big title; the big title is shortened with "..." before it reaches the x (see QueueStageView.drawRow)
+        val clearChip = removeButton { onClearChip() }.apply { tintAction(this, ACTION_GREY); contentDescription = "Clear queue list" }
         queueClearBtn = clearChip
-        playerPanel.addView(clearChip, FrameLayout.LayoutParams(-2, dp(CHIP_H_DP), Gravity.TOP or Gravity.START).apply { leftMargin = dp(SEEK_SIDE_PAD_DP) - dp(14) })
+        playerPanel.addView(clearChip, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END))
         fun placeQueue() {
             val pw = playerPanel
             if (queueSpacer.height <= 0 || pw.height <= 0 || metaFrame.height <= 0) return
@@ -1093,13 +1080,9 @@ class MainActivity : Activity() {
             val ls = queueStage.layoutParams as FrameLayout.LayoutParams
             if (ls.topMargin != ym || ls.height != hs || ls.bottomMargin != -hs) { ls.topMargin = ym; ls.height = hs; ls.bottomMargin = -hs; queueStage.layoutParams = ls }
             val lc = clearChip.layoutParams as FrameLayout.LayoutParams
-            val chipTop = ym + hs + dp(CHIP_GAP_UP_DP)
-            // the button follows the list: Blur = left (level with the text of the rows), Tint / White / Black = centred
-            val chipGravity = if (UiMode.classic) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.TOP or Gravity.START
-            val chipLeft = if (UiMode.classic) 0 else dp(SEEK_SIDE_PAD_DP) - dp(14)
-            if (lc.topMargin != chipTop || lc.bottomMargin != -dp(CHIP_H_DP) || lc.gravity != chipGravity || lc.leftMargin != chipLeft) {
-                lc.topMargin = chipTop; lc.bottomMargin = -dp(CHIP_H_DP); lc.gravity = chipGravity; lc.leftMargin = chipLeft; clearChip.layoutParams = lc
-            }
+            val btnTop = ym + dp(13) - dp(20)                        // centre of the x = centre of the big title line
+            val btnRight = dp(SEEK_SIDE_PAD_DP) - dp(14)             // the picture of the x ends at the right side gap
+            if (lc.topMargin != btnTop || lc.rightMargin != btnRight || lc.bottomMargin != -dp(40)) { lc.topMargin = btnTop; lc.rightMargin = btnRight; lc.bottomMargin = -dp(40); clearChip.layoutParams = lc }
         }
         relayoutQueue = { placeQueue() }
         queueSpacer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> queueSpacer.post { placeQueue() } }
@@ -2060,7 +2043,9 @@ class MainActivity : Activity() {
             var cy = y + (5f - 3f * w) * d
             paint.typeface = boldFace; paint.textSize = (13f + 6f * w) * spx
             var fm = paint.fontMetrics
-            put(c, r.title, x, cy - fm.ascent, avail, WHITE, a)
+            // the big title never runs under the clear x: shortened with "..." (left: from the right; centred: from both sides so it stays centred)
+            val reserve = dp(36) * w
+            put(c, r.title, x, cy - fm.ascent, avail - (if (UiMode.classic) 2f else 1f) * reserve, WHITE, a)
             cy += (fm.descent - fm.ascent) + (1f + 2f * w) * d
             paint.typeface = normalFace; paint.textSize = (11f + 2f * w) * spx
             fm = paint.fontMetrics
