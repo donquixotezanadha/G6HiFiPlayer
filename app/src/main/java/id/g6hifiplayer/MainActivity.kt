@@ -1083,16 +1083,23 @@ class MainActivity : Activity() {
             while (cur !== pw) { y += cur.top; cur = cur.parent as? View ?: return }
             val top = y + dp(22) - dp(CONTROLS_DOWN_DP) - dp(HEADER_UP_DP)   // the header: as before, but the spacer moved down with progress + controls
             val lp = qs.layoutParams as FrameLayout.LayoutParams
-            if (lp.topMargin != top || lp.height != dp(QUEUE_HEADER_DP)) { lp.topMargin = top; lp.height = dp(QUEUE_HEADER_DP); lp.bottomMargin = 0; qs.layoutParams = lp }
+            // Fusion II 38: the three overlays (header, picture, button) must NEVER make the panel taller: a negative bottom margin of their own height keeps their size out of the panel's height
+            // (in 37 the header reached below the dock, the panel grew, the dock moved down, the header followed: everything crept down)
+            if (lp.topMargin != top || lp.height != dp(QUEUE_HEADER_DP) || lp.bottomMargin != -dp(QUEUE_HEADER_DP)) { lp.topMargin = top; lp.height = dp(QUEUE_HEADER_DP); lp.bottomMargin = -dp(QUEUE_HEADER_DP); qs.layoutParams = lp }
             // the picture: from the top of the old title block, down to just above the progress labels
             var ym = 0; cur = metaFrame
             while (cur !== pw) { ym += cur.top; cur = cur.parent as? View ?: return }
             val hs = dp(STAGE_H_DP)
             val ls = queueStage.layoutParams as FrameLayout.LayoutParams
-            if (ls.topMargin != ym || ls.height != hs) { ls.topMargin = ym; ls.height = hs; queueStage.layoutParams = ls }
+            if (ls.topMargin != ym || ls.height != hs || ls.bottomMargin != -hs) { ls.topMargin = ym; ls.height = hs; ls.bottomMargin = -hs; queueStage.layoutParams = ls }
             val lc = clearChip.layoutParams as FrameLayout.LayoutParams
             val chipTop = ym + hs + dp(CHIP_GAP_UP_DP)
-            if (lc.topMargin != chipTop) { lc.topMargin = chipTop; clearChip.layoutParams = lc }
+            // the button follows the list: Blur = left (level with the text of the rows), Tint / White / Black = centred
+            val chipGravity = if (UiMode.classic) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.TOP or Gravity.START
+            val chipLeft = if (UiMode.classic) 0 else dp(SEEK_SIDE_PAD_DP) - dp(14)
+            if (lc.topMargin != chipTop || lc.bottomMargin != -dp(CHIP_H_DP) || lc.gravity != chipGravity || lc.leftMargin != chipLeft) {
+                lc.topMargin = chipTop; lc.bottomMargin = -dp(CHIP_H_DP); lc.gravity = chipGravity; lc.leftMargin = chipLeft; clearChip.layoutParams = lc
+            }
         }
         relayoutQueue = { placeQueue() }
         queueSpacer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> queueSpacer.post { placeQueue() } }
