@@ -1052,7 +1052,7 @@ class MainActivity : Activity() {
             // Fusion II 28: "x" right of the word Queue = clear the whole queue list (the playing track stays); the same x as the rows of each mode (Classic icon / Blur + Tint glyph) with its round ripple
             val clearBtn = removeButton { clearQueueNow() }.apply { tintAction(this, ACTION_GREY); contentDescription = "Clear queue list"; visibility = View.INVISIBLE }
             queueClearBtn = clearBtn
-            addView(clearBtn, LinearLayout.LayoutParams(dp(40), dp(QUEUE_HEADER_DP)).apply { leftMargin = dp(4) })
+            addView(clearBtn, LinearLayout.LayoutParams(dp(40), dp(QUEUE_HEADER_DP)).apply { leftMargin = -dp(6) })   // Fusion II 29: 10dp closer to the word (28: +4dp)
             addView(android.widget.Space(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
             addView(queueBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
             addView(albumBtn, LinearLayout.LayoutParams(dp(42), dp(QUEUE_HEADER_DP)))
