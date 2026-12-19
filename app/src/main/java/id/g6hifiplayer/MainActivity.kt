@@ -605,14 +605,12 @@ class MainActivity : Activity() {
         coverView.coverFly = coverFly
         coverView.infoTopProvider = {
             if (!::audioInfoInline.isInitialized || audioInfoInline.height <= 0) null else {
-                val c = IntArray(2); val i = IntArray(2); coverView.getLocationInWindow(c); audioInfoInline.getLocationInWindow(i)
-                (i[1] - c[1]).toFloat()
+                (layoutTopInRoot(audioInfoInline) - layoutTopInRoot(coverView)).toFloat()   // Fusion II 44: LAYOUT places (no page slide / translation), so a paused page never keeps a shifted logo
             }
         }
         coverView.infoTextBottomProvider = {
             if (!::audioInfoInline.isInitialized || audioInfoInline.height <= 0) null else {
-                val c = IntArray(2); val i = IntArray(2); coverView.getLocationInWindow(c); audioInfoInline.getLocationInWindow(i)
-                (i[1] - c[1]).toFloat() + audioInfoInline.baseline + dp(3)
+                (layoutTopInRoot(audioInfoInline) - layoutTopInRoot(coverView)).toFloat() + audioInfoInline.baseline + dp(3)
             }
         }
         coverView.positionProvider = { try { player?.currentPosition?.toFloat() ?: 0f } catch (_: Exception) { 0f } }
@@ -1097,7 +1095,7 @@ class MainActivity : Activity() {
                 var ty = 0; var tv: View = transport
                 while (tv !== pw) { ty += tv.top; tv = tv.parent as? View ?: return }
                 val playBottom = ty + transport.height / 2 + dp(16) + dp(15)   // II-41: progress + controls rose 15dp more, the covers stay
-                val cTop = top + dp(27) - dp(COVER_TRIO_DP)   // Fusion II 43: bottom of the covers level with the bottom of the album icon
+                val cTop = top + dp(27) - dp(COVER_TRIO_DP) - dp(7)   // Fusion II 43: bottom of the covers level with the bottom of the album icon
                 val lr = coverRow.layoutParams as FrameLayout.LayoutParams
                 if (lr.topMargin != cTop || lr.bottomMargin != -dp(COVER_TRIO_DP)) { lr.topMargin = cTop; lr.bottomMargin = -dp(COVER_TRIO_DP); coverRow.layoutParams = lr }
             }
@@ -1438,6 +1436,13 @@ class MainActivity : Activity() {
         box.animate().cancel()
         box.translationY = 0f; box.alpha = 1f; box.visibility = View.VISIBLE
         playerCoverView?.invalidate()
+    }
+
+    /** Fusion II 44: y of a view from its layout (tops and parent scrolls only; no translation of a sliding page). */
+    private fun layoutTopInRoot(v: View): Int {
+        var y = 0; var cur: View = v
+        while (true) { y += cur.top; val p = cur.parent as? View ?: break; y -= p.scrollY; cur = p }
+        return y
     }
 
     /** Hifi Fusion II: the info line 14dp under the cover; TINT: two lines at the right, the last one level with the bottom of the CD. */
