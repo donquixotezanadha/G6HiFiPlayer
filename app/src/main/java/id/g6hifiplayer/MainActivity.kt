@@ -1070,7 +1070,7 @@ class MainActivity : Activity() {
             contentDescription = "Open the queue"
             setOnClickListener { openQueueFloat(this) }
         }
-        playerPanel.addView(queueArrow, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        playerPanel.addView(queueArrow, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.END))
         // Fusion II 40/47: four small covers under the controls (hold = album options): playing track, next, and the one after it. Blur = rounded, Classic (White/Black) = flat square, Tint = circle.
         val coverRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isClickable = false; isFocusable = false }
         queueCoverViews.clear()
@@ -1083,7 +1083,7 @@ class MainActivity : Activity() {
                     val ti = suggestTracks.getOrNull(i)
                     if (ti != null && ti in tracks.indices) {
                         val t = tracks[ti]
-                        showAlbumOptions(t.folder, tracks.indices.filter { tracks[it].folder == t.folder }, this, albumLabel(t.artist.orEmpty(), t.album.orEmpty().ifBlank { t.folder }))
+                        showAlbumOptions(t.folder, tracks.indices.filter { tracks[it].folder == t.folder }, this, albumLabel(t.artist.orEmpty(), t.album.orEmpty().ifBlank { t.folder }), aboveAnchor = true)
                     }
                     true
                 }
@@ -1123,9 +1123,6 @@ class MainActivity : Activity() {
                 val lb = albumBtn.layoutParams as FrameLayout.LayoutParams
                 val abTop = cTop + (dp(COVER_TRIO_DP) - dp(42)) / 2
                 if (lb.topMargin != abTop || lb.bottomMargin != -dp(42)) { lb.topMargin = abTop; lb.bottomMargin = -dp(42); albumBtn.layoutParams = lb }
-                val la = queueArrow.layoutParams as FrameLayout.LayoutParams   // Fusion II 48: the up arrow (floating queue) sits above the covers, centred
-                val arTop = cTop - dp(36) - dp(2)
-                if (la.topMargin != arTop || la.bottomMargin != -dp(36)) { la.topMargin = arTop; la.bottomMargin = -dp(36); queueArrow.layoutParams = la }
             }
             // Fusion II 38: the three overlays (header, picture, button) must NEVER make the panel taller: a negative bottom margin of their own height keeps their size out of the panel's height
             // (in 37 the header reached below the dock, the panel grew, the dock moved down, the header followed: everything crept down)
@@ -1136,6 +1133,10 @@ class MainActivity : Activity() {
             val hs = dp(STAGE_H_DP)
             val ls = queueStage.layoutParams as FrameLayout.LayoutParams
             if (ls.topMargin != ym || ls.height != hs || ls.bottomMargin != -hs) { ls.topMargin = ym; ls.height = hs; ls.bottomMargin = -hs; queueStage.layoutParams = ls }
+            val la = queueArrow.layoutParams as FrameLayout.LayoutParams   // Fusion II 49: the up arrow (opens the queue window) is back under the clear x
+            val arTop = ym + dp(13) + dp(38) - dp(18)
+            val arRight = dp(SEEK_SIDE_PAD_DP) - dp(18)
+            if (la.topMargin != arTop || la.rightMargin != arRight || la.bottomMargin != -dp(36)) { la.topMargin = arTop; la.rightMargin = arRight; la.bottomMargin = -dp(36); queueArrow.layoutParams = la }
             val lc = clearChip.layoutParams as FrameLayout.LayoutParams
             val btnTop = ym + dp(13) - dp(20)                        // centre of the x = centre of the big title line
             val btnRight = dp(SEEK_SIDE_PAD_DP) - dp(14)             // the picture of the x ends at the right side gap
@@ -2114,7 +2115,7 @@ class MainActivity : Activity() {
             paint.typeface = normalFace; paint.textSize = (11f + 2f * w) * spx
             fm = paint.fontMetrics
             val base2 = cy - fm.ascent
-            put(c, r.info, x, base2, avail, MUTED, a)   // Fusion II 47: the up arrow sits under the x, so the big info line is shortened as well   // Fusion II 35: the same two lines for every row (format • year • artist), the playing one only bigger: no artist / album lines, so nothing jumps while it grows
+            put(c, r.info, x, base2, avail - (if (UiMode.classic) 2f else 1f) * reserve, MUTED, a)   // the arrow sits under the x again   // Fusion II 47: the up arrow sits under the x, so the big info line is shortened as well   // Fusion II 35: the same two lines for every row (format • year • artist), the playing one only bigger: no artist / album lines, so nothing jumps while it grows
         }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
@@ -4457,7 +4458,7 @@ class MainActivity : Activity() {
     }
 
     private fun showAlbumOptions(album: String, indices: List<Int>, anchor: View? = null, label: String = album, allIndices: List<Int>? = null,
-                                 others: List<Triple<String, String, Track>> = emptyList(), onAddToQueue: (() -> Unit)? = null) {
+                                 others: List<Triple<String, String, Track>> = emptyList(), onAddToQueue: (() -> Unit)? = null, aboveAnchor: Boolean = false) {
         val dialog = AlertDialog.Builder(this).create()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -4557,6 +4558,18 @@ class MainActivity : Activity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(floatingWindowWidth(), WindowManager.LayoutParams.WRAP_CONTENT)
         dialog.window?.setDimAmount(0.55f)
+        if (aboveAnchor && anchor != null) {   // Fusion II 49: held cover = the window stands just above the cover row (bottom edge 10dp over the cover), not in the middle of the screen
+            val loc = IntArray(2); anchor.getLocationOnScreen(loc)
+            dialog.window?.let { w ->
+                w.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                val at = w.attributes; at.y = resources.displayMetrics.heightPixels - loc[1] + dp(10); w.attributes = at   // rough place first, corrected by the real size below
+            }
+            panel.post { panel.post {
+                val pl = IntArray(2); panel.getLocationOnScreen(pl)
+                val delta = (pl[1] + panel.height) - (loc[1] - dp(10))
+                if (Math.abs(delta) > dp(2)) dialog.window?.let { w -> val at = w.attributes; at.y += delta; w.attributes = at }
+            } }
+        }
         popIn(panel, anchor)
     }
 
