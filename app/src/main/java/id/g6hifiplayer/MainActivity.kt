@@ -1056,7 +1056,8 @@ class MainActivity : Activity() {
         playerPanel.addView(queueStage, FrameLayout.LayoutParams(-1, dp(STAGE_H_DP), Gravity.TOP))
         // Fusion II 39: clear queue = ONLY the x (the same x as the rows of each mode), round ripple, no background, in an overlay of its own in front of the picture:
         // at the right side gap, level with the big title; the big title is shortened with "..." before it reaches the x (see QueueStageView.drawRow)
-        val clearChip = removeButton { onClearChip() }.apply { tintAction(this, ACTION_GREY); contentDescription = "Clear queue list" }
+        val groupTint = { if (UiIcons.classic) ACTION_GREY else WHITE }   // Fusion II 54: the x and the arrow always have the SAME colour (white in Blur / Tint, grey in Classic), also after a palette change
+        val clearChip = removeButton { onClearChip() }.apply { themed { tintAction(this, groupTint()) }; tintAction(this, groupTint()); contentDescription = "Clear queue list" }
         queueClearBtn = clearChip
         playerPanel.addView(clearChip, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END))
         // Fusion II 47: up arrow under the clear x = opens the whole queue as a floating window (the old Hifi queue window, ported); an overlay of its own, like the x
@@ -1064,7 +1065,7 @@ class MainActivity : Activity() {
             setImageResource(UiIcons.pick(R.drawable.ic_chevron_up))
             scaleType = ImageView.ScaleType.CENTER
             // Fusion II 53: the arrow takes the colour the x really has: Blur / Tint = the x is a white glyph, Classic (White / Black) = the grey x image
-            val arrowTint = { if (UiIcons.classic) ACTION_GREY else WHITE }
+            val arrowTint = groupTint
             themed { imageTintList = ColorStateList.valueOf(arrowTint()) }
             imageTintList = ColorStateList.valueOf(arrowTint())
             circleRipple()
@@ -4384,19 +4385,27 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     }
 
     /** Fusion II 52: swipe on the covers = the next 4 albums (dir 1: swipe left; after the last page it starts again) or, only when there is one, the previous 4 (dir -1: swipe right). */
+    private var suggestBusyAt = 0L
+    private var suggestToken = 0
     private fun swipeSuggest(dir: Int) {
         val row = queueCoverRow ?: return
-        if (suggestBusy) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (suggestBusy && now - suggestBusyAt < 450L) return
         val pages = (suggestAll.size + 3) / 4
+        row.animate().cancel(); row.alpha = 1f; row.translationX = 0f   // never starts from a half-finished slide
         if (pages <= 1) return
         val newPage = if (dir > 0) (suggestPage + 1) % pages else if (suggestPage > 0) suggestPage - 1 else return
-        suggestBusy = true
+        suggestBusy = true; suggestBusyAt = now
+        val token = ++suggestToken
+        // Fusion II 54: whatever happens to the animation (cancelled, view detached), after 450 ms the covers are visible, in place and ready for the next swipe
+        handler.postDelayed({ if (token == suggestToken) { suggestBusy = false; row.alpha = 1f; row.translationX = 0f } }, 450L)
         val w = dp(70).toFloat()
         row.animate().translationX(-dir * w).alpha(0f).setDuration(80L).withEndAction {
+            if (token != suggestToken) return@withEndAction
             suggestPage = newPage
             applySuggestCovers()
             row.translationX = dir * w
-            row.animate().translationX(0f).alpha(1f).setDuration(200L).setInterpolator(DecelerateInterpolator(1.6f)).withEndAction { suggestBusy = false }.start()
+            row.animate().translationX(0f).alpha(1f).setDuration(200L).setInterpolator(DecelerateInterpolator(1.6f)).withEndAction { if (token == suggestToken) suggestBusy = false }.start()
         }.start()
     }
 
