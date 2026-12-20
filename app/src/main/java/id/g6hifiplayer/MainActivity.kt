@@ -4382,8 +4382,8 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         }
         if (UiMode.round) background = shape(LINE, 999) else setBackgroundColor(LINE)
         clipToOutline = !UiMode.round   // TINT: CircleArt draws the circle itself, so the dot in the corner stays
-        // Fusion II 58 (all modes): Fusion II 59: the Hi-Res logo (Fusion II 60: 8dp = same proportion as the 11dp logo on the 52dp mini player cover) in its usual place: flush in the corner of the box in Tint, normal margin in Blur / Classic
-        suggestAll.getOrNull(n)?.let { ti -> tracks.getOrNull(ti)?.folder }?.let { f -> if (f in hiResFolders()) foreground = HiResBadgeDrawable(this@MainActivity, dp(8).toFloat(), flush = UiMode.round) }
+        // Fusion II 58 (all modes): Fusion II 59: the Hi-Res logo (Fusion II 61: no minimum size = 12% of the cover width, the same proportion as the logo on the 4x2 widget cover) in its usual place: flush in the corner of the box in Tint, normal margin in Blur / Classic
+        suggestAll.getOrNull(n)?.let { ti -> tracks.getOrNull(ti)?.folder }?.let { f -> if (f in hiResFolders()) foreground = HiResBadgeDrawable(this@MainActivity, flush = UiMode.round) }
         outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) {
                 when {
