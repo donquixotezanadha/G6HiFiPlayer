@@ -1083,7 +1083,11 @@ class MainActivity : Activity() {
                     val ti = suggestTracks.getOrNull(i)
                     if (ti != null && ti in tracks.indices) {
                         val t = tracks[ti]
-                        showAlbumOptions(t.folder, tracks.indices.filter { tracks[it].folder == t.folder }, this, albumLabel(t.artist.orEmpty(), t.album.orEmpty().ifBlank { t.folder }), aboveAnchor = true)
+                        val idx = tracks.indices.filter { tracks[it].folder == t.folder }
+                        val albumName = t.album.orEmpty().ifBlank { t.folder }
+                        val artistName = t.artist.orEmpty()
+                        // Fusion II 51: "Add to queue" gives the same short toast as the Album tab ("Album - Artist added to queue")
+                        showAlbumOptions(t.folder, idx, this, albumLabel(artistName, albumName), aboveAnchor = true, onAddToQueue = { addAlbumToQueue(idx, t.folder, "", albumName, artistName) })
                     }
                     true
                 }
@@ -4451,11 +4455,11 @@ class MainActivity : Activity() {
             updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
         }
         // the playing track always stands at the TOP of the window (the list has room below its end for that); a new track makes the list glide there (700 ms, the Simplified ease)
-        box.setPadding(0, 0, 0, (windowH * 0.7f).toInt())
+        box.setPadding(0, 0, 0, dp(6))   // Fusion II 51: the list ends at its last track (no extra room); the playing track stands at the top whenever the list is long enough
         var scrollAnim: android.animation.ValueAnimator? = null
         fun goToPlaying(animate: Boolean) {
             scroll.post {
-                val target = maxOf(0, (playingRowView?.top ?: 0) - dp(2))
+                val target = (playingRowView?.top ?: 0).minus(dp(2)).coerceIn(0, maxOf(0, box.height - scroll.height))
                 scrollAnim?.cancel()
                 if (!animate || Math.abs(scroll.scrollY - target) < dp(4)) { scroll.scrollTo(0, target); return@post }
                 scrollAnim = android.animation.ValueAnimator.ofInt(scroll.scrollY, target).apply {
@@ -4590,15 +4594,15 @@ class MainActivity : Activity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(floatingWindowWidth(), WindowManager.LayoutParams.WRAP_CONTENT)
         dialog.window?.setDimAmount(0.55f)
-        if (aboveAnchor && anchor != null) {   // Fusion II 49: held cover = the window stands just above the cover row (bottom edge 10dp over the cover), not in the middle of the screen
+        if (aboveAnchor && anchor != null) {   // Fusion II 49: held cover = the window stands just above the cover row (bottom edge 24dp over the cover), not in the middle of the screen
             val loc = IntArray(2); anchor.getLocationOnScreen(loc)
             dialog.window?.let { w ->
                 w.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-                val at = w.attributes; at.y = resources.displayMetrics.heightPixels - loc[1] + dp(10); w.attributes = at   // rough place first, corrected by the real size below
+                val at = w.attributes; at.y = resources.displayMetrics.heightPixels - loc[1] + dp(24); w.attributes = at   // rough place first, corrected by the real size below
             }
             panel.post { panel.post {
                 val pl = IntArray(2); panel.getLocationOnScreen(pl)
-                val delta = (pl[1] + panel.height) - (loc[1] - dp(10))
+                val delta = (pl[1] + panel.height) - (loc[1] - dp(24))
                 if (Math.abs(delta) > dp(2)) dialog.window?.let { w -> val at = w.attributes; at.y += delta; w.attributes = at }
             } }
         }
