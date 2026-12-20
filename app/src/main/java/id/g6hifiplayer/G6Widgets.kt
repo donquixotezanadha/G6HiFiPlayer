@@ -391,7 +391,7 @@ object G6Widgets {
 
             if (ids4.isNotEmpty()) {
                 // Rounded-square cover for the 4x1. updateAppWidget has already copied the bitmap into the outgoing parcel.
-                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else CORNER_FRACTION, hires)
+                val cover = coverBitmap(app, hasTrack, coverFraction(CORNER_FRACTION), hires)
                 try {
                     val views = build4x1(app, R.layout.g6_widget_4x1, title, artist, album, hasTrack, playing, position, duration, cover, light)
                     try { manager.updateAppWidget(ids4, views) } catch (e: Exception) { Log.w(TAG, "4x1 update failed", e) }
@@ -411,7 +411,7 @@ object G6Widgets {
             }
             for (id in idsBlur2) {
                 val bg = blurBackground(app, manager, id, hasTrack, light)
-                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else COVER_WIDGET_FRACTION, hires)
+                val cover = coverBitmap(app, hasTrack, coverFraction(COVER_WIDGET_FRACTION), hires)
                 try {
                     val views = buildBlur4x2(app, title, artist, hasTrack, playing, position, duration, bg, cover, light)
                     try { manager.updateAppWidget(id, views) } catch (e: Exception) { Log.w(TAG, "blur 4x2 update failed", e) }
@@ -430,7 +430,7 @@ object G6Widgets {
                 }
             }
             if (idsSimple.isNotEmpty()) {
-                val cover = coverBitmap(app, hasTrack, if (UiIcons.classic) 0f else COVER_WIDGET_FRACTION, hires)
+                val cover = coverBitmap(app, hasTrack, coverFraction(COVER_WIDGET_FRACTION), hires)
                 try {
                     val views = buildSimple4x1(app, title, artist, album, hasTrack, cover, light)
                     try { manager.updateAppWidget(idsSimple, views) } catch (e: Exception) { Log.w(TAG, "simple 4x1 update failed", e) }
@@ -862,7 +862,7 @@ object G6Widgets {
                     if (rounded !== raw) raw.recycle()
                     if (hires) {
                         // Build 2.17: Hi-Res badge on the finished crop, so a round cover never cuts it off.
-                        val badge = HiResBadgeDrawable(context, circle = fraction >= 0.5f)
+                        val badge = HiResBadgeDrawable(context, circle = fraction >= 0.5f && !UiMode.round, flush = fraction >= 0.5f && UiMode.round)
                         badge.setBounds(0, 0, rounded.width, rounded.height)
                         badge.draw(Canvas(rounded))
                     }
@@ -872,6 +872,9 @@ object G6Widgets {
         }
         return placeholder(context, fraction)
     }
+
+    /** Fusion II 58: TINT = every cover is a circle (the Hi-Res logo then sits flush in the corner of the box). */
+    private fun coverFraction(f: Float): Float = if (UiIcons.classic) 0f else if (UiMode.round) CIRCLE_FRACTION else f
 
     private fun roundCorners(source: Bitmap, fraction: Float): Bitmap {
         // a circle needs a square picture: cut the middle of a wide / tall cover first

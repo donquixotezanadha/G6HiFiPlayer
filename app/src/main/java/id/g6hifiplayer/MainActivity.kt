@@ -1996,6 +1996,25 @@ class MainActivity : Activity() {
     }
 
     /** Fusion II 55: horizontal strip that follows the finger smoothly and then always settles on whole cells (snap per album); a flick moves at most one page (4 cells). */
+/** Fusion II 58: an ImageView that, in TINT, draws its picture as a circle itself (centre-crop, anti-aliased) without clipping the view, so a badge in the corner of the box stays visible. Other modes: plain ImageView. */
+private open class CircleArt(context: Context) : ImageView(context) {
+    private val circle = UiMode.round
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val m = android.graphics.Matrix()
+    private var shaderFor: android.graphics.Bitmap? = null
+    private var shader: android.graphics.BitmapShader? = null
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val bmp = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        if (!circle || bmp == null || bmp.isRecycled || width <= 0 || height <= 0) { super.onDraw(canvas); return }
+        if (shaderFor !== bmp) { shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP); shaderFor = bmp }
+        val s = maxOf(width.toFloat() / bmp.width, height.toFloat() / bmp.height)
+        m.setScale(s, s); m.postTranslate((width - bmp.width * s) / 2f, (height - bmp.height * s) / 2f)
+        shader!!.setLocalMatrix(m)
+        paint.shader = shader
+        canvas.drawCircle(width / 2f, height / 2f, minOf(width, height) / 2f, paint)
+    }
+}
+
 private class CoverStrip(context: Context, private val cell: Int, private val visibleCells: Int, private val onMoved: () -> Unit) : android.widget.HorizontalScrollView(context) {
     private var vt: android.view.VelocityTracker? = null
     private var anim: android.animation.ValueAnimator? = null
@@ -2199,7 +2218,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             isFocusable = true
             setOnClickListener { slideToPage("player", true) }   // Hifi 2.73 classic 114: touching the mini player brings Now Playing in sliding up
         }
-        queueMiniArt = ImageView(this).apply {
+        queueMiniArt = CircleArt(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             themed { background = shape(ART, coverR(8)) }
             roundCorners(coverR(8))
@@ -2743,7 +2762,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             val queueIndices = entries.map { it.index }
             val pageW = if (albumRows.width > 0) albumRows.width else resources.displayMetrics.widthPixels - dp(32)
             val gridCover = ((pageW - dp(14)) / 2 - dp(6)) * 13 / 10   // Hifi 2.73 classic 82: the grid cover size + 30% (classic 80/81: exactly the grid size)
-            val bigCover = ImageView(this).apply {
+            val bigCover = CircleArt(this).apply {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(ART, coverR(10))
@@ -2834,7 +2853,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                     }
                 }
             }
-            val cover = object : ImageView(this) {
+            val cover = object : CircleArt(this) {
                 override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = super.onMeasure(widthMeasureSpec, widthMeasureSpec)
             }.apply {
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BOUNDS   // Hifi 2.73 classic 90: a centre-cropped cover never draws outside its square, whatever the parents clip
@@ -2981,7 +3000,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             isFocusable = true
             rowRipple()
         }
-        val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; themed { background = shape(ART, coverR(8)) } }
+        val cover = CircleArt(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; themed { background = shape(ART, coverR(8)) } }
         applyTrackHiResBadge(cover, t)
         row.addView(cover, LinearLayout.LayoutParams(dp(54), dp(54)))
         val details = LinearLayout(this).apply {
@@ -3970,17 +3989,17 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         if (hires == hiResBadgeShown) return
         hiResBadgeShown = hires
         playerCoverView?.let { it.hiRes = hires; it.invalidate() }
-        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat()) else null
+        if (::queueMiniArt.isInitialized) queueMiniArt.foreground = if (hires) HiResBadgeDrawable(this, dp(11).toFloat(), flush = UiMode.round) else null
         if (prepared) updatePlaybackNotification(try { player?.isPlaying == true } catch (_: Exception) { false })
     }
 
     /** Build 2.31: persistent badge for each cached album/track cover, independent of the currently playing song. */
     private fun applyTrackHiResBadge(target: ImageView, track: Track) {
-        target.foreground = if ((track.bitDepth ?: 0) >= 24) HiResBadgeDrawable(this) else null
+        target.foreground = if ((track.bitDepth ?: 0) >= 24) HiResBadgeDrawable(this, flush = UiMode.round) else null
     }
 
     private fun applyAlbumHiResBadge(target: ImageView, albumTracks: List<Track>) {
-        target.foreground = if (albumTracks.any { (it.bitDepth ?: 0) >= 24 }) HiResBadgeDrawable(this) else null
+        target.foreground = if (albumTracks.any { (it.bitDepth ?: 0) >= 24 }) HiResBadgeDrawable(this, flush = UiMode.round) else null
     }
 
     /**
@@ -4347,7 +4366,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     /** Hifi Fusion II: the whole queue; the playing track sits just above the top cut (the title above already shows it); a new track makes the list glide up (Simplified). */
 
     /** Fusion II 55: one cover cell (hold = the Album options window, a tap does nothing). Shape: Blur rounded, Classic square, Tint circle. */
-    private fun makeCoverCell(n: Int): ImageView = ImageView(this).apply {
+    private fun makeCoverCell(n: Int): ImageView = CircleArt(this).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         isClickable = true; isFocusable = false; isHapticFeedbackEnabled = false
         setOnLongClickListener {
@@ -4361,8 +4380,10 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             }
             true
         }
-        setBackgroundColor(LINE)
-        clipToOutline = true
+        if (UiMode.round) background = shape(LINE, 999) else setBackgroundColor(LINE)
+        clipToOutline = !UiMode.round   // TINT: CircleArt draws the circle itself, so the dot in the corner stays
+        // Fusion II 58 (all modes): a small yellow-orange dot in the bottom-right corner = Hi-Res album, instead of the Hi-Res logo
+        suggestAll.getOrNull(n)?.let { ti -> tracks.getOrNull(ti)?.folder }?.let { f -> if (f in hiResFolders()) foreground = HiResDotDrawable(dp(4).toFloat(), if (UiMode.round) 0f else dp(4).toFloat()) }
         outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) {
                 when {
@@ -4372,6 +4393,13 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                 }
             }
         }
+    }
+
+    private var hiResFoldersCache: Set<String>? = null
+    private var hiResFoldersFor = -1
+    private fun hiResFolders(): Set<String> {
+        if (hiResFoldersFor != tracks.size || hiResFoldersCache == null) { hiResFoldersCache = tracks.filter { (it.bitDepth ?: 0) >= 24 }.map { it.folder }.toSet(); hiResFoldersFor = tracks.size }
+        return hiResFoldersCache!!
     }
 
     /** Fusion II 55: builds the strip for the current suggestion list (new playing album = new list, back at the start). */
@@ -4632,7 +4660,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                             scrollLibraryToTop()
                         }
                     }
-                    val mini = object : ImageView(this) {
+                    val mini = object : CircleArt(this) {
                         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = super.onMeasure(widthMeasureSpec, widthMeasureSpec)
                     }.apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -4750,8 +4778,9 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     /** Build 2.4: clips a view (an album cover) to rounded corners, whatever its background is. */
     /** Hifi 2.68: covers are square in Classic only. */
     /** Fusion 4: Classic mode = square covers (as Classic); Blur and Tint keep the rounded ones. */
-    private fun coverR(radiusDp: Int) = if (UiIcons.classic) 0 else radiusDp
+    private fun coverR(radiusDp: Int) = if (UiIcons.classic) 0 else if (UiMode.round) 999 else radiusDp   // Fusion II 58: TINT = circle covers (999 = more than half, the drawable clamps it)
     private fun View.roundCorners(radiusDp: Int) {
+        if (UiMode.round) { clipToOutline = false; return }   // Fusion II 58: TINT covers are drawn as circles by CircleArt itself, so the Hi-Res logo in the corner is not cut
         clipToOutline = true
         outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(view: View, outline: android.graphics.Outline) {
