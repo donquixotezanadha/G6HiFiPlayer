@@ -2002,10 +2002,11 @@ private class CoverStrip(context: Context, private val cell: Int, private val vi
     init {
         overScrollMode = OVER_SCROLL_NEVER
         isHorizontalScrollBarEnabled = false
-        isHorizontalFadingEdgeEnabled = true
-        setFadingEdgeLength((10f * context.resources.displayMetrics.density).toInt())
+        isHorizontalFadingEdgeEnabled = false   // Fusion II 56: flat cut at the edges (no fade)
         addView(LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }, ViewGroup.LayoutParams(-2, -1))
     }
+    // Fusion II 56: the strip is cut flat at its own 4-cover window (without padding a scroll view does not clip, so the hidden covers showed over the whole width)
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); clipBounds = android.graphics.Rect(0, 0, w, h) }
     override fun fling(velocityX: Int) { /* no free fling: the snap below decides where it stops */ }
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) { super.onScrollChanged(l, t, oldl, oldt); onMoved() }
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -2029,8 +2030,8 @@ private class CoverStrip(context: Context, private val cell: Int, private val vi
         if (to == scrollX) return
         anim?.cancel()
         anim = android.animation.ValueAnimator.ofInt(scrollX, to).apply {
-            duration = (200 + 45 * Math.abs(target - base)).toLong().coerceAtMost(420L)
-            interpolator = android.view.animation.DecelerateInterpolator(1.8f)
+            duration = (320 + 70 * Math.abs(target - base)).toLong().coerceAtMost(620L)   // Fusion II 56: a little longer and softer
+            interpolator = android.view.animation.PathInterpolator(0.2f, 0.7f, 0.15f, 1f)    // quick start (takes over from the finger), very soft landing
             addUpdateListener { scrollTo(it.animatedValue as Int, 0) }
             start()
         }
