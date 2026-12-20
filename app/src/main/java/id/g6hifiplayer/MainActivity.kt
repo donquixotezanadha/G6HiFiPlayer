@@ -512,7 +512,7 @@ class MainActivity : Activity() {
         hiResBadgeShown = false
         darkDrawables.clear()
         // Classic theme: the page is transparent and the softened cover is drawn behind it (see DarkBackdropDrawable).
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.TRANSPARENT) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.TRANSPARENT); clipChildren = false; clipToPadding = false }   // Fusion II 62: the ripple of the three dots (4dp below the header bar) is no longer cut
         pageRoot = root
         val scroll = ScrollView(this).apply { clipToPadding = false; isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER }
         pageScroll = scroll
@@ -4383,7 +4383,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         if (UiMode.round) background = shape(LINE, 999) else setBackgroundColor(LINE)
         clipToOutline = !UiMode.round   // TINT: CircleArt draws the circle itself, so the dot in the corner stays
         // Fusion II 58 (all modes): Fusion II 59: the Hi-Res logo (Fusion II 61: no minimum size = 12% of the cover width, the same proportion as the logo on the 4x2 widget cover) in its usual place: flush in the corner of the box in Tint, normal margin in Blur / Classic
-        suggestAll.getOrNull(n)?.let { ti -> tracks.getOrNull(ti)?.folder }?.let { f -> if (f in hiResFolders()) foreground = HiResBadgeDrawable(this@MainActivity, flush = UiMode.round) }
+        suggestAll.getOrNull(n)?.let { ti -> tracks.getOrNull(ti)?.folder }?.let { f -> if (f in hiResFolders()) foreground = HiResBadgeDrawable(this@MainActivity, flush = UiMode.round, extraMarginPx = if (UiMode.classic) 0f else dp(2).toFloat())   // Fusion II 62: BLUR = the logo moves 2dp inward, out of the rounded corner of the small cover }
         outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) {
                 when {
@@ -4845,6 +4845,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         // The bar's own top padding is the status-bar inset; children are NOT offset again (that clipped them in 1.4).
         val bar = FrameLayout(this).apply { setPadding(0, statusInset, 0, 0); setBackgroundColor(Color.TRANSPARENT); clipChildren = false; clipToPadding = false }
         headerBar = bar; headerInset = statusInset
+        bar.translationZ = dp(1).toFloat()   // Fusion II 62: drawn above the page under it, so the lower edge of the dots ripple is not covered
         headerTitle = pageHeader("Now Playing", 20).apply { textSize = 20f }
         // Hifi 2.4: scan progress (small text + thin bar) to the right of the title, as long as the space up to the settings icon.
         scanProgressText = text("", 10f, MUTED, false).apply {

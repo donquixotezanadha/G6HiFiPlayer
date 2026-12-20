@@ -17,7 +17,7 @@ import android.graphics.drawable.Drawable
  * Drawn as a view foreground, or onto a bitmap for the notification / widgets.
  * [circle] = the cover is round (2x2 widget): the logo sits further in, so it is not cut off by the circle.
  */
-class HiResBadgeDrawable(context: Context, private val minWidthPx: Float = 0f, private val circle: Boolean = false, private val flush: Boolean = false) : Drawable() {
+class HiResBadgeDrawable(context: Context, private val minWidthPx: Float = 0f, private val circle: Boolean = false, private val flush: Boolean = false, private val extraMarginPx: Float = 0f) : Drawable() {
     private val logo: Bitmap? = loadLogo(context.applicationContext)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val src = Rect()
@@ -37,7 +37,7 @@ class HiResBadgeDrawable(context: Context, private val minWidthPx: Float = 0f, p
             val bottom = b.exactCenterY() + r * 0.66f
             box.set(right - side, bottom - side, right, bottom)
         } else {
-            val margin = if (flush) 0f else maxOf(w * 0.04f, side * 0.12f)   // Fusion II 58: TINT (round covers) = flush in the corner of the cover box, outside the circle
+            val margin = (if (flush) 0f else maxOf(w * 0.04f, side * 0.12f)) + extraMarginPx   // Fusion II 58: TINT (round covers) = flush in the corner of the cover box, outside the circle
             box.set(b.right - margin - side, b.bottom - margin - side, b.right - margin, b.bottom - margin)
         }
         src.set(0, 0, img.width, img.height)
