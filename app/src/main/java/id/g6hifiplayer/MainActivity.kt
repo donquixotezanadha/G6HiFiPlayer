@@ -1056,7 +1056,7 @@ class MainActivity : Activity() {
         playerPanel.addView(queueStage, FrameLayout.LayoutParams(-1, dp(STAGE_H_DP), Gravity.TOP))
         // Fusion II 39: clear queue = ONLY the x (the same x as the rows of each mode), round ripple, no background, in an overlay of its own in front of the picture:
         // at the right side gap, level with the big title; the big title is shortened with "..." before it reaches the x (see QueueStageView.drawRow)
-        val groupTint = { if (UiIcons.classic) ACTION_GREY else WHITE }   // Fusion II 54: the x and the arrow always have the SAME colour (white in Blur / Tint, grey in Classic), also after a palette change
+        val groupTint = { ICON_SOFT }   // Fusion II 57: the x and the arrow take the colour of the album icon (ICON_SOFT, also after a palette change). Fusion II 54: the x and the arrow always have the SAME colour (white in Blur / Tint, grey in Classic), also after a palette change
         val clearChip = removeButton { onClearChip() }.apply { themed { tintAction(this, groupTint()) }; tintAction(this, groupTint()); contentDescription = "Clear queue list" }
         queueClearBtn = clearChip
         playerPanel.addView(clearChip, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END))
