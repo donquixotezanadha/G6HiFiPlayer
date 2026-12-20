@@ -1075,42 +1075,10 @@ class MainActivity : Activity() {
         }
         playerPanel.addView(queueArrow, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END))
         // Fusion II 40/47: four small covers under the controls (hold = album options): playing track, next, and the one after it. Blur = rounded, Classic (White/Black) = flat square, Tint = circle.
-        val coverRow = SwipePagerRow(this) { dir -> swipeSuggest(dir) }.apply { orientation = LinearLayout.HORIZONTAL; isClickable = false; isFocusable = false }
-        queueCoverRow = coverRow
-        queueCoverViews.clear()
-        for (i in 0 until 4) {
-            val iv = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                isClickable = true; isFocusable = false; isHapticFeedbackEnabled = false
-                // Fusion II 47: hold = the album options of the Album tab (Play album / Add to queue); a plain tap does nothing
-                setOnLongClickListener {
-                    val ti = suggestAll.getOrNull(suggestPage * 4 + i)
-                    if (ti != null && ti in tracks.indices) {
-                        val t = tracks[ti]
-                        val idx = tracks.indices.filter { tracks[it].folder == t.folder }
-                        val albumName = t.album.orEmpty().ifBlank { t.folder }
-                        val artistName = t.artist.orEmpty()
-                        // Fusion II 51: "Add to queue" gives the same short toast as the Album tab ("Album - Artist added to queue")
-                        showAlbumOptions(t.folder, idx, this, albumLabel(artistName, albumName), aboveAnchor = true, onAddToQueue = { addAlbumToQueue(idx, t.folder, "", albumName, artistName) })
-                    }
-                    true
-                }
-                setBackgroundColor(LINE)
-                clipToOutline = true
-                outlineProvider = object : android.view.ViewOutlineProvider() {
-                    override fun getOutline(v: View, o: android.graphics.Outline) {
-                        when {
-                            UiMode.round -> o.setOval(0, 0, v.width, v.height)
-                            UiMode.classic -> o.setRect(0, 0, v.width, v.height)
-                            else -> o.setRoundRect(0, 0, v.width, v.height, dp(9).toFloat())
-                        }
-                    }
-                }
-            }
-            queueCoverViews.add(iv)
-            coverRow.addView(iv, LinearLayout.LayoutParams(dp(COVER_TRIO_DP), dp(COVER_TRIO_DP)).apply { if (i > 0) leftMargin = dp(16) })
-        }
-        playerPanel.addView(coverRow, FrameLayout.LayoutParams(-2, dp(COVER_TRIO_DP), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        // Fusion II 55: the covers are ONE strip of all suggested albums that follows the finger smoothly, but always comes to rest on whole albums (4 visible, snap per album)
+        val coverRow = CoverStrip(this, dp(COVER_TRIO_DP + 16), 4) { loadVisibleCovers() }.apply { isClickable = false; isFocusable = false }
+        queueCoverStrip = coverRow
+        playerPanel.addView(coverRow, FrameLayout.LayoutParams(dp(4 * COVER_TRIO_DP + 3 * 16), dp(COVER_TRIO_DP), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         // Fusion II 48: the Album icon sits to the right of the four covers (same 16dp gap); the covers stay centred
         playerPanel.addView(albumBtn, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         albumBtn.translationX = dp((4 * COVER_TRIO_DP + 3 * 16) / 2 + 16 + 9).toFloat()   // half of 4 covers + 3 gaps (200dp) = 100dp, + 16dp gap + half of the 18dp icon
@@ -2027,42 +1995,45 @@ class MainActivity : Activity() {
         songsPanel.addView(heading)
     }
 
-    /** Fusion II 52: a row that turns a clear sideways swipe into one page step (children keep tap / long press). */
-private class SwipePagerRow(context: Context, private val onSwipe: (Int) -> Unit) : LinearLayout(context) {
-    private val dens = context.resources.displayMetrics.density
-    private val slop = maxOf(4f * dens, android.view.ViewConfiguration.get(context).scaledTouchSlop * 0.6f)   // Fusion II 53: starts earlier
-    private val need = 18f * dens   // Fusion II 53: a shorter swipe is enough (was 36dp)
+    /** Fusion II 55: horizontal strip that follows the finger smoothly and then always settles on whole cells (snap per album); a flick moves at most one page (4 cells). */
+private class CoverStrip(context: Context, private val cell: Int, private val visibleCells: Int, private val onMoved: () -> Unit) : android.widget.HorizontalScrollView(context) {
     private var vt: android.view.VelocityTracker? = null
-    private var downX = 0f
-    private var downY = 0f
-    private var tracking = false
-    override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
-        when (e.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; tracking = false; vt?.recycle(); vt = android.view.VelocityTracker.obtain(); vt?.addMovement(e) }
-            android.view.MotionEvent.ACTION_MOVE -> {
-                vt?.addMovement(e)
-                val dx = e.x - downX; val dy = e.y - downY
-                if (!tracking && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy)) { tracking = true; parent?.requestDisallowInterceptTouchEvent(true); return true }
-            }
-        }
-        return false
+    private var anim: android.animation.ValueAnimator? = null
+    init {
+        overScrollMode = OVER_SCROLL_NEVER
+        isHorizontalScrollBarEnabled = false
+        isHorizontalFadingEdgeEnabled = true
+        setFadingEdgeLength((10f * context.resources.displayMetrics.density).toInt())
+        addView(LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }, ViewGroup.LayoutParams(-2, -1))
     }
-    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
-        when (e.actionMasked) {
-            android.view.MotionEvent.ACTION_MOVE -> vt?.addMovement(e)
-            android.view.MotionEvent.ACTION_UP -> {
-                if (tracking) {
-                    vt?.addMovement(e); vt?.computeCurrentVelocity(1000)
-                    val vx = vt?.xVelocity ?: 0f
-                    val dx = e.x - downX
-                    // a short distance is enough, and a quick flick counts even when it is shorter still
-                    if (Math.abs(dx) >= need || (Math.abs(dx) >= 8f * dens && Math.abs(vx) > 500f * dens / 2f)) onSwipe(if (dx < 0) 1 else -1)
-                }
-                tracking = false; vt?.recycle(); vt = null
-            }
-            android.view.MotionEvent.ACTION_CANCEL -> { tracking = false; vt?.recycle(); vt = null }
+    override fun fling(velocityX: Int) { /* no free fling: the snap below decides where it stops */ }
+    override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) { super.onScrollChanged(l, t, oldl, oldt); onMoved() }
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) { anim?.cancel(); vt?.recycle(); vt = android.view.VelocityTracker.obtain() }
+        vt?.addMovement(ev)
+        val r = super.dispatchTouchEvent(ev)
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_UP || ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+            vt?.computeCurrentVelocity(1000)
+            snap(vt?.xVelocity ?: 0f)
+            vt?.recycle(); vt = null
         }
-        return tracking || e.actionMasked == android.view.MotionEvent.ACTION_DOWN
+        return r
+    }
+    private fun snap(vx: Float) {
+        val count = (getChildAt(0) as? LinearLayout)?.childCount ?: 0
+        val maxIndex = maxOf(0, count - visibleCells)
+        val base = Math.round(scrollX / cell.toFloat())
+        val projected = (scrollX - vx * 0.10f) / cell
+        val target = Math.round(projected).coerceIn(base - visibleCells, base + visibleCells).coerceIn(0, maxIndex)
+        val to = target * cell
+        if (to == scrollX) return
+        anim?.cancel()
+        anim = android.animation.ValueAnimator.ofInt(scrollX, to).apply {
+            duration = (200 + 45 * Math.abs(target - base)).toLong().coerceAtMost(420L)
+            interpolator = android.view.animation.DecelerateInterpolator(1.8f)
+            addUpdateListener { scrollTo(it.animatedValue as Int, 0) }
+            start()
+        }
     }
 }
 
@@ -4323,10 +4294,9 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     private var queueClearBtn: View? = null
     private var suggestKey = ""
     private var suggestAll: List<Int> = emptyList()   // Fusion II 52: ALL other albums (first track of each), in the stable pseudo-random order; the covers show 4 of them per page
-    private var suggestPage = 0
-    private var suggestBusy = false
-    private var queueCoverRow: View? = null
-    private val queueCoverViews = ArrayList<ImageView>()   // Fusion II 40: the three small covers under the controls
+    private var queueCoverStrip: CoverStrip? = null
+    private var coverCells: List<ImageView> = emptyList()
+    private var coverLoaded = BooleanArray(0)
     private var clearAnimating = false
     private fun onClearChip() {
         val n = playbackQueue.count { it in tracks.indices }
@@ -4375,38 +4345,54 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
 
     /** Hifi Fusion II: the whole queue; the playing track sits just above the top cut (the title above already shows it); a new track makes the list glide up (Simplified). */
 
-    /** Fusion II 52: fills the four small covers with the current page of suggested albums. */
-    private fun applySuggestCovers() {
-        val from = suggestPage * 4
-        for ((i, iv) in queueCoverViews.withIndex()) {
-            val ti = suggestAll.getOrNull(from + i)
-            if (ti != null && ti in tracks.indices) { iv.visibility = View.VISIBLE; loadArtworkInto(iv, tracks[ti]) } else { iv.setImageDrawable(null); iv.visibility = View.INVISIBLE }
+    /** Fusion II 55: one cover cell (hold = the Album options window, a tap does nothing). Shape: Blur rounded, Classic square, Tint circle. */
+    private fun makeCoverCell(n: Int): ImageView = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        isClickable = true; isFocusable = false; isHapticFeedbackEnabled = false
+        setOnLongClickListener {
+            val ti = suggestAll.getOrNull(n)
+            if (ti != null && ti in tracks.indices) {
+                val t = tracks[ti]
+                val idx = tracks.indices.filter { tracks[it].folder == t.folder }
+                val albumName = t.album.orEmpty().ifBlank { t.folder }
+                val artistName = t.artist.orEmpty()
+                showAlbumOptions(t.folder, idx, this, albumLabel(artistName, albumName), aboveAnchor = true, onAddToQueue = { addAlbumToQueue(idx, t.folder, "", albumName, artistName) })
+            }
+            true
+        }
+        setBackgroundColor(LINE)
+        clipToOutline = true
+        outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, o: android.graphics.Outline) {
+                when {
+                    UiMode.round -> o.setOval(0, 0, v.width, v.height)
+                    UiMode.classic -> o.setRect(0, 0, v.width, v.height)
+                    else -> o.setRoundRect(0, 0, v.width, v.height, dp(9).toFloat())
+                }
+            }
         }
     }
 
-    /** Fusion II 52: swipe on the covers = the next 4 albums (dir 1: swipe left; after the last page it starts again) or, only when there is one, the previous 4 (dir -1: swipe right). */
-    private var suggestBusyAt = 0L
-    private var suggestToken = 0
-    private fun swipeSuggest(dir: Int) {
-        val row = queueCoverRow ?: return
-        val now = android.os.SystemClock.uptimeMillis()
-        if (suggestBusy && now - suggestBusyAt < 450L) return
-        val pages = (suggestAll.size + 3) / 4
-        row.animate().cancel(); row.alpha = 1f; row.translationX = 0f   // never starts from a half-finished slide
-        if (pages <= 1) return
-        val newPage = if (dir > 0) (suggestPage + 1) % pages else if (suggestPage > 0) suggestPage - 1 else return
-        suggestBusy = true; suggestBusyAt = now
-        val token = ++suggestToken
-        // Fusion II 54: whatever happens to the animation (cancelled, view detached), after 450 ms the covers are visible, in place and ready for the next swipe
-        handler.postDelayed({ if (token == suggestToken) { suggestBusy = false; row.alpha = 1f; row.translationX = 0f } }, 450L)
-        val w = dp(70).toFloat()
-        row.animate().translationX(-dir * w).alpha(0f).setDuration(80L).withEndAction {
-            if (token != suggestToken) return@withEndAction
-            suggestPage = newPage
-            applySuggestCovers()
-            row.translationX = dir * w
-            row.animate().translationX(0f).alpha(1f).setDuration(200L).setInterpolator(DecelerateInterpolator(1.6f)).withEndAction { if (token == suggestToken) suggestBusy = false }.start()
-        }.start()
+    /** Fusion II 55: builds the strip for the current suggestion list (new playing album = new list, back at the start). */
+    private fun rebuildCoverCells() {
+        val strip = queueCoverStrip ?: return
+        val box = strip.getChildAt(0) as? LinearLayout ?: return
+        box.removeAllViews()
+        coverCells = suggestAll.indices.map { n -> makeCoverCell(n).also { box.addView(it, LinearLayout.LayoutParams(dp(COVER_TRIO_DP), dp(COVER_TRIO_DP)).apply { rightMargin = dp(16) }) } }
+        coverLoaded = BooleanArray(suggestAll.size)
+        strip.scrollTo(0, 0)
+        loadVisibleCovers()
+    }
+
+    /** Fusion II 55: only the covers near the visible window get their picture (the list can hold hundreds of albums). */
+    private fun loadVisibleCovers() {
+        val strip = queueCoverStrip ?: return
+        val first = strip.scrollX / dp(COVER_TRIO_DP + 16)
+        for (n in maxOf(0, first - 1)..minOf(suggestAll.size - 1, first + 6)) {
+            if (coverLoaded[n]) continue
+            val ti = suggestAll[n]
+            if (ti in tracks.indices) { loadArtworkInto(coverCells[n], tracks[ti]); coverLoaded[n] = true }
+        }
     }
 
     private fun renderQueueRows(snap: Boolean = false) {
@@ -4431,9 +4417,8 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                 val firstOf = LinkedHashMap<String, Int>()
                 for ((i, t) in tracks.withIndex()) if (!firstOf.containsKey(t.folder)) firstOf[t.folder] = i
                 suggestAll = firstOf.filterKeys { it != curFolder }.values.toList().shuffled(java.util.Random((curFolder ?: "").hashCode().toLong()))
-                suggestPage = 0
+                rebuildCoverCells()
             }
-            applySuggestCovers()
         }
     }
 
