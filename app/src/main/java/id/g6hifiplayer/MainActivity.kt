@@ -1063,8 +1063,10 @@ class MainActivity : Activity() {
         val queueArrow = ImageView(this).apply {
             setImageResource(UiIcons.pick(R.drawable.ic_chevron_up))
             scaleType = ImageView.ScaleType.CENTER
-            themed { imageTintList = ColorStateList.valueOf(ACTION_GREY) }
-            imageTintList = ColorStateList.valueOf(ACTION_GREY)
+            // Fusion II 53: the arrow takes the colour the x really has: Blur / Tint = the x is a white glyph, Classic (White / Black) = the grey x image
+            val arrowTint = { if (UiIcons.classic) ACTION_GREY else WHITE }
+            themed { imageTintList = ColorStateList.valueOf(arrowTint()) }
+            imageTintList = ColorStateList.valueOf(arrowTint())
             circleRipple()
             isClickable = true; isFocusable = true
             contentDescription = "Open the queue"
@@ -2026,15 +2028,18 @@ class MainActivity : Activity() {
 
     /** Fusion II 52: a row that turns a clear sideways swipe into one page step (children keep tap / long press). */
 private class SwipePagerRow(context: Context, private val onSwipe: (Int) -> Unit) : LinearLayout(context) {
-    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-    private val need = 36f * context.resources.displayMetrics.density
+    private val dens = context.resources.displayMetrics.density
+    private val slop = maxOf(4f * dens, android.view.ViewConfiguration.get(context).scaledTouchSlop * 0.6f)   // Fusion II 53: starts earlier
+    private val need = 18f * dens   // Fusion II 53: a shorter swipe is enough (was 36dp)
+    private var vt: android.view.VelocityTracker? = null
     private var downX = 0f
     private var downY = 0f
     private var tracking = false
     override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
         when (e.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; tracking = false }
+            android.view.MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; tracking = false; vt?.recycle(); vt = android.view.VelocityTracker.obtain(); vt?.addMovement(e) }
             android.view.MotionEvent.ACTION_MOVE -> {
+                vt?.addMovement(e)
                 val dx = e.x - downX; val dy = e.y - downY
                 if (!tracking && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy)) { tracking = true; parent?.requestDisallowInterceptTouchEvent(true); return true }
             }
@@ -2043,8 +2048,18 @@ private class SwipePagerRow(context: Context, private val onSwipe: (Int) -> Unit
     }
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         when (e.actionMasked) {
-            android.view.MotionEvent.ACTION_UP -> { if (tracking) { val dx = e.x - downX; if (Math.abs(dx) >= need) onSwipe(if (dx < 0) 1 else -1) }; tracking = false }
-            android.view.MotionEvent.ACTION_CANCEL -> tracking = false
+            android.view.MotionEvent.ACTION_MOVE -> vt?.addMovement(e)
+            android.view.MotionEvent.ACTION_UP -> {
+                if (tracking) {
+                    vt?.addMovement(e); vt?.computeCurrentVelocity(1000)
+                    val vx = vt?.xVelocity ?: 0f
+                    val dx = e.x - downX
+                    // a short distance is enough, and a quick flick counts even when it is shorter still
+                    if (Math.abs(dx) >= need || (Math.abs(dx) >= 8f * dens && Math.abs(vx) > 500f * dens / 2f)) onSwipe(if (dx < 0) 1 else -1)
+                }
+                tracking = false; vt?.recycle(); vt = null
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> { tracking = false; vt?.recycle(); vt = null }
         }
         return tracking || e.actionMasked == android.view.MotionEvent.ACTION_DOWN
     }
@@ -4377,11 +4392,11 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         val newPage = if (dir > 0) (suggestPage + 1) % pages else if (suggestPage > 0) suggestPage - 1 else return
         suggestBusy = true
         val w = dp(70).toFloat()
-        row.animate().translationX(-dir * w).alpha(0f).setDuration(110L).withEndAction {
+        row.animate().translationX(-dir * w).alpha(0f).setDuration(80L).withEndAction {
             suggestPage = newPage
             applySuggestCovers()
             row.translationX = dir * w
-            row.animate().translationX(0f).alpha(1f).setDuration(240L).setInterpolator(DecelerateInterpolator(1.6f)).withEndAction { suggestBusy = false }.start()
+            row.animate().translationX(0f).alpha(1f).setDuration(200L).setInterpolator(DecelerateInterpolator(1.6f)).withEndAction { suggestBusy = false }.start()
         }.start()
     }
 
