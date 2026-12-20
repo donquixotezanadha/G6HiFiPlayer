@@ -61,21 +61,3 @@ class HiResBadgeDrawable(context: Context, private val minWidthPx: Float = 0f, p
     }
 }
 
-/** Fusion II 58: small dot at the bottom-right corner of a suggestion cover = Hi-Res album, colours of the Hi-Res logo (yellow top-left to orange bottom-right). */
-class HiResDotDrawable(private val radiusPx: Float, private val inset: Float) : Drawable() {
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x66000000; strokeWidth = maxOf(1f, radiusPx * 0.22f) }
-    override fun draw(canvas: Canvas) {
-        val b = bounds
-        if (b.width() <= 0) return
-        val cx = b.right - inset - radiusPx
-        val cy = b.bottom - inset - radiusPx
-        fill.shader = android.graphics.LinearGradient(cx - radiusPx, cy - radiusPx, cx + radiusPx, cy + radiusPx, 0xFFFFD84A.toInt(), 0xFFFF8A1E.toInt(), android.graphics.Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, radiusPx, fill)
-        canvas.drawCircle(cx, cy, radiusPx, ring)
-    }
-    override fun setAlpha(alpha: Int) { }
-    override fun setColorFilter(colorFilter: ColorFilter?) { }
-    @Suppress("DEPRECATION")
-    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-}
