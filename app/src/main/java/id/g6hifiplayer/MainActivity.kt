@@ -117,6 +117,7 @@ class MainActivity : Activity() {
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
     private val progressEnd: Int? get() = if (UiMode.mono) AlbumAccent.vivid(albumDark, lightTheme) else if (UiMode.round) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else null
     /** Hifi Fusion II 12 (as Simplified Fusion 43): BLUR accents are white; only the playing track (marks, bars, highlight in the lists) keeps the cover accent. */
+    private val playIconTint get() = if (UiMode.mono) Color.WHITE else accentColor   // Fusion II 81: Classic play icon white on its round background
     private val trackAccent get() = if (UiMode.mono || UiMode.round) accentColor else (if (lightTheme) albumAccentLight else albumAccent)
     private val accentColor get() = if (!UiMode.mono && !UiMode.round) Color.WHITE else if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
@@ -1311,7 +1312,16 @@ class MainActivity : Activity() {
             val fill = if (::playView.isInitialized && this === playView) {
                 val fd = dp(65)   // Fusion II 80: circle 15% smaller than the 76dp of 78 (inside the 76dp play button)
                 val fi = ((width - fd) / 2).coerceAtLeast(0); val fv = ((height - fd) / 2).coerceAtLeast(0)
-                android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(withAlpha(accentColor, 0x26)) }, fi, fv, fi, fv)
+                android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    if (UiMode.mono && !lightTheme) {
+                        // Fusion II 81: Classic Black = circle in the progress accent gradient (deepened start so the white icon stays readable)
+                        val end = progressEnd ?: 0xFF6B6B6B.toInt()
+                        orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT
+                        colors = intArrayOf(mixColors(end, Color.BLACK, 0.45f) or 0xFF000000.toInt(), end or 0xFF000000.toInt())
+                    } else if (UiMode.mono) setColor(Color.BLACK)   // Classic White: solid black circle
+                    else setColor(withAlpha(accentColor, 0x26))
+                }, fi, fv, fi, fv)
             } else null
             background = RippleDrawable(ColorStateList.valueOf(withAlpha(accentColor, if (lightTheme) 0x0D else 0x1F)), fill, mask)   // Hifi 2.73 classic 77: bare icons: Dark 12%, Light 5%
             setPadding(pl, pt, pr, pb)
@@ -1384,7 +1394,7 @@ class MainActivity : Activity() {
         darkDrawables.forEach { it.veil = backdropVeil() }
         if (::prevView.isInitialized) prevView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
-        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(accentColor)
+        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(playIconTint)
         if (::seek.isInitialized) {
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
             seek.invalidate()
@@ -1422,7 +1432,7 @@ class MainActivity : Activity() {
         refreshAudioInfo()   // Hifi 2.57: re-colour the verdict / grey spans for the new theme
         if (::prevView.isInitialized) prevView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31: accent
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
-        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(accentColor)
+        if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(playIconTint)
         queueLogButton?.imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31: a little less dense than the text grey
         queueTitleView?.setTextColor(inkMuted)
         albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
@@ -3459,7 +3469,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         updateAlbumPlayingMarks(playing)
         playView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_24) else UiIcons.pick(R.drawable.ic_play_24))
         playView.contentDescription = if (playing) "Pause" else "Play"
-        playView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
+        playView.imageTintList = ColorStateList.valueOf(playIconTint)   // Hifi 2.31
         coverFly.setPlaying(playing)   // Hifi Fusion 26
         if (::queueMiniPlayView.isInitialized) {
             queueMiniPlayView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_s) else UiIcons.pick(R.drawable.ic_play_s))
