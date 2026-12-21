@@ -980,6 +980,18 @@ class MainActivity : Activity() {
                 if (transport.translationY != tc) transport.translationY = tc
                 if (times.translationY != tp) times.translationY = tp
                 if (seek.translationY != tp) seek.translationY = tp
+                // Fusion II 86: the three dots sit as far below the top as the play circle sits above the navigation bar (measured, so it follows every screen)
+                headerGear?.let { g ->
+                    val rootH = playerPanel.rootView.height
+                    if (rootH > 0 && playView.isAttachedToWindow) {
+                        val loc = IntArray(2); playView.getLocationInWindow(loc)
+                        val circleBottom = loc[1] + playView.height / 2f + dp(62) / 2f
+                        val gap = rootH - bottomInsetPx - circleBottom
+                        val want = (gap - dp(5)).toInt().coerceIn(dp(12), dp(60))
+                        val lp = g.layoutParams as? FrameLayout.LayoutParams
+                        if (lp != null && kotlin.math.abs(lp.topMargin - want) > 1) { lp.topMargin = want; g.layoutParams = lp }
+                    }
+                }
             }
         }
         // Track details and transport controls stay together; diagnostics remain below the controls.
