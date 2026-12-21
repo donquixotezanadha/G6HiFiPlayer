@@ -967,16 +967,13 @@ class MainActivity : Activity() {
                     " screenHeight=" + resources.displayMetrics.heightPixels)
             }
         }
-        // Fusion II 63: progress (time labels + bar) and the controls swap places in ALL modes: the centre of each block moves to the centre of the other one.
-        // Measured, not estimated: the layout stays as it was (so the dock keeps its height and nothing else moves), only the two blocks are shifted by the distance between their centres.
+        // Fusion II 65: new order from the top: info, PROGRESS, QUEUE (with x and expand arrow), CONTROLS, covers. The dock layout itself stays as it was (so its height, the cover and everything below do
+        // not move); progress and controls are shifted from their layout places by fixed amounts (estimated from the screenshot of 63: about 28dp between info, progress, queue, controls and covers),
+        // and the queue picture with its x and arrow is lowered by STAGE_DOWN_DP in placeQueue.
         bottomDock.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (times.height > 0 && seek.height > 0 && transport.height > 0) {
-                val centreProgress = (times.top + seek.bottom) / 2f
-                val centreControls = (transport.top + transport.bottom) / 2f
-                val d = centreControls - centreProgress
-                // Fusion II 64: both blocks lower, measured on the screenshot of 63 so that the three gaps (queue - controls - progress - covers) are about equal (~32dp)
-                val tc = -d + dp(CONTROLS_SWAP_DOWN_DP)
-                val tp = d + dp(PROGRESS_SWAP_DOWN_DP)
+                val tp = -dp(PROGRESS_UP_DP).toFloat()
+                val tc = dp(CONTROLS_DOWN2_DP).toFloat()
                 if (transport.translationY != tc) transport.translationY = tc
                 if (times.translationY != tp) times.translationY = tp
                 if (seek.translationY != tp) seek.translationY = tp
@@ -1122,6 +1119,7 @@ class MainActivity : Activity() {
             var ym = 0; cur = metaFrame
             while (cur !== pw) { ym += cur.top; cur = cur.parent as? View ?: return }
             val hs = dp(STAGE_H_DP)
+            ym += dp(STAGE_DOWN_DP)   // Fusion II 65: the queue (picture, x, arrow) sits under the progress
             val ls = queueStage.layoutParams as FrameLayout.LayoutParams
             if (ls.topMargin != ym || ls.height != hs || ls.bottomMargin != -hs) { ls.topMargin = ym; ls.height = hs; ls.bottomMargin = -hs; queueStage.layoutParams = ls }
             val la = queueArrow.layoutParams as FrameLayout.LayoutParams   // Fusion II 50: the same 40dp box and the same right edge as the x (one group), 32dp lower
@@ -5336,8 +5334,9 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val RAISE_DP = 43            // Fusion II 40: progress + controls this much higher (queue and the icon row stay)
         private const val COVER_TRIO_DP = 38       // Fusion II 40: size of the three small covers (a little bigger than the play icon)
         private const val HEADER_UP_DP = 14       // the icon row at the bottom: only 10dp lower than in 36 (progress + controls moved 24dp)
-        private const val CONTROLS_SWAP_DOWN_DP = 28   // Fusion II 64: controls lower (estimate from the screenshot of 63)
-        private const val PROGRESS_SWAP_DOWN_DP = 19   // Fusion II 64: progress lower (estimate from the screenshot of 63)
+        private const val PROGRESS_UP_DP = 104   // Fusion II 65: progress up from its layout place (to just under the info), estimate from the screenshot of 63
+        private const val CONTROLS_DOWN2_DP = 18   // Fusion II 65: controls down from their layout place (under the queue), estimate
+        private const val STAGE_DOWN_DP = 61   // Fusion II 65: the queue picture (and its x / arrow) moves down under the progress, estimate
         private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
         private const val QUEUE_ROW_DP = 48
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
