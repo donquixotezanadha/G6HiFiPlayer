@@ -117,7 +117,7 @@ class MainActivity : Activity() {
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
     private val progressEnd: Int? get() = if (UiMode.mono) AlbumAccent.vivid(albumDark, lightTheme) else if (UiMode.round) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else null
     /** Hifi Fusion II 12 (as Simplified Fusion 43): BLUR accents are white; only the playing track (marks, bars, highlight in the lists) keeps the cover accent. */
-    private val playIconTint get() = if (UiMode.mono) (if (lightTheme) Color.WHITE else Color.BLACK) else accentColor   // Fusion II 82: Classic play icon white on its round background
+    private val playIconTint get() = accentColor   // Fusion II 88: back to the accent for every mode
     private val trackAccent get() = if (UiMode.mono || UiMode.round) accentColor else (if (lightTheme) albumAccentLight else albumAccent)
     private val accentColor get() = if (!UiMode.mono && !UiMode.round) Color.WHITE else if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
@@ -937,7 +937,7 @@ class MainActivity : Activity() {
         // 52dp area - 2*10dp = 32dp icon (were 52dp in 2.12, so only Play had changed). The hit areas stay 60dp / 52dp, so the
         // centres (positions) do not move; the difference is only padding around the icons.
         prevView = transportButton(UiIcons.pick(R.drawable.ic_previous_24), "Previous", SIDE_ICON_PAD_DP) { playPrevious() }
-        playView = transportButton(UiIcons.pick(R.drawable.ic_play_24), "Play or pause", if (UiIcons.classic) PLAY_ICON_PAD_DP + 1 else PLAY_ICON_PAD_DP + 2) { togglePlayback() }   // Fusion II 87: icon 42dp -> Classic 40dp, Blur/Tint 38dp
+        playView = transportButton(UiIcons.pick(R.drawable.ic_play_24), "Play or pause", if (UiIcons.classic) PLAY_ICON_PAD_DP_CLASSIC else PLAY_ICON_PAD_DP + 2) { togglePlayback() }   // Fusion II 87: icon 42dp -> Classic 40dp, Blur/Tint 38dp
         nextView = transportButton(UiIcons.pick(R.drawable.ic_next_24), "Next", SIDE_ICON_PAD_DP) { playNext() }
         syncPlaybackIcon()
         transport.clipChildren = false
@@ -946,7 +946,8 @@ class MainActivity : Activity() {
         transport.addView(prevView, LinearLayout.LayoutParams(dp(TRANSPORT_SIDE_DP), dp(TRANSPORT_SIDE_DP)))
         transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, if (UiIcons.classic) 0.8f else 0.5f))   // Hifi 2.71: wider gap between prev / play / next in Classic
         // Fusion II 78: the play button is 76dp (the round background 40% bigger: 54 -> 76dp) with a negative margin of 5dp all around, so the row keeps its height and the places of prev / next
-        transport.addView(playView, LinearLayout.LayoutParams(dp(TRANSPORT_PLAY_DP + 10), dp(TRANSPORT_PLAY_DP + 10)).apply { setMargins(-dp(5), -dp(5), -dp(5), -dp(5)) })
+        if (UiIcons.classic) transport.addView(playView, LinearLayout.LayoutParams(dp(TRANSPORT_PLAY_DP), dp(TRANSPORT_PLAY_DP)))   // Fusion II 88: Classic back to the plain 66dp play button, 44dp icon, no background circle
+        else transport.addView(playView, LinearLayout.LayoutParams(dp(TRANSPORT_PLAY_DP + 10), dp(TRANSPORT_PLAY_DP + 10)).apply { setMargins(-dp(5), -dp(5), -dp(5), -dp(5)) })
         transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, if (UiIcons.classic) 0.8f else 0.5f))   // Hifi 2.71: wider gap between prev / play / next in Classic
         transport.addView(nextView, LinearLayout.LayoutParams(dp(TRANSPORT_SIDE_DP), dp(TRANSPORT_SIDE_DP)))
         transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1.3f))
@@ -1322,7 +1323,7 @@ class MainActivity : Activity() {
             // Hifi 2.73 classic 73: bare icons (controls, dock, + and x) use the same strength in Light as in Dark (no Light doubling): the Light strength was too much for them
             // Hifi 2.73 classic 76: in Light the accent reads stronger on bare icons, so they get 6% (0x0F); Dark keeps its value
             // Fusion II 77: the play button gets a soft round background (54dp circle, accent at 15%) behind its icon; the other buttons stay bare
-            val fill = if (::playView.isInitialized && this === playView) {
+            val fill = if (::playView.isInitialized && this === playView && !UiIcons.classic) {
                 playBgRefresh = { make() }   // Fusion II 84: registered here, because playView is not assigned yet when circleRipple() first runs
                 val fd = dp(62)   // Fusion II 85: 5% smaller (65 -> 62)   // Fusion II 80: circle 15% smaller than the 76dp of 78 (inside the 76dp play button)
                 val fi = ((width - fd) / 2).coerceAtLeast(0); val fv = ((height - fd) / 2).coerceAtLeast(0)
@@ -5403,6 +5404,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val TRANSPORT_PLAY_DP = 66   // Hifi 1.52: 60 -> 66 (icon 38 -> 44dp)
         /** Build 2.13: padding around the play/pause icon inside its 60dp area -> icon 38dp (2.12: 9dp -> 42dp; 2.11: 0 -> 60dp). */
         private const val PLAY_ICON_PAD_DP = 17
+        private const val PLAY_ICON_PAD_DP_CLASSIC = 11   // Fusion II 88: the original Classic play icon (44dp in a 66dp button)
         /** Build 2.13: padding around the previous/next icons inside their 52dp area -> icon 32dp (2.12 and 2.11: 0 -> 52dp). */
         private const val SIDE_ICON_PAD_DP = 13   // Fusion II 69: prev / next icons 36 -> 30dp inside the same 56dp touch area (was 10)
         /** Build 2.12: how far the touch glow reaches beyond the button edge (the transport row has 6dp spare above and below). */
