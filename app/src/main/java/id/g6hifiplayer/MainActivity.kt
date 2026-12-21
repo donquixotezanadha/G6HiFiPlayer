@@ -1312,7 +1312,7 @@ class MainActivity : Activity() {
             // Fusion II 77: the play button gets a soft round background (54dp circle, accent at 15%) behind its icon; the other buttons stay bare
             val fill = if (::playView.isInitialized && this === playView) {
                 playBgRefresh = { make() }   // Fusion II 84: registered here, because playView is not assigned yet when circleRipple() first runs
-                val fd = dp(65)   // Fusion II 80: circle 15% smaller than the 76dp of 78 (inside the 76dp play button)
+                val fd = dp(62)   // Fusion II 85: 5% smaller (65 -> 62)   // Fusion II 80: circle 15% smaller than the 76dp of 78 (inside the 76dp play button)
                 val fi = ((width - fd) / 2).coerceAtLeast(0); val fv = ((height - fd) / 2).coerceAtLeast(0)
                 android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
@@ -5390,7 +5390,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val TRANSPORT_SIDE_DP = 56   // Hifi 1.52: 52 -> 56 (icon 32 -> 36dp)
         private const val TRANSPORT_PLAY_DP = 66   // Hifi 1.52: 60 -> 66 (icon 38 -> 44dp)
         /** Build 2.13: padding around the play/pause icon inside its 60dp area -> icon 38dp (2.12: 9dp -> 42dp; 2.11: 0 -> 60dp). */
-        private const val PLAY_ICON_PAD_DP = 16
+        private const val PLAY_ICON_PAD_DP = 17
         /** Build 2.13: padding around the previous/next icons inside their 52dp area -> icon 32dp (2.12 and 2.11: 0 -> 52dp). */
         private const val SIDE_ICON_PAD_DP = 13   // Fusion II 69: prev / next icons 36 -> 30dp inside the same 56dp touch area (was 10)
         /** Build 2.12: how far the touch glow reaches beyond the button edge (the transport row has 6dp spare above and below). */
