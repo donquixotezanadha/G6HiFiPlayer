@@ -967,6 +967,18 @@ class MainActivity : Activity() {
                     " screenHeight=" + resources.displayMetrics.heightPixels)
             }
         }
+        // Fusion II 63: progress (time labels + bar) and the controls swap places in ALL modes: the centre of each block moves to the centre of the other one.
+        // Measured, not estimated: the layout stays as it was (so the dock keeps its height and nothing else moves), only the two blocks are shifted by the distance between their centres.
+        bottomDock.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (times.height > 0 && seek.height > 0 && transport.height > 0) {
+                val centreProgress = (times.top + seek.bottom) / 2f
+                val centreControls = (transport.top + transport.bottom) / 2f
+                val d = centreControls - centreProgress
+                if (transport.translationY != -d) transport.translationY = -d
+                if (times.translationY != d) times.translationY = d
+                if (seek.translationY != d) seek.translationY = d
+            }
+        }
         // Track details and transport controls stay together; diagnostics remain below the controls.
         metaFrame.visibility = View.INVISIBLE   // Fusion II 34: the title block is gone (the playing track is the big first row of the queue picture); it only keeps its place for the layout
         bottomDock.addView(metaFrame, LinearLayout.LayoutParams(-1, -2))
