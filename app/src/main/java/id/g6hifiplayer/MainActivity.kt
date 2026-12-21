@@ -1109,7 +1109,7 @@ class MainActivity : Activity() {
                 var ty = 0; var tv: View = transport
                 while (tv !== pw) { ty += tv.top; tv = tv.parent as? View ?: return }
                 val playBottom = ty + transport.height / 2 + dp(16) + dp(15)   // II-41: progress + controls rose 15dp more, the covers stay
-                val cTop = top + dp(27) - dp(COVER_TRIO_DP) - dp(7) - dp(8)   // Fusion II 46: covers 8dp higher   // Fusion II 43: bottom of the covers level with the bottom of the album icon
+                val cTop = top + dp(27) - dp(COVER_TRIO_DP) - dp(7) - dp(8) - dp(COVERS_UP_DP)   // Fusion II 70: the cover row (4 covers + album slot) and the controls swap places: covers up   // Fusion II 46: covers 8dp higher   // Fusion II 43: bottom of the covers level with the bottom of the album icon
                 val lr = coverRow.layoutParams as FrameLayout.LayoutParams
                 if (lr.topMargin != cTop || lr.bottomMargin != -dp(COVER_TRIO_DP)) { lr.topMargin = cTop; lr.bottomMargin = -dp(COVER_TRIO_DP); coverRow.layoutParams = lr }
                 val lb = albumBtn.layoutParams as FrameLayout.LayoutParams
@@ -5340,8 +5340,9 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val RAISE_DP = 43            // Fusion II 40: progress + controls this much higher (queue and the icon row stay)
         private const val COVER_TRIO_DP = 38       // Fusion II 40: size of the three small covers (a little bigger than the play icon)
         private const val HEADER_UP_DP = 14       // the icon row at the bottom: only 10dp lower than in 36 (progress + controls moved 24dp)
+        private const val COVERS_UP_DP = 71   // Fusion II 70: distance between the centre of the controls and the centre of the cover row (about 255px on the screenshot of 66), estimate
         private const val PROGRESS_UP_DP = 112   // Fusion II 65: progress up from its layout place (to just under the info), estimate from the screenshot of 63
-        private const val CONTROLS_DOWN2_DP = 10   // Fusion II 65: controls down from their layout place (under the queue), estimate
+        private const val CONTROLS_DOWN2_DP = 10 + COVERS_UP_DP   // Fusion II 65: controls down from their layout place (under the queue), estimate
         private const val STAGE_DOWN_DP = 45   // Fusion II 65: the queue picture (and its x / arrow) moves down under the progress, estimate
         private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
         private const val QUEUE_ROW_DP = 48
