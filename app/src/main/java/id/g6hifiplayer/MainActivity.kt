@@ -943,7 +943,8 @@ class MainActivity : Activity() {
         transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1.3f))
         transport.addView(prevView, LinearLayout.LayoutParams(dp(TRANSPORT_SIDE_DP), dp(TRANSPORT_SIDE_DP)))
         transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, if (UiIcons.classic) 0.8f else 0.5f))   // Hifi 2.71: wider gap between prev / play / next in Classic
-        transport.addView(playView, LinearLayout.LayoutParams(dp(TRANSPORT_PLAY_DP), dp(TRANSPORT_PLAY_DP)))
+        // Fusion II 78: the play button is 76dp (the round background 40% bigger: 54 -> 76dp) with a negative margin of 5dp all around, so the row keeps its height and the places of prev / next
+        transport.addView(playView, LinearLayout.LayoutParams(dp(TRANSPORT_PLAY_DP + 10), dp(TRANSPORT_PLAY_DP + 10)).apply { setMargins(-dp(5), -dp(5), -dp(5), -dp(5)) })
         transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, if (UiIcons.classic) 0.8f else 0.5f))   // Hifi 2.71: wider gap between prev / play / next in Classic
         transport.addView(nextView, LinearLayout.LayoutParams(dp(TRANSPORT_SIDE_DP), dp(TRANSPORT_SIDE_DP)))
         transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1.3f))
@@ -1307,7 +1308,7 @@ class MainActivity : Activity() {
             // Hifi 2.73 classic 76: in Light the accent reads stronger on bare icons, so they get 6% (0x0F); Dark keeps its value
             // Fusion II 77: the play button gets a soft round background (54dp circle, accent at 15%) behind its icon; the other buttons stay bare
             val fill = if (::playView.isInitialized && this === playView) {
-                val fd = dp(54)
+                val fd = minOf(width, height)   // Fusion II 78: the circle fills the whole 76dp play button
                 val fi = ((width - fd) / 2).coerceAtLeast(0); val fv = ((height - fd) / 2).coerceAtLeast(0)
                 android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(withAlpha(accentColor, 0x26)) }, fi, fv, fi, fv)
             } else null
@@ -5375,7 +5376,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val TRANSPORT_SIDE_DP = 56   // Hifi 1.52: 52 -> 56 (icon 32 -> 36dp)
         private const val TRANSPORT_PLAY_DP = 66   // Hifi 1.52: 60 -> 66 (icon 38 -> 44dp)
         /** Build 2.13: padding around the play/pause icon inside its 60dp area -> icon 38dp (2.12: 9dp -> 42dp; 2.11: 0 -> 60dp). */
-        private const val PLAY_ICON_PAD_DP = 11
+        private const val PLAY_ICON_PAD_DP = 16
         /** Build 2.13: padding around the previous/next icons inside their 52dp area -> icon 32dp (2.12 and 2.11: 0 -> 52dp). */
         private const val SIDE_ICON_PAD_DP = 13   // Fusion II 69: prev / next icons 36 -> 30dp inside the same 56dp touch area (was 10)
         /** Build 2.12: how far the touch glow reaches beyond the button edge (the transport row has 6dp spare above and below). */
