@@ -1050,7 +1050,9 @@ class MainActivity : Activity() {
             contentDescription = "Albums"
             isClickable = true; isFocusable = true
             setOnClickListener { slideToPage("library", slideX = 1) }
-            circleRipple()
+            // Fusion II 66: the album icon is the 5th slot of the cover row: the same size and shape as a cover (Blur rounded, White / Black square, Tint circle), with the soft translucent
+            // background of the selected track (selectedHighlight); the ripple has the same shape
+            themed { background = android.graphics.drawable.RippleDrawable(rippleTint(0x30), shape(selectedHighlight(), coverR(9)), shape(Color.WHITE, coverR(9))) }
             addView(albumIcon, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         }
         queueTitleView = text("Queue", 13f, MUTED, false).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -1092,8 +1094,10 @@ class MainActivity : Activity() {
         queueCoverStrip = coverRow
         playerPanel.addView(coverRow, FrameLayout.LayoutParams(dp(4 * COVER_TRIO_DP + 3 * 16), dp(COVER_TRIO_DP), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         // Fusion II 48: the Album icon sits to the right of the four covers (same 16dp gap); the covers stay centred
-        playerPanel.addView(albumBtn, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        albumBtn.translationX = dp((4 * COVER_TRIO_DP + 3 * 16) / 2 + 16 + 9).toFloat()   // half of 4 covers + 3 gaps (200dp) = 100dp, + 16dp gap + half of the 18dp icon
+        playerPanel.addView(albumBtn, FrameLayout.LayoutParams(dp(COVER_TRIO_DP), dp(COVER_TRIO_DP), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        // Fusion II 66: five slots of 38dp with 16dp gaps (254dp) centred on the screen: the 4 covers (200dp window) are 27dp left of the centre, the album slot 108dp right of it
+        coverRow.translationX = -dp((COVER_TRIO_DP + 16) / 2).toFloat()
+        albumBtn.translationX = dp((5 * COVER_TRIO_DP + 4 * 16) / 2 - COVER_TRIO_DP / 2).toFloat()
         fun placeQueue() {
             val pw = playerPanel
             if (queueSpacer.height <= 0 || pw.height <= 0 || metaFrame.height <= 0) return
@@ -1109,8 +1113,8 @@ class MainActivity : Activity() {
                 val lr = coverRow.layoutParams as FrameLayout.LayoutParams
                 if (lr.topMargin != cTop || lr.bottomMargin != -dp(COVER_TRIO_DP)) { lr.topMargin = cTop; lr.bottomMargin = -dp(COVER_TRIO_DP); coverRow.layoutParams = lr }
                 val lb = albumBtn.layoutParams as FrameLayout.LayoutParams
-                val abTop = cTop + (dp(COVER_TRIO_DP) - dp(42)) / 2
-                if (lb.topMargin != abTop || lb.bottomMargin != -dp(42)) { lb.topMargin = abTop; lb.bottomMargin = -dp(42); albumBtn.layoutParams = lb }
+                val abTop = cTop
+                if (lb.topMargin != abTop || lb.bottomMargin != -dp(COVER_TRIO_DP)) { lb.topMargin = abTop; lb.bottomMargin = -dp(COVER_TRIO_DP); albumBtn.layoutParams = lb }
             }
             // Fusion II 38: the three overlays (header, picture, button) must NEVER make the panel taller: a negative bottom margin of their own height keeps their size out of the panel's height
             // (in 37 the header reached below the dock, the panel grew, the dock moved down, the header followed: everything crept down)
@@ -5334,8 +5338,8 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val RAISE_DP = 43            // Fusion II 40: progress + controls this much higher (queue and the icon row stay)
         private const val COVER_TRIO_DP = 38       // Fusion II 40: size of the three small covers (a little bigger than the play icon)
         private const val HEADER_UP_DP = 14       // the icon row at the bottom: only 10dp lower than in 36 (progress + controls moved 24dp)
-        private const val PROGRESS_UP_DP = 104   // Fusion II 65: progress up from its layout place (to just under the info), estimate from the screenshot of 63
-        private const val CONTROLS_DOWN2_DP = 18   // Fusion II 65: controls down from their layout place (under the queue), estimate
+        private const val PROGRESS_UP_DP = 112   // Fusion II 65: progress up from its layout place (to just under the info), estimate from the screenshot of 63
+        private const val CONTROLS_DOWN2_DP = 10   // Fusion II 65: controls down from their layout place (under the queue), estimate
         private const val STAGE_DOWN_DP = 61   // Fusion II 65: the queue picture (and its x / arrow) moves down under the progress, estimate
         private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
         private const val QUEUE_ROW_DP = 48
