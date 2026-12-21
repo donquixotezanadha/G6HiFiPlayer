@@ -974,9 +974,12 @@ class MainActivity : Activity() {
                 val centreProgress = (times.top + seek.bottom) / 2f
                 val centreControls = (transport.top + transport.bottom) / 2f
                 val d = centreControls - centreProgress
-                if (transport.translationY != -d) transport.translationY = -d
-                if (times.translationY != d) times.translationY = d
-                if (seek.translationY != d) seek.translationY = d
+                // Fusion II 64: both blocks lower, measured on the screenshot of 63 so that the three gaps (queue - controls - progress - covers) are about equal (~32dp)
+                val tc = -d + dp(CONTROLS_SWAP_DOWN_DP)
+                val tp = d + dp(PROGRESS_SWAP_DOWN_DP)
+                if (transport.translationY != tc) transport.translationY = tc
+                if (times.translationY != tp) times.translationY = tp
+                if (seek.translationY != tp) seek.translationY = tp
             }
         }
         // Track details and transport controls stay together; diagnostics remain below the controls.
@@ -5333,6 +5336,8 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val RAISE_DP = 43            // Fusion II 40: progress + controls this much higher (queue and the icon row stay)
         private const val COVER_TRIO_DP = 38       // Fusion II 40: size of the three small covers (a little bigger than the play icon)
         private const val HEADER_UP_DP = 14       // the icon row at the bottom: only 10dp lower than in 36 (progress + controls moved 24dp)
+        private const val CONTROLS_SWAP_DOWN_DP = 28   // Fusion II 64: controls lower (estimate from the screenshot of 63)
+        private const val PROGRESS_SWAP_DOWN_DP = 19   // Fusion II 64: progress lower (estimate from the screenshot of 63)
         private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
         private const val QUEUE_ROW_DP = 48
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
