@@ -1305,7 +1305,13 @@ class MainActivity : Activity() {
             val pl = paddingLeft; val pt = paddingTop; val pr = paddingRight; val pb = paddingBottom
             // Hifi 2.73 classic 73: bare icons (controls, dock, + and x) use the same strength in Light as in Dark (no Light doubling): the Light strength was too much for them
             // Hifi 2.73 classic 76: in Light the accent reads stronger on bare icons, so they get 6% (0x0F); Dark keeps its value
-            background = RippleDrawable(ColorStateList.valueOf(withAlpha(accentColor, if (lightTheme) 0x0D else 0x1F)), null, mask)   // Hifi 2.73 classic 77: bare icons: Dark 12%, Light 5%
+            // Fusion II 77: the play button gets a soft round background (54dp circle, accent at 15%) behind its icon; the other buttons stay bare
+            val fill = if (::playView.isInitialized && this === playView) {
+                val fd = dp(54)
+                val fi = ((width - fd) / 2).coerceAtLeast(0); val fv = ((height - fd) / 2).coerceAtLeast(0)
+                android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(withAlpha(accentColor, 0x26)) }, fi, fv, fi, fv)
+            } else null
+            background = RippleDrawable(ColorStateList.valueOf(withAlpha(accentColor, if (lightTheme) 0x0D else 0x1F)), fill, mask)   // Hifi 2.73 classic 77: bare icons: Dark 12%, Light 5%
             setPadding(pl, pt, pr, pb)
         }
         themed { make() }
