@@ -117,7 +117,7 @@ class MainActivity : Activity() {
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
     private val progressEnd: Int? get() = if (UiMode.mono) AlbumAccent.vivid(albumDark, lightTheme) else if (UiMode.round) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else null
     /** Hifi Fusion II 12 (as Simplified Fusion 43): BLUR accents are white; only the playing track (marks, bars, highlight in the lists) keeps the cover accent. */
-    private val playIconTint get() = if (UiMode.mono) Color.WHITE else accentColor   // Fusion II 81: Classic play icon white on its round background
+    private val playIconTint get() = if (UiMode.mono) (if (lightTheme) Color.WHITE else Color.BLACK) else accentColor   // Fusion II 82: Classic play icon white on its round background
     private val trackAccent get() = if (UiMode.mono || UiMode.round) accentColor else (if (lightTheme) albumAccentLight else albumAccent)
     private val accentColor get() = if (!UiMode.mono && !UiMode.round) Color.WHITE else if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
     private val accentCache = java.util.concurrent.ConcurrentHashMap<String, AlbumAccent.Result>()
@@ -1318,7 +1318,7 @@ class MainActivity : Activity() {
                         // Fusion II 81: Classic Black = circle in the progress accent gradient (deepened start so the white icon stays readable)
                         val end = progressEnd ?: 0xFF6B6B6B.toInt()
                         orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT
-                        colors = intArrayOf(mixColors(end, Color.BLACK, 0.45f) or 0xFF000000.toInt(), end or 0xFF000000.toInt())
+                        colors = intArrayOf(Color.WHITE, end or 0xFF000000.toInt())   // Fusion II 82: same as the progress bar (white -> vivid), black icon
                     } else if (UiMode.mono) setColor(Color.BLACK)   // Classic White: solid black circle
                     else setColor(withAlpha(accentColor, 0x26))
                 }, fi, fv, fi, fv)
