@@ -1311,6 +1311,7 @@ class MainActivity : Activity() {
             // Hifi 2.73 classic 76: in Light the accent reads stronger on bare icons, so they get 6% (0x0F); Dark keeps its value
             // Fusion II 77: the play button gets a soft round background (54dp circle, accent at 15%) behind its icon; the other buttons stay bare
             val fill = if (::playView.isInitialized && this === playView) {
+                playBgRefresh = { make() }   // Fusion II 84: registered here, because playView is not assigned yet when circleRipple() first runs
                 val fd = dp(65)   // Fusion II 80: circle 15% smaller than the 76dp of 78 (inside the 76dp play button)
                 val fi = ((width - fd) / 2).coerceAtLeast(0); val fv = ((height - fd) / 2).coerceAtLeast(0)
                 android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply {
@@ -1329,7 +1330,6 @@ class MainActivity : Activity() {
         }
         themed { make() }
         addOnLayoutChangeListener { v, l, t, r, b, ol, ot, orr, ob -> if ((r - l) != (orr - ol) || (b - t) != (ob - ot)) make() }
-        if (::playView.isInitialized && this === playView) playBgRefresh = { make() }
         return this
     }
     private fun View.rowRipple(radiusDp: Int = 8, alpha: Int = 0x1A): View {
