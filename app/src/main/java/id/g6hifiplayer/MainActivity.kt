@@ -1294,6 +1294,7 @@ class MainActivity : Activity() {
     /** Hifi 2.73 classic 70: ripple colour = accent; the Light theme needs about twice the strength to be seen on the light surfaces. */
     private fun rippleTint(alpha: Int): ColorStateList =
         ColorStateList.valueOf(withAlpha(accentColor, if (lightTheme) (alpha * 2).coerceAtMost(0x70) else alpha))
+    private var playBgRefresh: (() -> Unit)? = null   // Fusion II 83: re-draws the play background when the cover palette changes
     private fun View.circleRipple(alpha: Int = 0x1A): View {
         fun make() {
             // a bounded ripple with a centred round mask: always a clean circle, whatever the touch point, never cut by the view or its parent
@@ -1316,7 +1317,7 @@ class MainActivity : Activity() {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
                     if (UiMode.mono && !lightTheme) {
                         // Fusion II 81: Classic Black = circle in the progress accent gradient (deepened start so the white icon stays readable)
-                        val end = progressEnd ?: 0xFF6B6B6B.toInt()
+                        val end = progressEnd ?: accentColor
                         orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT
                         colors = intArrayOf(Color.WHITE, end or 0xFF000000.toInt())   // Fusion II 82: same as the progress bar (white -> vivid), black icon
                     } else if (UiMode.mono) setColor(Color.BLACK)   // Classic White: solid black circle
@@ -1328,6 +1329,7 @@ class MainActivity : Activity() {
         }
         themed { make() }
         addOnLayoutChangeListener { v, l, t, r, b, ol, ot, orr, ob -> if ((r - l) != (orr - ol) || (b - t) != (ob - ot)) make() }
+        if (::playView.isInitialized && this === playView) playBgRefresh = { make() }
         return this
     }
     private fun View.rowRipple(radiusDp: Int = 8, alpha: Int = 0x1A): View {
@@ -1393,6 +1395,7 @@ class MainActivity : Activity() {
         albumTint = result.lightTint
         darkDrawables.forEach { it.veil = backdropVeil() }
         if (::prevView.isInitialized) prevView.imageTintList = ColorStateList.valueOf(accentColor)   // Hifi 2.31
+        playBgRefresh?.invoke()
         if (::nextView.isInitialized) nextView.imageTintList = ColorStateList.valueOf(accentColor)
         if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(playIconTint)
         if (::seek.isInitialized) {
