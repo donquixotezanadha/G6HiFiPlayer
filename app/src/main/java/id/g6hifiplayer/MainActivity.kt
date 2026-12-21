@@ -5370,7 +5370,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         /** Build 2.13: padding around the play/pause icon inside its 60dp area -> icon 38dp (2.12: 9dp -> 42dp; 2.11: 0 -> 60dp). */
         private const val PLAY_ICON_PAD_DP = 11
         /** Build 2.13: padding around the previous/next icons inside their 52dp area -> icon 32dp (2.12 and 2.11: 0 -> 52dp). */
-        private const val SIDE_ICON_PAD_DP = 10
+        private const val SIDE_ICON_PAD_DP = 13   // Fusion II 69: prev / next icons 36 -> 30dp inside the same 56dp touch area (was 10)
         /** Build 2.12: how far the touch glow reaches beyond the button edge (the transport row has 6dp spare above and below). */
         /** Build 2.15: glow size factor (1.0 = size of 2.14). */
         /** Build 2.3: size of the cover on the opened-album page (share of the screen width). */
