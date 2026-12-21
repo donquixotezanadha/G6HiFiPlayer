@@ -2143,11 +2143,10 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             return fm.descent - fm.ascent
         }
 
-        /** height of a row: w = 0 small (next track), w = 1 big (playing track) */
-        private fun rowH(w: Float): Float {
-            val d = dens
-            return (5f - 3f * w) * d + lineH(true, 13f + 6f * w) + (1f + 2f * w) * d + lineH(false, 11f + 2f * w) + (5f + 4f * w) * d   // Fusion II 36: info line grows 11 -> 13sp (was 15); the big row has 6dp more room under it
-        }
+        /** Fusion II 68: every row is drawn at ONE size (title 13sp, info line 9.5sp) and only scaled: the playing row (w = 1) is 1.3 x, all the others (w = 0) 1 x, same zoom for every row below it. */
+        private fun rowScale(w: Float) = 1f + 0.3f * w
+        private fun baseRowH(): Float = 4f * dens + lineH(true, 13f) + 1f * dens + lineH(false, 9.5f) + 5f * dens
+        private fun rowH(w: Float): Float = baseRowH() * rowScale(w)
 
         private fun put(c: android.graphics.Canvas, str: String, x: Float, base: Float, avail: Float, color: Int, a: Float) {
             if (a <= 0.01f || str.isEmpty()) return
@@ -2160,17 +2159,20 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
 
         private fun drawRow(c: android.graphics.Canvas, r: QueueStageRow, y: Float, w: Float, x: Float, avail: Float, a: Float) {
             val d = dens
-            var cy = y + (5f - 3f * w) * d
-            paint.typeface = boldFace; paint.textSize = (13f + 6f * w) * spx
+            // Fusion II 68: lyrics-like: the other rows are grey (the second colour), the playing row is white and bigger. The text is always shortened for the BIGGEST size (never under the clear x / arrow),
+            // so it does not change while the row grows or shrinks: the picture is only scaled, nothing is re-measured per frame.
+            val reserve = dp(36).toFloat()
+            val availBase = (avail - (if (UiMode.classic) 2f else 1f) * reserve) / rowScale(1f)
+            c.save(); c.translate(x, y); c.scale(rowScale(w), rowScale(w))
+            var cy = 4f * d
+            paint.typeface = boldFace; paint.textSize = 13f * spx
             var fm = paint.fontMetrics
-            // the big title never runs under the clear x: shortened with "..." (left: from the right; centred: from both sides so it stays centred)
-            val reserve = dp(36) * w
-            put(c, r.title, x, cy - fm.ascent, avail - (if (UiMode.classic) 2f else 1f) * reserve, WHITE, a)
-            cy += (fm.descent - fm.ascent) + (1f + 2f * w) * d
-            paint.typeface = normalFace; paint.textSize = (11f + 2f * w) * spx
+            put(c, r.title, 0f, cy - fm.ascent, availBase, mixColors(MUTED, WHITE, w), a)
+            cy += (fm.descent - fm.ascent) + 1f * d
+            paint.typeface = normalFace; paint.textSize = 9.5f * spx
             fm = paint.fontMetrics
-            val base2 = cy - fm.ascent
-            put(c, r.info, x, base2, avail - (if (UiMode.classic) 2f else 1f) * reserve, MUTED, a)   // the arrow sits under the x again   // Fusion II 47: the up arrow sits under the x, so the big info line is shortened as well   // Fusion II 35: the same two lines for every row (format • year • artist), the playing one only bigger: no artist / album lines, so nothing jumps while it grows
+            put(c, r.info, 0f, cy - fm.ascent, availBase, MUTED, a * (0.7f + 0.3f * w))
+            c.restore()
         }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
