@@ -939,7 +939,7 @@ class MainActivity : Activity() {
         // centres (positions) do not move; the difference is only padding around the icons.
         prevView = transportButton(UiIcons.pick(R.drawable.ic_previous_24), "Previous", SIDE_ICON_PAD_DP) { playPrevious() }
         playView = transportButton(UiIcons.pick(R.drawable.ic_play_24), "Play or pause", if (UiIcons.classic) PLAY_ICON_PAD_DP_CLASSIC else PLAY_ICON_PAD_DP + 2) { togglePlayback() }   // Fusion II 87: icon 42dp -> Classic 40dp, Blur/Tint 38dp
-        if (UiIcons.classic) playView.setPadding(dp(PLAY_ICON_PAD_DP_CLASSIC + 2), dp(PLAY_ICON_PAD_DP_CLASSIC), dp(PLAY_ICON_PAD_DP_CLASSIC - 2), dp(PLAY_ICON_PAD_DP_CLASSIC))   // Fusion II 90: Classic play icon 2dp to the right (same size)
+        if (UiIcons.classic) playView.setPadding(dp(PLAY_ICON_PAD_DP_CLASSIC + 4), dp(PLAY_ICON_PAD_DP_CLASSIC), dp(PLAY_ICON_PAD_DP_CLASSIC - 4), dp(PLAY_ICON_PAD_DP_CLASSIC))   // Fusion II 91: Classic play icon 4dp to the right in total (90: 2dp), same size
         nextView = transportButton(UiIcons.pick(R.drawable.ic_next_24), "Next", SIDE_ICON_PAD_DP) { playNext() }
         syncPlaybackIcon()
         transport.clipChildren = false
