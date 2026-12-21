@@ -117,6 +117,7 @@ class MainActivity : Activity() {
     private var albumTint = AlbumAccent.DEFAULT_LIGHT_TINT           // Hifi 2.6: pastel of the cover colour (Light)
     private val progressEnd: Int? get() = if (UiMode.mono) AlbumAccent.vivid(albumDark, lightTheme) else if (UiMode.round) AlbumAccent.vivid(albumDark, lightTheme)?.let { BackdropBlur.standOut(it, tintDeep(), lightTheme) } else null
     /** Hifi Fusion II 12 (as Simplified Fusion 43): BLUR accents are white; only the playing track (marks, bars, highlight in the lists) keeps the cover accent. */
+    private val albumIconTint get() = if (UiMode.mono) ICON_SOFT else accentColor   // Fusion II 89: Blur / Tint album icon = colour of the player controls
     private val playIconTint get() = accentColor   // Fusion II 88: back to the accent for every mode
     private val trackAccent get() = if (UiMode.mono || UiMode.round) accentColor else (if (lightTheme) albumAccentLight else albumAccent)
     private val accentColor get() = if (!UiMode.mono && !UiMode.round) Color.WHITE else if (UiMode.mono) (if (lightTheme) Color.BLACK else Color.WHITE) else if (UiMode.round) BackdropBlur.standOut(if (lightTheme) albumAccentLight else albumAccent, tintDeep(), lightTheme) else if (lightTheme) albumAccentLight else albumAccent
@@ -1057,7 +1058,7 @@ class MainActivity : Activity() {
         }
         val albumIcon = ImageView(this).apply {
             setImageResource(UiIcons.pick(R.drawable.ic_row_album))
-            imageTintList = ColorStateList.valueOf(ICON_SOFT)
+            imageTintList = ColorStateList.valueOf(albumIconTint)
             scaleType = ImageView.ScaleType.FIT_CENTER
             scaleY = if (UiIcons.classic) 1f else -1f   // the rounded Blur icon is flipped as before; the Classic icon is already drawn the right way
         }
@@ -1451,7 +1452,7 @@ class MainActivity : Activity() {
         if (::playView.isInitialized) playView.imageTintList = ColorStateList.valueOf(playIconTint)
         queueLogButton?.imageTintList = ColorStateList.valueOf(ICON_SOFT)   // Hifi 2.31: a little less dense than the text grey
         queueTitleView?.setTextColor(inkMuted)
-        albumIconView?.imageTintList = ColorStateList.valueOf(ICON_SOFT)
+        albumIconView?.imageTintList = ColorStateList.valueOf(albumIconTint)
         if (::seek.isInitialized) {
             // Hifi 1.43: no thumb in both themes; only the rounded progress track is visible.
             seek.progressDrawable = RoundedProgressDrawable(if (lightTheme) LIGHT_PROGRESS_TRACK_GREY else DARK_PROGRESS_TRACK, accentColor, dp(PROGRESS_THICKNESS_DP), progressEnd)
@@ -5404,7 +5405,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val TRANSPORT_PLAY_DP = 66   // Hifi 1.52: 60 -> 66 (icon 38 -> 44dp)
         /** Build 2.13: padding around the play/pause icon inside its 60dp area -> icon 38dp (2.12: 9dp -> 42dp; 2.11: 0 -> 60dp). */
         private const val PLAY_ICON_PAD_DP = 17
-        private const val PLAY_ICON_PAD_DP_CLASSIC = 11   // Fusion II 88: the original Classic play icon (44dp in a 66dp button)
+        private const val PLAY_ICON_PAD_DP_CLASSIC = 9   // Fusion II 89: 11 -> 9 (icon 44 -> 48dp). Fusion II 88: Fusion II 88: the original Classic play icon (44dp in a 66dp button)
         /** Build 2.13: padding around the previous/next icons inside their 52dp area -> icon 32dp (2.12 and 2.11: 0 -> 52dp). */
         private const val SIDE_ICON_PAD_DP = 13   // Fusion II 69: prev / next icons 36 -> 30dp inside the same 56dp touch area (was 10)
         /** Build 2.12: how far the touch glow reaches beyond the button edge (the transport row has 6dp spare above and below). */

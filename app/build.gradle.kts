@@ -21,8 +21,8 @@ android {
         applicationId = "id.hifi.player.fusion.ii"
         minSdk = 28
         targetSdk = 35
-        versionCode = 765
-        versionName = "fusion ii 88"
+        versionCode = 766
+        versionName = "fusion ii 89"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
