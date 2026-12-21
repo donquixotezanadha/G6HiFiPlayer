@@ -5340,10 +5340,10 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val RAISE_DP = 43            // Fusion II 40: progress + controls this much higher (queue and the icon row stay)
         private const val COVER_TRIO_DP = 38       // Fusion II 40: size of the three small covers (a little bigger than the play icon)
         private const val HEADER_UP_DP = 14       // the icon row at the bottom: only 10dp lower than in 36 (progress + controls moved 24dp)
-        private const val COVERS_UP_DP = 71   // Fusion II 70: distance between the centre of the controls and the centre of the cover row (about 255px on the screenshot of 66), estimate
+        private const val COVERS_UP_DP = 79   // Fusion II 70: distance between the centre of the controls and the centre of the cover row (about 255px on the screenshot of 66), estimate
         private const val PROGRESS_UP_DP = 112   // Fusion II 65: progress up from its layout place (to just under the info), estimate from the screenshot of 63
-        private const val CONTROLS_DOWN2_DP = 10 + COVERS_UP_DP   // Fusion II 65: controls down from their layout place (under the queue), estimate
-        private const val STAGE_DOWN_DP = 45   // Fusion II 65: the queue picture (and its x / arrow) moves down under the progress, estimate
+        private const val CONTROLS_DOWN2_DP = 10 + 71   // Fusion II 65: controls down from their layout place (under the queue), estimate
+        private const val STAGE_DOWN_DP = 37   // Fusion II 65: the queue picture (and its x / arrow) moves down under the progress, estimate
         private const val CONTROLS_DOWN_DP = 10   // Fusion II 27: how far the controls moved down (the queue stays)
         private const val QUEUE_ROW_DP = 48
         private const val SEEK_SIDE_PAD_DP = 20   // Hifi 1.50: 30 -> 20dp: title block and progress bar use the same side gap as the header and the Album content
