@@ -940,6 +940,7 @@ class MainActivity : Activity() {
         nextView = transportButton(UiIcons.pick(R.drawable.ic_next_24), "Next", SIDE_ICON_PAD_DP) { playNext() }
         syncPlaybackIcon()
         transport.clipChildren = false
+        transport.clipToPadding = false   // Fusion II 79: the round background of the play button (76dp, 5dp beyond the row) is no longer cut flat at the top and bottom
         transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1.3f))
         transport.addView(prevView, LinearLayout.LayoutParams(dp(TRANSPORT_SIDE_DP), dp(TRANSPORT_SIDE_DP)))
         transport.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, if (UiIcons.classic) 0.8f else 0.5f))   // Hifi 2.71: wider gap between prev / play / next in Classic
