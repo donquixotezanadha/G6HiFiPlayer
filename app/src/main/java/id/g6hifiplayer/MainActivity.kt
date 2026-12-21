@@ -937,7 +937,7 @@ class MainActivity : Activity() {
         // 52dp area - 2*10dp = 32dp icon (were 52dp in 2.12, so only Play had changed). The hit areas stay 60dp / 52dp, so the
         // centres (positions) do not move; the difference is only padding around the icons.
         prevView = transportButton(UiIcons.pick(R.drawable.ic_previous_24), "Previous", SIDE_ICON_PAD_DP) { playPrevious() }
-        playView = transportButton(UiIcons.pick(R.drawable.ic_play_24), "Play or pause", PLAY_ICON_PAD_DP) { togglePlayback() }
+        playView = transportButton(UiIcons.pick(R.drawable.ic_play_24), "Play or pause", if (UiIcons.classic) PLAY_ICON_PAD_DP + 1 else PLAY_ICON_PAD_DP + 2)   // Fusion II 87: icon 42dp -> Classic 40dp, Blur/Tint 38dp { togglePlayback() }
         nextView = transportButton(UiIcons.pick(R.drawable.ic_next_24), "Next", SIDE_ICON_PAD_DP) { playNext() }
         syncPlaybackIcon()
         transport.clipChildren = false
