@@ -101,7 +101,9 @@ class MainActivity : Activity() {
     private var playbackQueue: List<Int> = emptyList()
     private var playbackOrder: List<Int> = emptyList()
     private var selectedAlbum: String? = null
-    private var albumFromMini = false   // Fusion II 92: the open album page was reached from a mini album cover on Now Playing: Back closes it straight to Now Playing
+    private var albumSheet: FrameLayout? = null          // Fusion II 98: the album page is a sheet laid OVER Now Playing (like a floating window); Now Playing is never redrawn or hidden
+    private var albumSheetScroll: ScrollView? = null
+    private var sheetToken = 0
     private var trackRowHook: (() -> Unit)? = null
     private val albumBackStack = ArrayList<String>()   // Hifi 2.37: albums opened from inside an album; Back returns to the previous one
     // A dismissed notification stays hidden until the user starts another track.
@@ -537,7 +539,7 @@ class MainActivity : Activity() {
         settingsPanel.addView(scanCard)
         // Build 1.44: Setting shows only the folder scan and the column option. The audio/file info panels
         // are still created (other code updates their text) but are no longer attached to the screen.
-        content.addView(playerPanel); content.addView(libraryPanel)
+        content.addView(playerPanel)
         // Hifi 1.44b: the Hi-Res logo hangs above the title row, so no ancestor may cut it (this was the clipped top edge in 1.44).
         content.clipChildren = false; content.clipToPadding = false; playerPanel.clipChildren = false; playerPanel.clipToPadding = false
         scroll.clipChildren = false; scroll.clipToPadding = false
@@ -587,6 +589,23 @@ class MainActivity : Activity() {
         }
         stage.addView(coverView, FrameLayout.LayoutParams(-1, -1))
         stage.addView(root, FrameLayout.LayoutParams(-1, -1))
+        // Fusion II 98: the album sheet (opaque page surface + the shared backdrop + its own scroller holding the album page) above everything; slides over Now Playing
+        val sheetScroll = ScrollView(this).apply { clipToPadding = false; isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER; setPadding(0, statusBarInset, 0, 0) }
+        albumSheetScroll = sheetScroll
+        sheetScroll.addView(libraryPanel, ViewGroup.LayoutParams(-1, -2))
+        val sheet = FrameLayout(this).apply { visibility = View.GONE; isClickable = true; clipChildren = false }
+        sheet.addView(View(this).apply {
+            background = object : android.graphics.drawable.Drawable() {
+                override fun draw(canvas: android.graphics.Canvas) { canvas.drawColor(BG or 0xFF000000.toInt()) }
+                override fun setAlpha(alpha: Int) {}
+                override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+                @Suppress("DEPRECATION") override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
+            }
+        }, FrameLayout.LayoutParams(-1, -1))
+        sheet.addView(View(this).apply { background = newDarkDrawable() }, FrameLayout.LayoutParams(-1, -1))
+        sheet.addView(sheetScroll, FrameLayout.LayoutParams(-1, -1))
+        albumSheet = sheet
+        stage.addView(sheet, FrameLayout.LayoutParams(-1, -1))
         // Build 1.55: in Classic the page draws behind the (transparent) Android navigation bar; the app's own bottom bar
         // is lifted by the real bar height so its buttons stay tappable.
         stage.setOnApplyWindowInsetsListener { _, insets ->
@@ -594,6 +613,7 @@ class MainActivity : Activity() {
             // Hifi 1.5: the page runs down to the real navigation bar; the inset is only padding inside the scroller and queue.
             bottomInsetPx = bottomInset
             if (scroll.paddingBottom != bottomInset) scroll.setPadding(0, 0, 0, bottomInset)
+            if (sheetScroll.paddingBottom != bottomInset) sheetScroll.setPadding(0, statusBarInset, 0, bottomInset)
             updateBottomFade()
             playerPanel.post { relayoutQueue() }   // the section reaches down through the navigation bar: its height and the end of the list follow the real inset
             insets
@@ -656,7 +676,7 @@ class MainActivity : Activity() {
         }
         stage.requestApplyInsets()
         buildingUi = false
-        show(if (libraryNeedsFolder) "library" else "player"); renderLibrary(); restoreNowPlayingMetadata(); updateHiResBadges()
+        show("player"); renderLibrary(); restoreNowPlayingMetadata(); if (libraryNeedsFolder) openAlbumSheet(null, false)   // Fusion II 98: first run: the folder box is the sheet; updateHiResBadges()
         warmUpArtwork()
     }
 
@@ -2501,7 +2521,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                 albumScanSummary.text = librarySummary.text
                 statusView.text = if (sorted.isEmpty()) "The library is empty. Check the selected folder." else "Library ready • " + sorted.size + " tracks."
                 if (sorted.isNotEmpty()) restoreLastPlayback(sorted)
-                if (currentPage == "library" && selectedAlbum == null) show("player")   // Fusion II 93: the folder box of the first run hands over to Now Playing when the scan is done
+                if (albumSheet?.visibility == View.VISIBLE && selectedAlbum == null) closeAlbumSheet()   // Fusion II 93: the folder box of the first run hands over to Now Playing when the scan is done
             }
         }.start()
     }
@@ -2674,8 +2694,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             val albumActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(4), 0, dp(4), dp(10)) }
             albumActions.addView(flatAction("Play album", true) {
                 if (queueIndices.isNotEmpty()) {
-                    playTrackAt(queueIndices.first(), true, queueIndices, true); showPlayerAnimated()
-                    handler.postDelayed({ goBackFromAlbum(false) }, 130L)   // the grid is back once Now Playing is up
+                    playTrackAt(queueIndices.first(), true, queueIndices, true); closeAlbumSheet()   // Fusion II 98: the sheet slides down, Now Playing was there all along
                 }
             }, LinearLayout.LayoutParams(0, dp(50), 1f))
             albumActions.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
@@ -2812,7 +2831,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         row.setOnClickListener {
             val albumOrder = tracks.withIndex().filter { it.value.folder == t.folder }.map { it.index }
             playTrackAt(entry.index, true, albumOrder.ifEmpty { queueIndices })
-            showPlayerAnimated()
+            closeAlbumSheet()
         }
         parent.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
         loadArtworkInto(cover, t)
@@ -4026,7 +4045,6 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         if (which != "player" && tabsPaletteDirty) retintPages() else if (which != "player" && playerRetintPending) retintPages(2)
         playerPanel.visibility = if (which == "player") View.VISIBLE else View.GONE
         playerCoverView?.visibility = if (which == "player") View.VISIBLE else View.GONE
-        libraryPanel.visibility = if (which == "library") View.VISIBLE else View.GONE
         songsPanel.visibility = if (which == "songs") View.VISIBLE else View.GONE
         settingsPanel.visibility = if (which == "settings" || which == "audio" || which == "file") View.VISIBLE else View.GONE
         updateBottomFade()
@@ -4152,7 +4170,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         isClickable = true; isFocusable = false; isHapticFeedbackEnabled = false
         setOnClickListener {
             val ti = suggestAll.getOrNull(n)
-            if (ti != null && ti in tracks.indices) openAlbumFromMini(tracks[ti].folder)   // Fusion II 92: a tap opens that album's page (slide up)
+            if (ti != null && ti in tracks.indices) openAlbumSheet(tracks[ti].folder, true)   // Fusion II 92: a tap opens that album's page (slide up)
         }
         setOnLongClickListener {
             val ti = suggestAll.getOrNull(n)
@@ -4437,11 +4455,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                         contentDescription = "Open album $name"
                         setOnClickListener {
                             dialog.dismiss()
-                            albumBackStack.clear()
-                            selectedAlbum = key
-                            renderLibrary()
-                            show("library")
-                            scrollLibraryToTop()
+                            openAlbumSheet(key, true)
                         }
                     }
                     val mini = object : CircleArt(this) {
@@ -4778,7 +4792,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     private fun slidePageTo(toLibrary: Boolean) = slideToPage(if (toLibrary) "library" else "player")
 
     /** Hifi 2.73 classic 90: every tab change (Albums / Setting included) fades the same way, not only Now Playing <-> Albums. */
-    private fun slideToPage(target: String, slideUp: Boolean = false, slideX: Int = 0, slideY: Int = 0, onSwitched: (() -> Unit)? = null) {
+    private fun slideToPage(target: String, slideUp: Boolean = false, slideX: Int = 0) {
         val toLibrary = target == "library"
         val v = pageContentView
         val token = ++pageAnimToken
@@ -4787,35 +4801,16 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         v?.let { it.translationX = 0f; it.alpha = 1f; it.translationY = 0f }
         playerCoverView?.alpha = 1f
         if (v == null || currentPage == target) { show(target); return }
-        if (slideY != 0) {
-            // Fusion II 97: the album page slides over Now Playing WITHOUT any fade of Now Playing itself (its queue has a faded bottom edge and showed a flicker while the whole page
-            // faded): opening = Now Playing is replaced at once and the album page slides up (fading in); closing = the album page slides down (fading out), then Now Playing is simply there
-            if (slideY > 0) {
-                show(target); onSwitched?.invoke()
-                v.alpha = 0f; v.translationY = dp(150).toFloat()
-                v.animate().translationY(0f).alpha(1f).setDuration(260L).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
-            } else {
-                v.animate().translationY(dp(160).toFloat()).alpha(0f).setDuration(200L).setInterpolator(android.view.animation.AccelerateInterpolator(1.3f)).withEndAction {
-                    if (token != pageAnimToken) return@withEndAction
-                    show(target); onSwitched?.invoke()
-                    v.translationY = 0f; v.alpha = 1f; playerCoverView?.alpha = 1f
-                }.start()
-            }
-            return
-        }
         // Hifi 2.73 classic 107 (UAPP style): a short simple fade out and a soft fade in, everything the cover touches (page, cover backdrop, mini player) on the same clock and as one layer
         playerCoverView?.animate()?.alpha(0f)?.setDuration(70L)?.setInterpolator(android.view.animation.LinearInterpolator())?.start()   // Hifi 2.73 classic 109: no withLayer (the layer build ate the first frames, so the fade looked like a jump); 110 ms linear, clearly visible
         val outAnim = v.animate().alpha(0f)
-        if (slideY < 0) outAnim.translationY(dp(140).toFloat()).setDuration(200L).setInterpolator(android.view.animation.AccelerateInterpolator(1.3f))   // Fusion II 92: the album page slides down while it fades out
-        else outAnim.setDuration(70L).setInterpolator(android.view.animation.LinearInterpolator())
+        outAnim.setDuration(70L).setInterpolator(android.view.animation.LinearInterpolator())
         outAnim.withEndAction {
             if (token != pageAnimToken) return@withEndAction
             show(target)
             v.translationY = 0f
-            onSwitched?.invoke()
             v.alpha = 0f
-            if (slideY > 0) { v.translationY = dp(150).toFloat(); v.animate().translationY(0f).setDuration(280L).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start() }   // Fusion II 92: the album page slides up from the bottom while it fades in
-            else if (slideUp) { v.translationY = dp(28).toFloat(); v.animate().translationY(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 114: Now Playing slides up 28 dp while it fades in (only after touching the mini player)
+            if (slideUp) { v.translationY = dp(28).toFloat(); v.animate().translationY(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 114: Now Playing slides up 28 dp while it fades in (only after touching the mini player)
             if (slideX != 0) { v.translationX = slideX * dp(28).toFloat(); v.animate().translationX(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 117
             val easeIn = android.view.animation.DecelerateInterpolator(1.4f)
             playerCoverView?.let { it.alpha = 0f; it.animate().alpha(1f).setDuration(160L).setInterpolator(easeIn).start() }
@@ -4848,72 +4843,42 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         if (::headerTitle.isInitialized) headerTitle.setPadding(dp(if (open) 0 else 20), 0, dp(8), 0)
     }
 
-    /**
-     * Hifi 2.73 classic 90: grid <-> album page uses the same quick fade as the page changes (fade out 100 ms -> switch -> fade in 160 ms).
-     * [animate] = false switches at once (Play album: the page is already behind Now Playing).
-     */
-    private fun swapAlbumView(animate: Boolean, switch: () -> Unit) {
-        val v = albumRows
-        v.animate().cancel()
-        v.scaleX = 1f; v.scaleY = 1f; v.translationX = 0f; v.translationY = 0f
-        val token = ++albumSwapToken
-        if (!animate || currentPage != "library" || !v.isShown) { v.alpha = 1f; switch(); return }
-        // Hifi 2.73 classic 113: same timing as the page changes (out 70 ms, in 160 ms decelerate). Opening an album: the new page slides in 28 dp from the right while it fades in;
-        // closing: the album page fades out and shrinks slightly towards the centre (0.96). No band fade, no cover special case.
-        val wasOpen = selectedAlbum != null
-        // Hifi 2.73 classic 115: closing an album = the floating window exit (140 ms, accelerating, shrink to 0.92 + fade); opening keeps 70 ms
-        val out = if (wasOpen) v.animate().alpha(0f).translationY(dp(56).toFloat()).setDuration(140L).setInterpolator(android.view.animation.AccelerateInterpolator())   // Hifi 2.73 classic 118: closing an album = slides down 56 dp while fading out, 140 ms again (no shrink)
-                  else v.animate().alpha(0f).setDuration(70L).setInterpolator(android.view.animation.LinearInterpolator())
-        out.withEndAction {
-            if (token != albumSwapToken) { v.alpha = 1f; v.scaleX = 1f; v.scaleY = 1f; v.translationY = 0f; return@withEndAction }
-            switch()
-            val opened = !wasOpen && selectedAlbum != null
-            v.alpha = 0f
-            v.translationX = 0f; v.translationY = 0f
-            if (opened) {   // Hifi 2.73 classic 116: opening = the reverse of closing: grows from 0.92 to full size while fading in, slowing down at the end (180 ms, as the floating windows open)
-                v.scaleX = 1f; v.scaleY = 1f   // Hifi 2.73 classic 121: a soft plain fade, no zoom any more
-                v.animate().alpha(1f).setDuration(180L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
-            } else {
-                v.scaleX = 1f; v.scaleY = 1f
-                v.animate().alpha(1f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start()
-            }
-        }.start()
-    }
-
-    /** Fusion II 92: tap on a mini album cover (Now Playing) = that album's page, sliding up; Back closes it by sliding down, straight to Now Playing. */
-    private fun openAlbumFromMini(folder: String) {
-        if (currentPage != "player") return
+    /** Fusion II 98: tap on a mini album cover (or an album in a dialog) = that album's page slides UP over Now Playing (the page underneath is not touched, redrawn or faded). */
+    private fun openAlbumSheet(folder: String?, animate: Boolean) {
+        val sh = albumSheet ?: return
         albumBackStack.clear()
         selectedAlbum = folder
         albumPageScrollY = 0
-        albumFromMini = true
         renderLibrary()
-        slideToPage("library", slideY = 1, onSwitched = { scrollLibraryToTop() })
+        albumSheetScroll?.scrollTo(0, 0)
+        sh.animate().cancel()
+        sheetToken++
+        sh.visibility = View.VISIBLE
+        if (animate) {
+            sh.translationY = (sh.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+            sh.animate().translationY(0f).setDuration(280L).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+        } else sh.translationY = 0f
     }
 
-    private fun goBackFromAlbum(animate: Boolean = true) {
-        if (albumFromMini && albumBackStack.isEmpty() && animate) {
-            albumFromMini = false
-            slideToPage("player", slideY = -1, onSwitched = { selectedAlbum = null; renderLibrary(); restoreListScroll() })
-            return
+    /** Fusion II 98: the sheet slides DOWN and Now Playing is simply there under it. */
+    private fun closeAlbumSheet(animate: Boolean = true) {
+        val sh = albumSheet ?: return
+        if (sh.visibility != View.VISIBLE) return
+        val token = ++sheetToken
+        sh.animate().cancel()
+        val done = {
+            if (token == sheetToken) { sh.visibility = View.GONE; sh.translationY = 0f; selectedAlbum = null; albumBackStack.clear(); renderLibrary() }
         }
-        albumFromMini = false
-        swapAlbumView(animate) {
-            if (albumBackStack.isNotEmpty()) {
-                selectedAlbum = albumBackStack.removeAt(albumBackStack.size - 1)
-                renderLibrary()
-                scrollLibraryToTop()
-            } else {
-                selectedAlbum = null
-                renderLibrary()
-                restoreListScroll()
-            }
-        }
+        if (animate) sh.animate().translationY((sh.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()).setDuration(240L)
+            .setInterpolator(android.view.animation.AccelerateInterpolator(1.2f)).withEndAction { done() }.start()
+        else done()
     }
+
+    private fun goBackFromAlbum(animate: Boolean = true) = closeAlbumSheet(animate)
 
     override fun onBackPressed() {
-        if (currentPage == "library" && selectedAlbum != null) {
-            goBackFromAlbum()
+        if (albumSheet?.visibility == View.VISIBLE) {
+            closeAlbumSheet()
             return
         }
         if (currentPage != "player") {
