@@ -985,12 +985,17 @@ class MainActivity : Activity() {
                 if (seek.translationY != tp) seek.translationY = tp
                 // Fusion II 86: the three dots sit as far below the top as the play circle sits above the navigation bar (measured, so it follows every screen)
                 headerGear?.let { g ->
-                    val rootH = playerPanel.rootView.height
-                    if (rootH > 0 && playView.isAttachedToWindow) {
-                        val loc = IntArray(2); playView.getLocationInWindow(loc)
-                        val circleBottom = loc[1] + playView.height / 2f + dp(62) / 2f
-                        val gap = rootH - bottomInsetPx - circleBottom
-                        val want = (gap - dp(5)).toInt().coerceIn(dp(12), dp(60))
+                    // Fusion II 96: measured from LAYOUT positions only (no translations: a page that is sliding / fading made the old measure jump and the dots got stuck at a wrong place),
+                    // and never lower than the header bar itself (a button outside its parent's bounds cannot be touched)
+                    val root = playerPanel.rootView
+                    val bar = g.parent as? View
+                    if (root.height > 0 && bar != null && bar.height > 0) {
+                        var y = 0; var v: View = playView
+                        while (v !== root) { y += v.top; v = (v.parent as? View) ?: break }
+                        val circleBottom = y + transport.translationY + playView.height / 2f + dp(62) / 2f
+                        val gap = root.height - bottomInsetPx - circleBottom
+                        val maxTop = maxOf(dp(12), minOf(dp(60), bar.height - dp(34)))
+                        val want = (gap - dp(5)).toInt().coerceIn(dp(12), maxTop)
                         val lp = g.layoutParams as? FrameLayout.LayoutParams
                         if (lp != null && kotlin.math.abs(lp.topMargin - want) > 1) { lp.topMargin = want; g.layoutParams = lp }
                     }
