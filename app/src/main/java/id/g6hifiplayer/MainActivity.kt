@@ -1393,7 +1393,8 @@ class MainActivity : Activity() {
     private fun makeLibraryPanel() {
         val inset = resources.getIdentifier("status_bar_height", "dimen", "android").let { id -> if (id > 0) resources.getDimensionPixelSize(id) else dp(24) }
         // Match the inner horizontal content edge used by the Queue card (16dp).
-        libraryPanel.setPadding(dp(16), dp(5), dp(16), dp(88))   // Hifi 1.36: 112 -> 88dp, the last row rests just above the mini player card (inside the soft fade)
+        libraryPanel.setPadding(dp(16), dp(5), dp(16), dp(16))   // Fusion II 95: the 88dp reserved for the removed mini player is gone (the navigation bar inset is added by the scroller)
+        //   // Hifi 1.36: 112 -> 88dp, the last row rests just above the mini player card (inside the soft fade)
         // Hifi 2.4: the "No folder has been scanned yet" / "N tracks" line is gone from the page (kept hidden for the code that sets its text);
         // the scan progress now lives in the header, to the right of the "Album" title (see makeHeaderBar).
         albumScanSummary = text("", 12f, MUTED, false).apply { visibility = View.GONE }
@@ -2043,6 +2044,9 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
      * Blur: left, level with the word Queue; Tint / White / Black: centred.
      */
     private inner class QueueStageView(context: Context) : View(context) {
+        // Fusion II 95: the bottom fade is a DST_OUT mask drawn inside this view; when a page fades (alpha), the alpha must be applied to the finished picture, not to the mask and the text separately
+        // (that weakened the mask, so the half-faded 3rd track looked clearer / flickered while the album page slid up and back)
+        override fun hasOverlappingRendering() = true
         private var rows: List<QueueStageRow> = emptyList()
         private var p = 0f              // the row that is "playing" in the picture (a fraction while it glides)
         private var playing = -1
