@@ -938,12 +938,17 @@ class MainActivity : Activity() {
                 if (seek.translationY != tp) seek.translationY = tp
                 // Fusion II 86: the three dots sit as far below the top as the play circle sits above the navigation bar (measured, so it follows every screen)
                 headerGear?.let { g ->
-                    val rootH = playerPanel.rootView.height
-                    if (rootH > 0 && playView.isAttachedToWindow) {
-                        val loc = IntArray(2); playView.getLocationInWindow(loc)
-                        val circleBottom = loc[1] + playView.height / 2f + dp(62) / 2f
-                        val gap = rootH - bottomInsetPx - circleBottom
-                        val want = (gap - dp(5)).toInt().coerceIn(dp(12), dp(60))
+                    // Fusion II 96/97: measured from LAYOUT positions only (no translations: a page that is sliding / fading made the old measure jump and the dots got stuck at a wrong place),
+                    // and never lower than the header bar itself (a button outside its parent's bounds cannot be touched)
+                    val root = playerPanel.rootView
+                    val bar = g.parent as? View
+                    if (root.height > 0 && bar != null && bar.height > 0) {
+                        var y = 0; var v: View = playView
+                        while (v !== root) { y += v.top; v = (v.parent as? View) ?: break }
+                        val circleBottom = y + transport.translationY + playView.height / 2f + dp(62) / 2f
+                        val gap = root.height - bottomInsetPx - circleBottom
+                        val maxTop = maxOf(dp(12), minOf(dp(60), bar.height - dp(34)))
+                        val want = (gap - dp(5)).toInt().coerceIn(dp(12), maxTop)
                         val lp = g.layoutParams as? FrameLayout.LayoutParams
                         if (lp != null && kotlin.math.abs(lp.topMargin - want) > 1) { lp.topMargin = want; g.layoutParams = lp }
                     }
@@ -4782,6 +4787,22 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         v?.let { it.translationX = 0f; it.alpha = 1f; it.translationY = 0f }
         playerCoverView?.alpha = 1f
         if (v == null || currentPage == target) { show(target); return }
+        if (slideY != 0) {
+            // Fusion II 97: the album page slides over Now Playing WITHOUT any fade of Now Playing itself (its queue has a faded bottom edge and showed a flicker while the whole page
+            // faded): opening = Now Playing is replaced at once and the album page slides up (fading in); closing = the album page slides down (fading out), then Now Playing is simply there
+            if (slideY > 0) {
+                show(target); onSwitched?.invoke()
+                v.alpha = 0f; v.translationY = dp(150).toFloat()
+                v.animate().translationY(0f).alpha(1f).setDuration(260L).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+            } else {
+                v.animate().translationY(dp(160).toFloat()).alpha(0f).setDuration(200L).setInterpolator(android.view.animation.AccelerateInterpolator(1.3f)).withEndAction {
+                    if (token != pageAnimToken) return@withEndAction
+                    show(target); onSwitched?.invoke()
+                    v.translationY = 0f; v.alpha = 1f; playerCoverView?.alpha = 1f
+                }.start()
+            }
+            return
+        }
         // Hifi 2.73 classic 107 (UAPP style): a short simple fade out and a soft fade in, everything the cover touches (page, cover backdrop, mini player) on the same clock and as one layer
         playerCoverView?.animate()?.alpha(0f)?.setDuration(70L)?.setInterpolator(android.view.animation.LinearInterpolator())?.start()   // Hifi 2.73 classic 109: no withLayer (the layer build ate the first frames, so the fade looked like a jump); 110 ms linear, clearly visible
         val outAnim = v.animate().alpha(0f)
