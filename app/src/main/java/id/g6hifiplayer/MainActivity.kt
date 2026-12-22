@@ -101,7 +101,6 @@ class MainActivity : Activity() {
     private var playbackQueue: List<Int> = emptyList()
     private var playbackOrder: List<Int> = emptyList()
     private var selectedAlbum: String? = null
-    private var albumFromMini = false   // Fusion II 92: the open album page was reached from a mini album cover on Now Playing: Back closes it straight to Now Playing
     private var trackRowHook: (() -> Unit)? = null
     private val albumBackStack = ArrayList<String>()   // Hifi 2.37: albums opened from inside an album; Back returns to the previous one
     // A dismissed notification stays hidden until the user starts another track.
@@ -2901,7 +2900,6 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                 contentDescription = "Open songs in album " + albumLabel(namedArtist, namedAlbum)
                 setOnClickListener {
                     albumBackStack.clear()
-                    albumFromMini = false
                     swapAlbumView(true) {
                         selectedAlbum = album
                         albumPageScrollY = 0
@@ -4426,10 +4424,6 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     private fun makeCoverCell(n: Int): ImageView = CircleArt(this).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         isClickable = true; isFocusable = false; isHapticFeedbackEnabled = false
-        setOnClickListener {
-            val ti = suggestAll.getOrNull(n)
-            if (ti != null && ti in tracks.indices) openAlbumFromMini(tracks[ti].folder)   // Fusion II 92: a tap opens that album's page (slide up)
-        }
         setOnLongClickListener {
             val ti = suggestAll.getOrNull(n)
             if (ti != null && ti in tracks.indices) {
@@ -5055,7 +5049,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     private fun slidePageTo(toLibrary: Boolean) = slideToPage(if (toLibrary) "library" else "player")
 
     /** Hifi 2.73 classic 90: every tab change (Albums / Setting included) fades the same way, not only Now Playing <-> Albums. */
-    private fun slideToPage(target: String, slideUp: Boolean = false, slideX: Int = 0, slideY: Int = 0, onSwitched: (() -> Unit)? = null) {
+    private fun slideToPage(target: String, slideUp: Boolean = false, slideX: Int = 0) {
         val toLibrary = target == "library"
         val v = pageContentView
         val token = ++pageAnimToken
@@ -5072,19 +5066,13 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         }
         // Hifi 2.73 classic 107 (UAPP style): a short simple fade out and a soft fade in, everything the cover touches (page, cover backdrop, mini player) on the same clock and as one layer
         playerCoverView?.animate()?.alpha(0f)?.setDuration(70L)?.setInterpolator(android.view.animation.LinearInterpolator())?.start()   // Hifi 2.73 classic 109: no withLayer (the layer build ate the first frames, so the fade looked like a jump); 110 ms linear, clearly visible
-        val outAnim = v.animate().alpha(0f)
-        if (slideY < 0) outAnim.translationY(dp(140).toFloat()).setDuration(200L).setInterpolator(android.view.animation.AccelerateInterpolator(1.3f))   // Fusion II 92: the album page slides down while it fades out
-        else outAnim.setDuration(70L).setInterpolator(android.view.animation.LinearInterpolator())
-        outAnim.withEndAction {
+        v.animate().alpha(0f).setDuration(70L).setInterpolator(android.view.animation.LinearInterpolator()).withEndAction {
             if (token != pageAnimToken) return@withEndAction
             show(target)
-            v.translationY = 0f
-            onSwitched?.invoke()
             mini?.animate()?.cancel()
             mini?.let { it.translationY = 0f; it.alpha = 1f }
             v.alpha = 0f
-            if (slideY > 0) { v.translationY = dp(150).toFloat(); v.animate().translationY(0f).setDuration(280L).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start() }   // Fusion II 92: the album page slides up from the bottom while it fades in
-            else if (slideUp) { v.translationY = dp(28).toFloat(); v.animate().translationY(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 114: Now Playing slides up 28 dp while it fades in (only after touching the mini player)
+            if (slideUp) { v.translationY = dp(28).toFloat(); v.animate().translationY(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 114: Now Playing slides up 28 dp while it fades in (only after touching the mini player)
             if (slideX != 0) { v.translationX = slideX * dp(28).toFloat(); v.animate().translationX(0f).setDuration(160L).setInterpolator(android.view.animation.DecelerateInterpolator(1.4f)).start() }   // Hifi 2.73 classic 117
             val easeIn = android.view.animation.DecelerateInterpolator(1.4f)
             playerCoverView?.let { it.alpha = 0f; it.animate().alpha(1f).setDuration(160L).setInterpolator(easeIn).start() }
@@ -5175,24 +5163,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         }.start()
     }
 
-    /** Fusion II 92: tap on a mini album cover (Now Playing) = that album's page, sliding up; Back closes it by sliding down, straight to Now Playing. */
-    private fun openAlbumFromMini(folder: String) {
-        if (currentPage != "player") return
-        albumBackStack.clear()
-        selectedAlbum = folder
-        albumPageScrollY = 0
-        albumFromMini = true
-        renderLibrary()
-        slideToPage("library", slideY = 1, onSwitched = { scrollLibraryToTop() })
-    }
-
     private fun goBackFromAlbum(animate: Boolean = true) {
-        if (albumFromMini && albumBackStack.isEmpty() && animate) {
-            albumFromMini = false
-            slideToPage("player", slideY = -1, onSwitched = { selectedAlbum = null; renderLibrary(); restoreListScroll() })
-            return
-        }
-        albumFromMini = false
         swapAlbumView(animate) {
             if (albumBackStack.isNotEmpty()) {
                 selectedAlbum = albumBackStack.removeAt(albumBackStack.size - 1)
