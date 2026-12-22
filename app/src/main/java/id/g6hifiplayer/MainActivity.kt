@@ -3491,6 +3491,11 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         val playing = isPlaying ?: try { player?.isPlaying == true } catch (_: Exception) { false }
         updateAlbumPlayingMarks(playing)
         playView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_24) else UiIcons.pick(R.drawable.ic_play_24))
+        if (UiIcons.classic) {   // Fusion II 99: Classic: only the PLAY triangle sits 4dp to the right (optical centre); the PAUSE bars stay exactly centred
+            val c = PLAY_ICON_PAD_DP_CLASSIC
+            val shift = if (playing) 0 else 4
+            if (playView.paddingLeft != dp(c + shift)) playView.setPadding(dp(c + shift), dp(c), dp(c - shift), dp(c))
+        }
         playView.contentDescription = if (playing) "Pause" else "Play"
         playView.imageTintList = ColorStateList.valueOf(playIconTint)   // Hifi 2.31
         coverFly.setPlaying(playing)   // Hifi Fusion 26
