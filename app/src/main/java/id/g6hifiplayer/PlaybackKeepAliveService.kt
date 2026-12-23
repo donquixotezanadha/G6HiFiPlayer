@@ -53,6 +53,7 @@ class PlaybackKeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        AuxMode.init(this)
         UiIcons.refresh(this)
         serviceInstance = this
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -145,6 +146,7 @@ class PlaybackKeepAliveService : Service() {
         val cb = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
                 if (initialReport) return
+                if (addedDevices.any { isWired(it) }) mainHandler.postDelayed({ AuxMode.apply() }, 300L)
                 // Build 1.67: no question any more. Plugging in the jack takes over all audio at once.
                 if (addedDevices.any { isWired(it) } && !ExclusiveAudioFocus.takeover) autoTakeover()
                 if (addedDevices.any { isWired(it) }) evaluateIdleClose()

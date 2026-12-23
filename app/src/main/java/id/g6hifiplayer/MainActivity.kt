@@ -420,6 +420,7 @@ class MainActivity : Activity() {
             // A speaker-added event can accompany jack removal; it must not cancel the stop check.
             if (wiredAdded) {
                 handler.removeCallbacks(wiredDisconnectCheck)
+                handler.postDelayed({ AuxMode.apply() }, 300L)
                 // Hifi 2026-11-24: the info line said "NOT BIT-PERFECT • speaker" until the next pause/play because nothing refreshed it
                 // when the headset was plugged in while playing (the dump showed the DIRECT track on the headphone all the time).
                 handler.postDelayed({ try { refreshAudioInfo() } catch (_: Throwable) { } }, 400L)
@@ -450,6 +451,7 @@ class MainActivity : Activity() {
         val savedLightTheme = UiMode.light   // Hifi Fusion II: no theme choice: WHITE = light, every other look is dark
         setTheme(if (savedLightTheme) R.style.Theme_G6HiFiPlayer else R.style.Theme_G6HiFiPlayer_Dark)
         super.onCreate(savedInstanceState)
+        AuxMode.init(this)
         // ported from Hifi 3.0 simplified 13: a crash is written to a plain text file (Android/data/<app id>/files/crash.txt, readable with the file manager) before the app closes
         try {
             val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -5036,6 +5038,21 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             modes.addView(line, LinearLayout.LayoutParams(-1, -2).apply { if (rowNo > 0) topMargin = dp(8) })
         }
         panel.addView(modes, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        // Fusion II 100 (test): force the Quad DAC AUX path
+        panel.addView(text("AUX MODE (TEST)", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
+            LinearLayout.LayoutParams(-1, dp(38)))
+        val aux = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("AUX OFF" to false, "AUX ON" to true).forEachIndexed { col, (label, on) ->
+            if (col > 0) aux.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+            aux.addView(action(label, AuxMode.isOn(this) == on) {
+                if (AuxMode.isOn(this) != on) {
+                    AuxMode.set(this, on)
+                    dialog.dismiss()
+                    android.widget.Toast.makeText(this, if (on) "AUX ON: turn the volume down, pause 5 s, then play" else "AUX OFF: pause 5 s, then play", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        }
+        panel.addView(aux, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         panel.addView(text("LOG AUDIO PATH", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
         panel.addView(audioPathLogView(), LinearLayout.LayoutParams(-1, 0, 1f))

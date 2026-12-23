@@ -59,6 +59,7 @@ internal class DirectAudioOutput private constructor(
             playingSinceMs = SystemClock.elapsedRealtime()
         }
         blockedSinceMs = 0L
+        AuxMode.apply()
         val st = NativeDirectStream.start(handle)
         startStatus = st
         if (st != 0) {
@@ -360,6 +361,7 @@ internal class DirectAudioOutput private constructor(
                 DirectOutputState.log("native DIRECT unavailable: ${NativeDirectStream.loadError}")
                 return null
             }
+            AuxMode.apply()
             // The previous track's DIRECT output may still be closing; the policy allows one DIRECT track at a time.
             // Build 1.62: wait up to ~2 s for it to close by itself; if it is still open then, the sink has already asked for
             // the next track's output, so the old one is no longer needed and is closed here instead of failing playback.
