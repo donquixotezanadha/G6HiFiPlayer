@@ -6,29 +6,37 @@ import android.media.AudioManager
 import android.util.Log
 
 /**
- * Fusion II 100 (test): LG's audio HAL on the G6 picks the Quad DAC path from the "HeadsetState" parameter
- * (1 = normal headphones, 3 = AUX; seen in logcat with the cable trick). When AUX is switched on, the app sends 3
- * itself. The system sends its own value at every plug-in, so it is sent again after a plug-in and before every start.
+ * Fusion II 100 / 101 (test): LG's audio HAL on the G6 picks the Quad DAC path from the "HeadsetState" parameter
+ * (1 = normal headphones, 2 = the HAL's "advanced" (high impedance) path, 3 = AUX). The app can send 2 or 3 itself.
+ * The system sends its own value at every plug-in, so ours is sent again after a plug-in and before every start.
  */
 internal object AuxMode {
+    const val NORMAL = 0
+    const val HIGH = 2
+    const val AUX = 3
     private const val PREFS = "aux_mode"
-    private const val KEY = "on"
+    private const val KEY = "mode"
+    private const val OLD_KEY = "on"   // build 100: AUX on / off
     @Volatile private var app: Context? = null
 
     fun init(context: Context) { app = context.applicationContext }
 
-    fun isOn(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
-
-    fun set(context: Context, on: Boolean) {
-        init(context)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).commit()
-        send(if (on) 3 else 1)
+    fun mode(context: Context): Int {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return p.getInt(KEY, if (p.getBoolean(OLD_KEY, false)) AUX else NORMAL)
     }
 
-    /** Does nothing while AUX is off, so the phone's own detection stays untouched. */
+    fun set(context: Context, mode: Int) {
+        init(context)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY, mode).remove(OLD_KEY).commit()
+        send(if (mode == NORMAL) 1 else mode)
+    }
+
+    /** Does nothing in NORMAL, so the phone's own detection stays untouched. */
     fun apply() {
         val c = app ?: return
-        if (isOn(c)) send(3)
+        val m = mode(c)
+        if (m != NORMAL) send(m)
     }
 
     private fun send(state: Int) {

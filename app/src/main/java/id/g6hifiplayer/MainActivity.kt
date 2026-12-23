@@ -857,9 +857,7 @@ class MainActivity : Activity() {
             isSelected = true
             visibility = View.VISIBLE
         }
-        // The audio path log (MD5) and the modes open from the list icon of the queue header; a long press on the info line opens the same window.
-        audioInfoInline.isLongClickable = true
-        audioInfoInline.setOnLongClickListener { openSettingsWindow(audioInfoInline); true }
+        // Fusion II 101: no long press on the info line any more (Setting opens from the three dots).
         // Hifi 1.41: the title is always exactly one line (a long title is cut with "..." at the queue button), the same padding as when a track
         // starts, and the artist is one line too, so the cover size and the positions of title, queue button and the rest never move.
         titleView = text("", 19f, WHITE, true).apply {
@@ -5038,21 +5036,21 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             modes.addView(line, LinearLayout.LayoutParams(-1, -2).apply { if (rowNo > 0) topMargin = dp(8) })
         }
         panel.addView(modes, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        // Fusion II 100 (test): force the Quad DAC AUX path
-        panel.addView(text("AUX MODE (TEST)", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
+        // Fusion II 101 (test): pick the Quad DAC path: the phone's own detection, high impedance (HeadsetState 2) or AUX (3)
+        panel.addView(text("DAC MODE (TEST)", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
-        val aux = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("AUX OFF" to false, "AUX ON" to true).forEachIndexed { col, (label, on) ->
-            if (col > 0) aux.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-            aux.addView(action(label, AuxMode.isOn(this) == on) {
-                if (AuxMode.isOn(this) != on) {
-                    AuxMode.set(this, on)
+        val dac = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("NORMAL" to AuxMode.NORMAL, "HIGH-Z" to AuxMode.HIGH, "AUX" to AuxMode.AUX).forEachIndexed { col, (label, m) ->
+            if (col > 0) dac.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+            dac.addView(action(label, AuxMode.mode(this) == m) {
+                if (AuxMode.mode(this) != m) {
+                    AuxMode.set(this, m)
                     dialog.dismiss()
-                    android.widget.Toast.makeText(this, if (on) "AUX ON: turn the volume down, pause 5 s, then play" else "AUX OFF: pause 5 s, then play", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(this, "$label: turn the volume down, pause 5 s, then play", android.widget.Toast.LENGTH_LONG).show()
                 }
             }, LinearLayout.LayoutParams(0, dp(40), 1f))
         }
-        panel.addView(aux, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        panel.addView(dac, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         panel.addView(text("LOG AUDIO PATH", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
         panel.addView(audioPathLogView(), LinearLayout.LayoutParams(-1, 0, 1f))
