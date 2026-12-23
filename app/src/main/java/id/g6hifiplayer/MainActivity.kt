@@ -5036,17 +5036,19 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             modes.addView(line, LinearLayout.LayoutParams(-1, -2).apply { if (rowNo > 0) topMargin = dp(8) })
         }
         panel.addView(modes, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        // Fusion II 101 (test): pick the Quad DAC path: the phone's own detection, high impedance (HeadsetState 2) or AUX (3)
-        panel.addView(text("DAC MODE (TEST)", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
+        // Fusion II 101 / 102: pick the Quad DAC path, weakest to strongest: the phone's own detection, AUX (HeadsetState 3), high impedance (2)
+        panel.addView(text("DAC MODE", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
         val dac = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("NORMAL" to AuxMode.NORMAL, "HIGH-Z" to AuxMode.HIGH, "AUX" to AuxMode.AUX).forEachIndexed { col, (label, m) ->
+        listOf("NORMAL" to AuxMode.NORMAL, "AUX" to AuxMode.AUX, "HIGH-Z" to AuxMode.HIGH).forEachIndexed { col, (label, m) ->
             if (col > 0) dac.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
             dac.addView(action(label, AuxMode.mode(this) == m) {
                 if (AuxMode.mode(this) != m) {
+                    // Fusion II 102: the output level changes with the mode, so playback is paused first and started again by hand
+                    player?.let { p -> if (p.playWhenReady) { PauseWatch.markUser(); try { p.pause() } catch (_: Exception) { }; syncPlaybackIcon(false) } }
                     AuxMode.set(this, m)
                     dialog.dismiss()
-                    android.widget.Toast.makeText(this, "$label: turn the volume down, pause 5 s, then play", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(this, "$label selected. Check the volume, then press play", android.widget.Toast.LENGTH_LONG).show()
                 }
             }, LinearLayout.LayoutParams(0, dp(40), 1f))
         }
