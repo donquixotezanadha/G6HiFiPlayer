@@ -5043,12 +5043,19 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         listOf("NORMAL" to AuxMode.NORMAL, "AUX" to AuxMode.AUX, "HIGH-Z" to AuxMode.HIGH).forEachIndexed { col, (label, m) ->
             if (col > 0) dac.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
             dac.addView(action(label, AuxMode.mode(this) == m) {
-                if (AuxMode.mode(this) != m) {
+                val from = AuxMode.mode(this)
+                if (from != m) {
+                    // Fusion II 103: the headphone volume can only be lowered while the headset is in, so no stronger mode without it
+                    if (AuxMode.isStronger(from, m) && !AuxMode.wiredConnected(this)) {
+                        android.widget.Toast.makeText(this, "Plug in the headset first, then choose $label", android.widget.Toast.LENGTH_LONG).show()
+                        return@action
+                    }
                     // Fusion II 102: the output level changes with the mode, so playback is paused first and started again by hand
                     player?.let { p -> if (p.playWhenReady) { PauseWatch.markUser(); try { p.pause() } catch (_: Exception) { }; syncPlaybackIcon(false) } }
+                    val volume = AuxMode.lowerVolume(this, from, m)   // turned down BEFORE the stronger path is switched on
                     AuxMode.set(this, m)
                     dialog.dismiss()
-                    android.widget.Toast.makeText(this, "$label selected. Check the volume, then press play", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(this, if (volume != null) "$label: volume $volume. Press play" else "$label selected. Press play", android.widget.Toast.LENGTH_LONG).show()
                 }
             }, LinearLayout.LayoutParams(0, dp(40), 1f))
         }

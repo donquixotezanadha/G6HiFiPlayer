@@ -26,6 +26,36 @@ internal object AuxMode {
         return p.getInt(KEY, if (p.getBoolean(OLD_KEY, false)) AUX else NORMAL)
     }
 
+    /** Fusion II 103: how many volume steps each mode is turned down compared with NORMAL (music volume, 0..75 on the G6). */
+    private fun offset(mode: Int): Int = when (mode) { AUX -> 10; HIGH -> 20; else -> 0 }
+
+    fun isStronger(from: Int, to: Int): Boolean = offset(to) > offset(from)
+
+    fun wiredConnected(context: Context): Boolean =
+        (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+        }
+
+    /**
+     * Going to a stronger mode lowers the music volume first (the phone's volume panel shows the number). Going to a weaker
+     * mode leaves it alone. Returns "old -> new", or null when nothing changed.
+     */
+    fun lowerVolume(context: Context, from: Int, to: Int): String? {
+        val drop = offset(to) - offset(from)
+        if (drop <= 0) return null
+        return try {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val old = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, maxOf(0, old - drop), AudioManager.FLAG_SHOW_UI)
+            val now = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            Log.i("HifiAux", "volume $old -> $now")
+            "$old -> $now"
+        } catch (t: Throwable) {
+            Log.e("HifiAux", "setStreamVolume failed", t)
+            null
+        }
+    }
+
     fun set(context: Context, mode: Int) {
         init(context)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY, mode).remove(OLD_KEY).commit()
@@ -43,10 +73,7 @@ internal object AuxMode {
         val c = app ?: return
         try {
             val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val wired = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
-                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET
-            }
-            if (!wired) return
+            if (!wiredConnected(c)) return
             am.setParameters("HeadsetState=$state")
             Log.i("HifiAux", "sent HeadsetState=$state")
         } catch (t: Throwable) {
