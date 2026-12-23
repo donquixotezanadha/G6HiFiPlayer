@@ -26,7 +26,8 @@ internal object AuxMode {
         return p.getInt(KEY, if (p.getBoolean(OLD_KEY, false)) AUX else NORMAL)
     }
 
-    /** Fusion II 103: how many volume steps each mode is turned down compared with NORMAL (music volume, 0..75 on the G6). */
+    /** Fusion II 103: how far each mode is turned down compared with NORMAL, in steps of the phone's own 0..75 slider. */
+    private const val SLIDER_STEPS = 75   // Fusion II 104: LG's slider shows 0..75, but an app is given a coarser scale (0..15 on his phone)
     private fun offset(mode: Int): Int = when (mode) { AUX -> 10; HIGH -> 20; else -> 0 }
 
     fun isStronger(from: Int, to: Int): Boolean = offset(to) > offset(from)
@@ -46,10 +47,12 @@ internal object AuxMode {
         return try {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val old = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, maxOf(0, old - drop), AudioManager.FLAG_SHOW_UI)
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val steps = Math.round(drop * max / SLIDER_STEPS.toFloat())   // 0..15: 10 slider steps = 2, 20 = 4
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, maxOf(0, old - steps), AudioManager.FLAG_SHOW_UI)
             val now = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-            Log.i("HifiAux", "volume $old -> $now")
-            "$old -> $now"
+            Log.i("HifiAux", "volume $old -> $now of $max")
+            "${Math.round(old * SLIDER_STEPS / max.toFloat())} -> ${Math.round(now * SLIDER_STEPS / max.toFloat())}"
         } catch (t: Throwable) {
             Log.e("HifiAux", "setStreamVolume failed", t)
             null
