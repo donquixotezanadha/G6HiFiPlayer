@@ -3488,6 +3488,13 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     }
     private fun syncPlaybackIcon(isPlaying: Boolean? = null) {
         if (!::playView.isInitialized) return
+        val wait = AuxMode.lockSeconds()
+        if (wait > 0) {
+            playView.setImageDrawable(countIcon(wait))
+            playView.contentDescription = "Changing DAC mode, $wait seconds"
+            playView.imageTintList = ColorStateList.valueOf(playIconTint)
+            return
+        }
         val playing = isPlaying ?: try { player?.isPlaying == true } catch (_: Exception) { false }
         updateAlbumPlayingMarks(playing)
         playView.setImageResource(if (playing) UiIcons.pick(R.drawable.ic_pause_24) else UiIcons.pick(R.drawable.ic_play_24))
@@ -3543,7 +3550,29 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         }
     }
 
+    /** Fusion II 105: the seconds left of a DAC mode change, shown in place of the play icon. */
+    private fun countIcon(n: Int): android.graphics.drawable.Drawable {
+        val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE; textSize = 72f; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true
+        }
+        android.graphics.Canvas(bitmap).drawText(n.toString(), 48f, 48f - (paint.ascent() + paint.descent()) / 2f, paint)
+        return android.graphics.drawable.BitmapDrawable(resources, bitmap)
+    }
+
+    private val dacCountdown = object : Runnable {
+        override fun run() {
+            syncPlaybackIcon()
+            if (AuxMode.lockSeconds() > 0) handler.postDelayed(this, 200L)
+        }
+    }
+
     private fun togglePlayback() {
+        val wait = AuxMode.lockSeconds()
+        if (wait > 0) {
+            android.widget.Toast.makeText(this, "Changing DAC mode: wait $wait s", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         val p = player
         if (p == null || !prepared) { statusView.text = "Choose a track from the library first."; return }
         // The service is the sole transport-command owner. Player.Listener updates the UI.
@@ -5017,7 +5046,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             background = floatingBackground()
         }
         // Hifi Fusion II: the four looks in two rows: BLUR | TINT, then WHITE (Classic) | BLACK (Classic dark); a change restarts the app (playback stays paused at the same spot)
-        panel.addView(text("MODE", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
+        panel.addView(text("THEME", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) },
             LinearLayout.LayoutParams(-1, dp(38)))
         val modes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         listOf(listOf("BLUR" to UiMode.BLUR, "TINT" to UiMode.ROUND), listOf("WHITE" to UiMode.CLASSIC, "BLACK" to UiMode.BLACK)).forEachIndexed { rowNo, pair ->
@@ -5054,8 +5083,10 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                     player?.let { p -> if (p.playWhenReady) { PauseWatch.markUser(); try { p.pause() } catch (_: Exception) { }; syncPlaybackIcon(false) } }
                     val volume = AuxMode.lowerVolume(this, from, m)   // turned down BEFORE the stronger path is switched on
                     AuxMode.set(this, m)
+                    handler.removeCallbacks(dacCountdown)
+                    handler.post(dacCountdown)
                     dialog.dismiss()
-                    android.widget.Toast.makeText(this, if (volume != null) "$label: volume $volume. Press play" else "$label selected. Press play", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(this, if (volume != null) "$label: volume $volume. Wait 5 s" else "$label selected. Wait 5 s", android.widget.Toast.LENGTH_LONG).show()
                 }
             }, LinearLayout.LayoutParams(0, dp(40), 1f))
         }

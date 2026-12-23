@@ -292,6 +292,11 @@ class PlaybackKeepAliveService : Service() {
             }
         }
         val p = sharedPlayer ?: return
+        val wait = AuxMode.lockSeconds()   // Fusion II 105: notification and widgets cannot start playback during a DAC mode change
+        if (wait > 0 && (serviceAction == ACTION_PLAY || (serviceAction == ACTION_TOGGLE && !p.playWhenReady))) {
+            android.widget.Toast.makeText(this, "Changing DAC mode: wait $wait s", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         when (serviceAction) {
             ACTION_TOGGLE -> {
                 // Ignore a contact bounce / accidental double tap that would pause and resume instantly.
@@ -709,6 +714,16 @@ class PlaybackKeepAliveService : Service() {
                         setHandleAudioBecomingNoisy(true)
                         volume = 1.0f
                     }
+                // Fusion II 105: whatever asks for play during a DAC mode change (headset button, a tapped track ...) is paused again
+                player.addListener(object : Player.Listener {
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        val wait = AuxMode.lockSeconds()
+                        if (!playWhenReady || wait == 0) return
+                        PauseWatch.markUser()
+                        player.pause()
+                        android.widget.Toast.makeText(appContext, "Changing DAC mode: wait $wait s", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                })
                 ExclusiveAudioFocus.attach(appContext, player)
                 PauseWatch.install(player)   // Hifi 1.58: every self-pause is logged with its cause (LOG AUDIO PATH)
                 // Hifi 1.29 strict mode: a track that does not match its check stops playback (on the player's own thread).

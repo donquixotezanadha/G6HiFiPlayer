@@ -53,6 +53,7 @@ internal class DirectAudioOutput private constructor(
 
     override fun play() {
         if (released) return
+        if (AuxMode.lockSeconds() > 0) return   // Fusion II 105: keep the old path silent so it can close (the player is paused right after)
         if (!playing) {
             playing = true
             clockStartNs = System.nanoTime()

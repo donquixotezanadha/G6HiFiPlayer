@@ -3,6 +3,7 @@ package id.g6hifiplayer
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.SystemClock
 import android.util.Log
 
 /**
@@ -20,6 +21,13 @@ internal object AuxMode {
     @Volatile private var app: Context? = null
 
     fun init(context: Context) { app = context.applicationContext }
+
+    // Fusion II 105: the phone needs 2-5 s of silence to change the path (a small click); play is locked for that long
+    private const val LOCK_MS = 5000L
+    @Volatile private var lockedUntil = 0L
+
+    /** Whole seconds left of the lock, 0 when play is allowed. */
+    fun lockSeconds(): Int = ((lockedUntil - SystemClock.elapsedRealtime() + 999L) / 1000L).coerceIn(0L, LOCK_MS / 1000L).toInt()
 
     fun mode(context: Context): Int {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -62,6 +70,7 @@ internal object AuxMode {
     fun set(context: Context, mode: Int) {
         init(context)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY, mode).remove(OLD_KEY).commit()
+        if (wiredConnected(context)) lockedUntil = SystemClock.elapsedRealtime() + LOCK_MS
         send(if (mode == NORMAL) 1 else mode)
     }
 
