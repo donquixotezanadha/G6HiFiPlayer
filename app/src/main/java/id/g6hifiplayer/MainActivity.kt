@@ -2814,6 +2814,9 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         if (openAlbum == null) selectedAlbum = null
         // Hifi 2.73 classic 78: tapping a cover opens the old album PAGE (as in classic 29, no slide-down list): a big cover (window width, HI-RES badge), the title,
         // PLAY ALBUM / ADD TO QUEUE and the tracks. No "more albums", no header; the system Back returns to the grid at its old scroll.
+        // Fusion II 106: the album page ends 40dp above the real mini player, so a short album (5 tracks) can be scrolled clear of it; the grid keeps 88dp
+        val miniRoom = queueMiniHost?.height?.takeIf { it > bottomInsetPx }?.minus(bottomInsetPx) ?: dp(76)
+        libraryPanel.setPadding(dp(16), dp(5), dp(16), if (openAlbum != null) miniRoom + dp(40) else dp(88))
         if (openAlbum != null) {
             albumRows.clipChildren = true; albumRows.clipToPadding = true; libraryPanel.clipChildren = true; libraryPanel.clipToPadding = true   // Hifi 2.73 classic 90: only the grid needs unclipped parents (the 3-dot ripple)
             val album = openAlbum
@@ -4152,7 +4155,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         val shortVerdict = if (color == green) "● BIT-PERFECT" else "● NOT BIT-PERFECT"
         val outRateNow = if (direct) DirectOutputState.rate else 0
         val rateText = if (direct && srcRate != null && outRateNow != srcRate) sourceKhz + " → " + String.format(Locale.US, "%.1f", outRateNow / 1000f) + " kHz" else "$sourceKhz kHz"
-        val oneLine = android.text.SpannableString(shortVerdict + (if (UiMode.round) "\n• " else " • ") + rateText + " • " + (if (jack) "Headset" else "Speaker"))
+        val oneLine = android.text.SpannableString(shortVerdict + (if (UiMode.round) "\n• " else " • ") + rateText + " • " + (if (!jack) "Speaker" else when (AuxMode.mode(this)) { AuxMode.AUX -> "AUX"; AuxMode.HIGH -> "HIGH-Z"; else -> "Headset" }))
         oneLine.setSpan(android.text.style.ForegroundColorSpan(color), 0, shortVerdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         oneLine.setSpan(android.text.style.ForegroundColorSpan(grey), shortVerdict.length, oneLine.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         audioInfoInline.text = oneLine
@@ -5083,6 +5086,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                     player?.let { p -> if (p.playWhenReady) { PauseWatch.markUser(); try { p.pause() } catch (_: Exception) { }; syncPlaybackIcon(false) } }
                     val volume = AuxMode.lowerVolume(this, from, m)   // turned down BEFORE the stronger path is switched on
                     AuxMode.set(this, m)
+                    refreshAudioInfo()
                     handler.removeCallbacks(dacCountdown)
                     handler.post(dacCountdown)
                     dialog.dismiss()

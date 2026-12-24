@@ -13,7 +13,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="Hifi AUX"
+        android:label="Hifi"
         android:theme="@style/Theme.G6HiFiPlayer"
         android:supportsRtl="true">
 
