@@ -2119,7 +2119,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
 
     /**
      * Hifi Fusion II 34: the queue as ONE picture at the place of the old title block. The playing track is the big first row (title / artist / album, as big as the
-     * old title block), the next tracks follow directly under it, small, fading out toward the progress bar. The picture takes no touch. When the playing track
+     * old title block), the next tracks follow directly under it, small, fading out toward the progress bar. Fusion II 110: the picture can be dragged (snaps per row) and a row tapped to play it. When the playing track
      * changes, p moves (700 ms, Simplified ease): the row that was playing shrinks and slides up out of the picture, the next row grows into the big place.
      * Blur: left, level with the word Queue; Tint / White / Black: centred.
      */
@@ -2138,23 +2138,114 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private val dens get() = resources.displayMetrics.density
         private val spx get() = resources.displayMetrics.scaledDensity
 
-        init { isClickable = false; isFocusable = false }
-        override fun onTouchEvent(event: MotionEvent): Boolean = false
+        // Fusion II 110: s = the row at the top of the picture (a fraction while dragged / gliding); p stays the playing row (it alone gives the size and the gap)
+        private var s = 0f
+        var onPick: (Int) -> Unit = { }
+        private var scrollAnim: android.animation.ValueAnimator? = null
+        private var vt: android.view.VelocityTracker? = null
+        private var downX = 0f
+        private var downY = 0f
+        private var lastY = 0f
+        private var downTop = 0f
+        private var dragging = false
+        private var moving = false      // the finger caught a moving list: the lift is not a tap
+        private var touching = false
+        private val hits = ArrayList<Triple<Int, Float, Float>>()
+        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        private val goHome = Runnable { if (playing >= 0) scrollSmooth(playing.toFloat(), 620L) }
+
+        init { isFocusable = false }
+
+        private fun weightOf(j: Int) = maxOf(0f, 1f - Math.abs(j - p))
+        private fun gap(): Float = dp(STAGE_GAP_DP).toFloat()
+        private fun step(k: Int): Float = rowH(weightOf(k)) + gap() * (weightOf(k) + weightOf(k + 1))
+        private fun maxTop(): Float = maxOf(rows.size - 2, playing, 0).toFloat()
+
+        private fun scrollSmooth(to: Float, ms: Long) {
+            scrollAnim?.cancel()
+            if (s == to) return
+            scrollAnim = android.animation.ValueAnimator.ofFloat(s, to).apply {
+                duration = ms
+                interpolator = android.view.animation.PathInterpolator(0.2f, 0.7f, 0.15f, 1f)   // as the mini cover strip
+                addUpdateListener { s = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (rows.isEmpty()) return false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (clearMs >= 0f) return false
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    removeCallbacks(goHome)
+                    moving = scrollAnim?.isRunning == true || glide?.isRunning == true
+                    scrollAnim?.cancel()
+                    if (glide?.isRunning == true) { glide?.cancel(); p = glideGoal }
+                    touching = true; dragging = false
+                    downX = event.x; downY = event.y; lastY = event.y
+                    if (s < 0f) s = 0f
+                    downTop = s
+                    vt?.recycle(); vt = android.view.VelocityTracker.obtain(); vt?.addMovement(event)
+                    invalidate()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    vt?.addMovement(event)
+                    if (!dragging && Math.abs(event.y - downY) > slop) { dragging = true; lastY = event.y }
+                    if (dragging) {
+                        val dy = event.y - lastY
+                        lastY = event.y
+                        s = (s - dy / step(Math.floor(s.toDouble()).toInt())).coerceIn(0f, maxTop())
+                        invalidate()
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    touching = false
+                    vt?.addMovement(event)
+                    vt?.computeCurrentVelocity(1000)
+                    val vy = vt?.yVelocity ?: 0f
+                    vt?.recycle(); vt = null
+                    val tap = event.actionMasked == MotionEvent.ACTION_UP && !dragging && !moving &&
+                        Math.abs(event.x - downX) <= slop && Math.abs(event.y - downY) <= slop
+                    val hit = if (tap) hits.firstOrNull { event.y >= it.second && event.y < it.third }?.first else null
+                    if (hit != null && hit != playing) { performClick(); onPick(hit) }
+                    else if (hit != null) { if (playing >= 0) scrollSmooth(playing.toFloat(), 450L) }
+                    else {
+                        val projected = s - (if (dragging) vy * 0.10f / step(Math.floor(s.toDouble()).toInt()) else 0f)
+                        val base = Math.round(downTop)
+                        val target = Math.round(projected).coerceIn(base - 3, base + 3).coerceIn(0, maxTop().toInt())
+                        scrollSmooth(target.toFloat(), (320L + 70L * Math.abs(target - base)).coerceAtMost(620L))
+                        if (playing >= 0 && target != playing) postDelayed(goHome, 5000L)
+                    }
+                }
+            }
+            return true
+        }
+
+        override fun performClick(): Boolean = super.performClick()
+
+        override fun onDetachedFromWindow() { removeCallbacks(goHome); super.onDetachedFromWindow() }
 
         fun setData(newRows: List<QueueStageRow>, newPlaying: Int, snap: Boolean) {
+            val changed = newPlaying != playing || newRows.size != rows.size
             rows = newRows
             playing = newPlaying
             val goal = if (newPlaying < 0) -1f else newPlaying.toFloat()
-            if (snap || newPlaying < 0) { glide?.cancel(); glideGoal = goal; p = goal; invalidate(); return }
+            if (snap || newPlaying < 0) { removeCallbacks(goHome); scrollAnim?.cancel(); glide?.cancel(); glideGoal = goal; p = goal; s = goal; invalidate(); return }
             if (glide?.isRunning == true && glideGoal == goal) { invalidate(); return }
-            if (p == goal) { glideGoal = goal; invalidate(); return }
-            val from = p.coerceIn(0f, (newRows.size - 1).coerceAtLeast(0).toFloat())
+            if (p == goal && !changed) { glideGoal = goal; s = s.coerceAtMost(maxTop()); invalidate(); return }   // the user may be looking further down
+            val last = (newRows.size - 1).coerceAtLeast(0).toFloat()
+            val from = p.coerceIn(0f, last)
+            val fromTop = s.coerceIn(0f, last)
+            removeCallbacks(goHome)
+            scrollAnim?.cancel()
             glide?.cancel()
             glideGoal = goal
-            glide = android.animation.ValueAnimator.ofFloat(from, goal).apply {
+            if (touching) { dragging = true; downTop = goal }
+            glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 700L
                 interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
-                addUpdateListener { p = it.animatedValue as Float; invalidate() }
+                addUpdateListener { val t = it.animatedValue as Float; p = from + (goal - from) * t; s = fromTop + (goal - fromTop) * t; invalidate() }
                 start()
             }
         }
@@ -2229,27 +2320,35 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             }
             val n = rows.size
             val layer = canvas.saveLayer(0f, 0f, wd, ht, null)
-            val pp = p
-            val k = Math.floor(pp.toDouble()).toInt()
-            val f = pp - k
+            val top = s
+            val k = Math.floor(top.toDouble()).toInt()
+            val f = top - k
             var i = maxOf(k, 0)
-            fun weight(j: Int) = maxOf(0f, 1f - Math.abs(j - pp))
-            var y = if (k >= 0) -f * rowH(weight(k)) else 0f
+            var y = if (k >= 0) -f * step(k) else 0f
+            hits.clear()
+            var bigIndex = -1
+            var bigY = 0f
+            var bigX = 0f
+            var bigA = 1f
             while (i < n && y < ht) {
-                val wi = weight(i)
+                val wi = weightOf(i)
                 val h = rowH(wi)
                 var a = 1f
-                if (i == k && k >= 0 && f > 0f) a *= (1f - f)                  // the row that was playing slides up and fades
+                if (i == k && k >= 0 && f > 0f) a *= (1f - f)                  // the row leaving at the top fades
                 var dx = 0f
                 if (clearMs >= 0f && i > playing && playing >= 0) {
                     val t = ((clearMs - (i - playing - 1) * 30f) / 180f).coerceIn(0f, 1f)
                     val e = 1f - (1f - t) * (1f - t)
                     dx = e * wd; a *= (1f - e)
                 }
-                canvas.save(); canvas.translate(dx, 0f)
-                drawRow(canvas, rows[i], y, wi, x, avail, a)
-                canvas.restore()
-                y += h
+                if (a > 0.3f) hits.add(Triple(i, y - gap() * wi, y + h + gap() * wi))
+                if (i == playing && y > 1f) { bigIndex = i; bigY = y; bigX = dx; bigA = a }   // below the top: drawn after the fade, so it stays clear
+                else {
+                    canvas.save(); canvas.translate(dx, 0f)
+                    drawRow(canvas, rows[i], y, wi, x, avail, a)
+                    canvas.restore()
+                }
+                y += h + gap() * (wi + weightOf(i + 1))
                 i++
             }
             // Fusion II 37: the bottom of the picture fades out softly (the 3rd row is half in the fade)
@@ -2257,6 +2356,12 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             fadePaint.shader = android.graphics.LinearGradient(0f, ht - fade, 0f, ht, intArrayOf(0x00000000, 0x80000000.toInt(), -0x1000000), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP)
             canvas.drawRect(0f, ht - fade, wd, ht, fadePaint)
             canvas.restoreToCount(layer)
+            if (bigIndex >= 0) {
+                val h = rowH(weightOf(bigIndex))
+                canvas.save(); canvas.translate(bigX, 0f)
+                drawRow(canvas, rows[bigIndex], bigY, weightOf(bigIndex), x, avail, bigA * ((ht - bigY) / h).coerceIn(0f, 1f))
+                canvas.restore()
+            }
         }
     }
 
@@ -2264,6 +2369,10 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     private fun makeQueueRows() {
         queueRowsSig = Int.MIN_VALUE
         queueStage = QueueStageView(this)
+        queueStage.onPick = { position ->
+            val queue = playbackQueue.filter { it in tracks.indices }
+            if (position in queue.indices) playTrackAt(queue[position], true, playbackQueue, null, position)
+        }
     }
 
     /** Hifi 1.38: builds the Album mini player (one unit with the Album tab). */
@@ -5454,7 +5563,8 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val INFO_BLOCK_DP = 22   // room taken from the cover for the info line (the extra 12dp lift of Fusion is not used any more, so the cover is only 10dp smaller than in Fusion)
         private const val QUEUE_HEADER_DP = 30
         private const val STAGE_EXTRA_DP = 72   // Fusion II 34: how much taller the queue picture is than the old title block (progress + controls moved down by it)
-        private const val STAGE_H_DP = 103        // Fusion II 37: height of the queue picture: the 3rd row is cut in half by the bottom fade
+        private const val STAGE_GAP_DP = 6   // Fusion II 110: extra space above and below the playing row
+        private const val STAGE_H_DP = 109        // Fusion II 37: height of the queue picture: the 3rd row is cut in half by the bottom fade
         private const val CHIP_GAP_UP_DP = 8      // gap between the picture and the "Queue x" button
         private const val CHIP_H_DP = 32
         private const val CTRL_UP_DP = 8           // Fusion II 46: the controls 8dp higher (progress, queue and icon row stay)
