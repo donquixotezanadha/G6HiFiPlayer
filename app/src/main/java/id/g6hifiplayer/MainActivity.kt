@@ -4152,11 +4152,15 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         }
         // Hifi Fusion II (as Simplified): ONE line = verdict (BIT-PERFECT or NOT BIT-PERFECT, coloured) • source rate (→ output rate when it differs) • headset / speaker.
         // The MD5 verdict is in the audio path log (list icon of the queue header).
-        val shortVerdict = if (color == green) "● BIT-PERFECT" else "● NOT BIT-PERFECT"
-        val outRateNow = if (direct) DirectOutputState.rate else 0
+        // Fusion II 107: on the G6 jack, LG's audio HAL sends the 44.1 kHz family to the DAC at the 48 kHz family rate (seen in the HAL log:
+        // 44.1 -> 48, 88.2 -> 96), although the Android side is DIRECT at the source rate. So it is not called bit-perfect.
+        val halRate = if (direct && jack && srcRate != null && srcRate >= 44100 && srcRate % 11025 == 0) srcRate / 147 * 160 else 0
+        val shortVerdict = if (halRate != 0 && color == green) "● DIRECT" else if (color == green) "● BIT-PERFECT" else "● NOT BIT-PERFECT"
+        val verdictColor = if (halRate != 0) orange else color
+        val outRateNow = if (halRate != 0) halRate else if (direct) DirectOutputState.rate else 0
         val rateText = if (direct && srcRate != null && outRateNow != srcRate) sourceKhz + " → " + String.format(Locale.US, "%.1f", outRateNow / 1000f) + " kHz" else "$sourceKhz kHz"
         val oneLine = android.text.SpannableString(shortVerdict + (if (UiMode.round) "\n• " else " • ") + rateText + " • " + (if (!jack) "Speaker" else when (AuxMode.mode(this)) { AuxMode.AUX -> "AUX"; AuxMode.HIGH -> "HIGH-Z"; else -> "Headset" }))
-        oneLine.setSpan(android.text.style.ForegroundColorSpan(color), 0, shortVerdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        oneLine.setSpan(android.text.style.ForegroundColorSpan(verdictColor), 0, shortVerdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         oneLine.setSpan(android.text.style.ForegroundColorSpan(grey), shortVerdict.length, oneLine.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         audioInfoInline.text = oneLine
         audioInfoInline.isSelected = true
