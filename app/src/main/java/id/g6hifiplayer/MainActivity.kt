@@ -4156,7 +4156,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         // 44.1 -> 48, 88.2 -> 96), although the Android side is DIRECT at the source rate. So it is not called bit-perfect.
         val halRate = if (direct && jack && srcRate != null && srcRate >= 44100 && srcRate % 11025 == 0) srcRate / 147 * 160 else 0
         val shortVerdict = if (halRate != 0 && color == green) "● DIRECT" else if (color == green) "● BIT-PERFECT" else "● NOT BIT-PERFECT"
-        val verdictColor = if (halRate != 0) orange else color
+        val verdictColor = if (halRate != 0 && color == green) readableSignal(if (lightTheme) 0xFF1E88E5.toInt() else 0xFF6EC6FF.toInt()) else color   // Fusion II 108: DIRECT = light blue (deeper on the light theme)
         val outRateNow = if (halRate != 0) halRate else if (direct) DirectOutputState.rate else 0
         val rateText = if (direct && srcRate != null && outRateNow != srcRate) sourceKhz + " → " + String.format(Locale.US, "%.1f", outRateNow / 1000f) + " kHz" else "$sourceKhz kHz"
         val oneLine = android.text.SpannableString(shortVerdict + (if (UiMode.round) "\n• " else " • ") + rateText + " • " + (if (!jack) "Speaker" else when (AuxMode.mode(this)) { AuxMode.AUX -> "AUX"; AuxMode.HIGH -> "HIGH-Z"; else -> "Headset" }))
