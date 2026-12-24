@@ -1187,7 +1187,7 @@ class MainActivity : Activity() {
             ym += dp(STAGE_DOWN_DP)   // Fusion II 65: the queue (picture, x, arrow) sits under the progress
             // Fusion II 111: while open (or still moving) the picture reaches the bottom of the panel
             val tall = queueOpen || queueReveal > 0f
-            val hs = if (tall) maxOf(dp(STAGE_H_DP), pw.height - ym - dp(8)) else dp(STAGE_H_DP)
+            val hs = if (tall) maxOf(dp(STAGE_H_DP), pw.height - ym + bottomInsetPx / 2) else dp(STAGE_H_DP)
             val ls = queueStage.layoutParams as FrameLayout.LayoutParams
             if (ls.topMargin != ym || ls.height != hs || ls.bottomMargin != -hs) { ls.topMargin = ym; ls.height = hs; ls.bottomMargin = -hs; queueStage.layoutParams = ls }
             val la = queueArrow.layoutParams as FrameLayout.LayoutParams   // Fusion II 50: the same 40dp box and the same right edge as the x (one group), 32dp lower
@@ -2183,7 +2183,6 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         // Fusion II 110: s = the row at the top of the picture (a fraction while dragged / gliding); p stays the playing row (it alone gives the size and the gap)
         private var s = 0f
         var onPick: (Int) -> Unit = { }
-        var onPlayPause: () -> Unit = { }
         var limit = 0f   // Fusion II 111: how far down the picture is drawn while the queue opens / closes (0 = its own height)
         private fun visibleH(): Float = if (limit > 0f) minOf(limit, height.toFloat()) else height.toFloat()
         fun onRevealChanged(open: Boolean) {
@@ -2210,7 +2209,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private fun step(k: Int): Float = rowH(weightOf(k)) + gap() * (weightOf(k) + weightOf(k + 1))
         private fun maxTop(): Float {
             // open: the list stops when its last track is near the bottom; closed: any track but the last can stand at the top
-            val fit = if (queueOpen) ((height - rowH(1f)) / baseRowH()).toInt().coerceAtLeast(2) else 2
+            val fit = if (queueOpen) ((height - bottomInsetPx - rowH(1f)) / baseRowH()).toInt().coerceAtLeast(2) else 2
             return maxOf(rows.size - fit, playing, 0).toFloat()
         }
 
@@ -2261,10 +2260,10 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                     val tap = event.actionMasked == MotionEvent.ACTION_UP && !dragging && !moving &&
                         Math.abs(event.x - downX) <= slop && Math.abs(event.y - downY) <= slop
                     val hit = if (tap) hits.firstOrNull { event.y >= it.second && event.y < it.third }?.first else null
-                    if (hit != null && hit != playing) { performClick(); onPick(hit) }
-                    else if (hit != null) {
-                        if (queueOpen) { performClick(); onPlayPause() }   // open: the controls are hidden, the playing row is play / pause
-                        else if (playing >= 0) scrollSmooth(playing.toFloat(), 450L)
+                    if (hit != null) {   // Fusion II 112: every row, also the playing one, plays from the start
+                        performClick()
+                        if (hit == playing) scrollSmooth(playing.toFloat(), 450L)
+                        onPick(hit)
                     }
                     else {
                         val projected = s - (if (dragging) vy * 0.10f / step(Math.floor(s.toDouble()).toInt()) else 0f)
@@ -2398,7 +2397,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                     dx = e * wd; a *= (1f - e)
                 }
                 if (a > 0.3f) hits.add(Triple(i, y - gap() * wi, y + h + gap() * wi))
-                if (i == playing && y > 1f) { bigIndex = i; bigY = y; bigX = dx; bigA = a }   // below the top: drawn after the fade, so it stays clear
+                if (i == playing && y > 1f && limit <= 0f) { bigIndex = i; bigY = y; bigX = dx; bigA = a }   // below the top: drawn after the fade, so it stays clear
                 else {
                     canvas.save(); canvas.translate(dx, 0f)
                     drawRow(canvas, rows[i], y, wi, x, avail, a)
@@ -2414,7 +2413,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             canvas.restoreToCount(layer)
             if (bigIndex >= 0) {
                 val h = rowH(weightOf(bigIndex))
-                canvas.save(); canvas.translate(bigX, 0f)
+                canvas.save(); canvas.clipRect(0f, 0f, wd, ht); canvas.translate(bigX, 0f)
                 drawRow(canvas, rows[bigIndex], bigY, weightOf(bigIndex), x, avail, bigA * ((ht - bigY) / h).coerceIn(0f, 1f))
                 canvas.restore()
             }
@@ -2429,7 +2428,6 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             val queue = playbackQueue.filter { it in tracks.indices }
             if (position in queue.indices) playTrackAt(queue[position], true, playbackQueue, null, position)
         }
-        queueStage.onPlayPause = { togglePlayback() }
     }
 
     /** Hifi 1.38: builds the Album mini player (one unit with the Album tab). */
