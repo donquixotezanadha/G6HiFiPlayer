@@ -74,9 +74,28 @@ internal object AuxMode {
         send(if (mode == NORMAL) 1 else mode)
     }
 
+    /**
+     * 44.1 kHz TEST build only: asks the HAL to open its native 44.1 gate ("native_audio_mode=true", lower case: the HAL compares
+     * the text exactly), then reads the flag back. Returns the HAL's answer ("" = it reports nothing, the gate did not open).
+     */
+    fun openNative44(): String {
+        val c = app ?: return ""
+        return try {
+            val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            am.setParameters("native_audio_mode=true")
+            val answer = am.getParameters("audio.nat.codec.enabled").orEmpty()
+            Log.i("HifiN44", "sent native_audio_mode=true, HAL answers [$answer]")
+            answer
+        } catch (t: Throwable) {
+            Log.e("HifiN44", "native_audio_mode failed", t)
+            ""
+        }
+    }
+
     /** Does nothing in NORMAL, so the phone's own detection stays untouched. */
     fun apply() {
         val c = app ?: return
+        openNative44()
         val m = mode(c)
         if (m != NORMAL) send(m)
     }

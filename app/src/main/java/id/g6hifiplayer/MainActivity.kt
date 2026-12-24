@@ -452,6 +452,8 @@ class MainActivity : Activity() {
         setTheme(if (savedLightTheme) R.style.Theme_G6HiFiPlayer else R.style.Theme_G6HiFiPlayer_Dark)
         super.onCreate(savedInstanceState)
         AuxMode.init(this)
+        val gate = AuxMode.openNative44()   // 44.1 test build
+        android.widget.Toast.makeText(this, "44.1 test: " + gate.ifEmpty { "HAL gave no answer" }, android.widget.Toast.LENGTH_LONG).show()
         // ported from Hifi 3.0 simplified 13: a crash is written to a plain text file (Android/data/<app id>/files/crash.txt, readable with the file manager) before the app closes
         try {
             val previous = Thread.getDefaultUncaughtExceptionHandler()
