@@ -4157,8 +4157,20 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         val halRate = if (direct && jack && srcRate != null && srcRate >= 44100 && srcRate % 11025 == 0) srcRate / 147 * 160 else 0
         val shortVerdict = if (halRate != 0 && color == green) "● DIRECT" else if (color == green) "● BIT-PERFECT" else "● NOT BIT-PERFECT"
         val verdictColor = if (halRate != 0 && color == green) readableSignal(if (lightTheme) 0xFF1E88E5.toInt() else 0xFF6EC6FF.toInt()) else color   // Fusion II 108: DIRECT = light blue (deeper on the light theme)
-        val outRateNow = if (halRate != 0) halRate else if (direct) DirectOutputState.rate else 0
-        val rateText = if (direct && srcRate != null && outRateNow != srcRate) sourceKhz + " → " + String.format(Locale.US, "%.1f", outRateNow / 1000f) + " kHz" else "$sourceKhz kHz"
+        // Fusion II 109: every verdict shows "source -> output". Jack + DIRECT: the DAC rate (44.1 family converted by the HAL, others unchanged).
+        // Built-in speaker or not DIRECT: the phone runs at 48 kHz. Bluetooth / USB: the app cannot know the rate, so only the source is shown.
+        val external = !jack && try {
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            }
+        } catch (_: Exception) { false }
+        val outRateNow = when {
+            srcRate == null || external -> 0
+            halRate != 0 -> halRate
+            jack && direct -> DirectOutputState.rate
+            else -> 48000
+        }
+        val rateText = if (outRateNow > 0) sourceKhz + " → " + String.format(Locale.US, "%.1f", outRateNow / 1000f) + " kHz" else "$sourceKhz kHz"
         val oneLine = android.text.SpannableString(shortVerdict + (if (UiMode.round) "\n• " else " • ") + rateText + " • " + (if (!jack) "Speaker" else when (AuxMode.mode(this)) { AuxMode.AUX -> "AUX"; AuxMode.HIGH -> "HIGH-Z"; else -> "Headset" }))
         oneLine.setSpan(android.text.style.ForegroundColorSpan(verdictColor), 0, shortVerdict.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         oneLine.setSpan(android.text.style.ForegroundColorSpan(grey), shortVerdict.length, oneLine.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
