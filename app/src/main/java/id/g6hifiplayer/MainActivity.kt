@@ -251,6 +251,29 @@ class MainActivity : Activity() {
     private lateinit var songSearchInput: EditText
     private var songSearchQuery = ""
     private lateinit var settingsPanel: LinearLayout
+    // Fusion II 111: queue revealed downward (covers and controls slide out below)
+    private var queueOpen = false
+    private var queueReveal = 0f
+    private var queueRevealAnim: android.animation.ValueAnimator? = null
+    private var applyQueueReveal: () -> Unit = { }
+    private fun setQueueOpen(open: Boolean) {
+        if (queueOpen == open) return
+        queueOpen = open
+        queueRevealAnim?.cancel()
+        if (::queueStage.isInitialized) queueStage.onRevealChanged(open)
+        relayoutQueue()
+        queueRevealAnim = android.animation.ValueAnimator.ofFloat(queueReveal, if (open) 1f else 0f).apply {
+            duration = 420L
+            interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
+            addUpdateListener { queueReveal = it.animatedValue as Float; applyQueueReveal() }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: android.animation.Animator) { if (!cancelled) relayoutQueue() }   // closed: the picture gets its small height back
+            })
+            start()
+        }
+    }
     private lateinit var queueStage: QueueStageView   // Fusion II 34: the queue picture at the place of the old title block
     private lateinit var queueMiniArt: ImageView
     private lateinit var queueMiniTitle: TextView
@@ -980,7 +1003,8 @@ class MainActivity : Activity() {
             if (times.height > 0 && seek.height > 0 && transport.height > 0) {
                 val tp = -dp(PROGRESS_UP_DP).toFloat()
                 val tc = dp(CONTROLS_DOWN2_DP).toFloat()
-                if (transport.translationY != tc) transport.translationY = tc
+                val tcNow = tc + queueReveal * dp(REVEAL_SLIDE_DP)
+                if (transport.translationY != tcNow) transport.translationY = tcNow
                 if (times.translationY != tp) times.translationY = tp
                 if (seek.translationY != tp) seek.translationY = tp
                 // Fusion II 86: the three dots sit as far below the top as the play circle sits above the navigation bar (measured, so it follows every screen)
@@ -992,7 +1016,7 @@ class MainActivity : Activity() {
                     if (root.height > 0 && bar != null && bar.height > 0) {
                         var y = 0; var v: View = playView
                         while (v !== root) { y += v.top; v = (v.parent as? View) ?: break }
-                        val circleBottom = y + transport.translationY + playView.height / 2f + dp(62) / 2f
+                        val circleBottom = y + tc + playView.height / 2f + dp(62) / 2f
                         val gap = root.height - bottomInsetPx - circleBottom
                         val maxTop = maxOf(dp(12), minOf(dp(60), bar.height - dp(34)))
                         val want = (gap - dp(5)).toInt().coerceIn(dp(12), maxTop)
@@ -1107,8 +1131,8 @@ class MainActivity : Activity() {
             imageTintList = ColorStateList.valueOf(arrowTint())
             circleRipple()
             isClickable = true; isFocusable = true
-            contentDescription = "Open the queue"
-            setOnClickListener { openQueueFloat(this) }
+            contentDescription = "Show more of the queue"
+            setOnClickListener { setQueueOpen(!queueOpen) }
         }
         playerPanel.addView(queueArrow, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END))
         // Fusion II 40/47: four small covers under the controls (hold = album options): playing track, next, and the one after it. Blur = rounded, Classic (White/Black) = flat square, Tint = circle.
@@ -1121,6 +1145,21 @@ class MainActivity : Activity() {
         // Fusion II 66: five slots of 38dp with 16dp gaps (254dp) centred on the screen: the 4 covers (200dp window) are 27dp left of the centre, the album slot 108dp right of it
         coverRow.translationX = -dp((COVER_TRIO_DP + 16) / 2).toFloat()
         albumBtn.translationX = dp((4 * COVER_TRIO_DP + 3 * 16) / 2 - COVER_TRIO_DP / 2).toFloat()   // Fusion II 72: four slots of 38dp / 16dp gaps (200dp) centred: covers window 27dp left of the centre, album slot 81dp right of it
+        queueOpen = false; queueReveal = 0f; queueRevealAnim?.cancel()
+        fun showReveal() {
+            val r = queueReveal
+            val slide = r * dp(REVEAL_SLIDE_DP)
+            val a = (1f - r * 1.6f).coerceIn(0f, 1f)
+            val vis = if (r >= 0.99f) View.INVISIBLE else View.VISIBLE
+            transport.translationY = dp(CONTROLS_DOWN2_DP) + slide
+            for (v in listOf<View>(transport, coverRow, albumBtn)) { v.alpha = a; v.visibility = vis }
+            coverRow.translationY = slide; albumBtn.translationY = slide
+            queueArrow.rotation = 180f * (1f - r)   // closed: points down; open: points up
+            val full = queueStage.layoutParams.height
+            queueStage.limit = if (!queueOpen && r <= 0f) 0f else dp(STAGE_H_DP) + (full - dp(STAGE_H_DP)).coerceAtLeast(0) * r
+            queueStage.invalidate()
+        }
+        applyQueueReveal = { showReveal() }
         fun placeQueue() {
             val pw = playerPanel
             if (queueSpacer.height <= 0 || pw.height <= 0 || metaFrame.height <= 0) return
@@ -1145,14 +1184,17 @@ class MainActivity : Activity() {
             // the picture: from the top of the old title block, down to just above the progress labels
             var ym = 0; cur = metaFrame
             while (cur !== pw) { ym += cur.top; cur = cur.parent as? View ?: return }
-            val hs = dp(STAGE_H_DP)
             ym += dp(STAGE_DOWN_DP)   // Fusion II 65: the queue (picture, x, arrow) sits under the progress
+            // Fusion II 111: while open (or still moving) the picture reaches the bottom of the panel
+            val tall = queueOpen || queueReveal > 0f
+            val hs = if (tall) maxOf(dp(STAGE_H_DP), pw.height - ym - dp(8)) else dp(STAGE_H_DP)
             val ls = queueStage.layoutParams as FrameLayout.LayoutParams
             if (ls.topMargin != ym || ls.height != hs || ls.bottomMargin != -hs) { ls.topMargin = ym; ls.height = hs; ls.bottomMargin = -hs; queueStage.layoutParams = ls }
             val la = queueArrow.layoutParams as FrameLayout.LayoutParams   // Fusion II 50: the same 40dp box and the same right edge as the x (one group), 32dp lower
             val arTop = ym + dp(13) - dp(20) + dp(32)
             val arRight = dp(SEEK_SIDE_PAD_DP) - dp(14)
             if (la.topMargin != arTop || la.rightMargin != arRight || la.bottomMargin != -dp(40)) { la.topMargin = arTop; la.rightMargin = arRight; la.bottomMargin = -dp(40); queueArrow.layoutParams = la }
+            showReveal()
             val lc = clearChip.layoutParams as FrameLayout.LayoutParams
             val btnTop = ym + dp(13) - dp(20)                        // centre of the x = centre of the big title line
             val btnRight = dp(SEEK_SIDE_PAD_DP) - dp(14)             // the picture of the x ends at the right side gap
@@ -2141,6 +2183,13 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         // Fusion II 110: s = the row at the top of the picture (a fraction while dragged / gliding); p stays the playing row (it alone gives the size and the gap)
         private var s = 0f
         var onPick: (Int) -> Unit = { }
+        var onPlayPause: () -> Unit = { }
+        var limit = 0f   // Fusion II 111: how far down the picture is drawn while the queue opens / closes (0 = its own height)
+        private fun visibleH(): Float = if (limit > 0f) minOf(limit, height.toFloat()) else height.toFloat()
+        fun onRevealChanged(open: Boolean) {
+            removeCallbacks(goHome)
+            if (!open && playing >= 0) scrollSmooth(playing.toFloat(), 420L)
+        }
         private var scrollAnim: android.animation.ValueAnimator? = null
         private var vt: android.view.VelocityTracker? = null
         private var downX = 0f
@@ -2159,7 +2208,11 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private fun weightOf(j: Int) = maxOf(0f, 1f - Math.abs(j - p))
         private fun gap(): Float = dp(STAGE_GAP_DP).toFloat()
         private fun step(k: Int): Float = rowH(weightOf(k)) + gap() * (weightOf(k) + weightOf(k + 1))
-        private fun maxTop(): Float = maxOf(rows.size - 2, playing, 0).toFloat()
+        private fun maxTop(): Float {
+            // open: the list stops when its last track is near the bottom; closed: any track but the last can stand at the top
+            val fit = if (queueOpen) ((height - rowH(1f)) / baseRowH()).toInt().coerceAtLeast(2) else 2
+            return maxOf(rows.size - fit, playing, 0).toFloat()
+        }
 
         private fun scrollSmooth(to: Float, ms: Long) {
             scrollAnim?.cancel()
@@ -2209,13 +2262,16 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
                         Math.abs(event.x - downX) <= slop && Math.abs(event.y - downY) <= slop
                     val hit = if (tap) hits.firstOrNull { event.y >= it.second && event.y < it.third }?.first else null
                     if (hit != null && hit != playing) { performClick(); onPick(hit) }
-                    else if (hit != null) { if (playing >= 0) scrollSmooth(playing.toFloat(), 450L) }
+                    else if (hit != null) {
+                        if (queueOpen) { performClick(); onPlayPause() }   // open: the controls are hidden, the playing row is play / pause
+                        else if (playing >= 0) scrollSmooth(playing.toFloat(), 450L)
+                    }
                     else {
                         val projected = s - (if (dragging) vy * 0.10f / step(Math.floor(s.toDouble()).toInt()) else 0f)
                         val base = Math.round(downTop)
                         val target = Math.round(projected).coerceIn(base - 3, base + 3).coerceIn(0, maxTop().toInt())
                         scrollSmooth(target.toFloat(), (320L + 70L * Math.abs(target - base)).coerceAtMost(620L))
-                        if (playing >= 0 && target != playing) postDelayed(goHome, 5000L)
+                        if (!queueOpen && playing >= 0 && target != playing) postDelayed(goHome, 5000L)
                     }
                 }
             }
@@ -2254,7 +2310,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         fun playClear(done: () -> Unit) {
             val after = rows.size - 1 - playing
             if (playing < 0 || after <= 0) { done(); return }
-            val shown = minOf(after, 6)
+            val shown = minOf(after, 20)
             val total = (shown - 1) * 30f + 180f
             clearAnim?.cancel()
             clearAnim = android.animation.ValueAnimator.ofFloat(0f, total).apply {
@@ -2308,7 +2364,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
-            val wd = width.toFloat(); val ht = height.toFloat()
+            val wd = width.toFloat(); val ht = visibleH()
             val d = dens
             val side = dp(SEEK_SIDE_PAD_DP).toFloat()
             val avail = wd - 2f * side
@@ -2373,6 +2429,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
             val queue = playbackQueue.filter { it in tracks.indices }
             if (position in queue.indices) playTrackAt(queue[position], true, playbackQueue, null, position)
         }
+        queueStage.onPlayPause = { togglePlayback() }
     }
 
     /** Hifi 1.38: builds the Album mini player (one unit with the Album tab). */
@@ -4703,111 +4760,6 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
 
 
 
-    /** Fusion II 47: the whole queue as a floating window (ported from the old Hifi queue window): tap a row = play it, x = remove, CLEAR = clear all; opens with the up arrow under the clear x. */
-    private var queueFloatDialog: AlertDialog? = null
-    private fun openQueueFloat(anchor: View?) {
-        if (queueFloatDialog?.isShowing == true) return
-        val dialog = AlertDialog.Builder(this).create()
-        val windowH = (resources.displayMetrics.heightPixels * 0.8f).toInt()
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(8))
-            minimumWidth = floatingWindowWidth()
-            minimumHeight = windowH
-            background = floatingBackground()
-        }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(text("PLAYBACK QUEUE", 12f, MUTED, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) }, LinearLayout.LayoutParams(0, dp(38), 1f))
-        header.addView(action("CLEAR", false) { dialog.dismiss(); onClearChip() }, LinearLayout.LayoutParams(dp(82), dp(36)))
-        panel.addView(header, LinearLayout.LayoutParams(-1, -2))
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply {
-            clipToPadding = false; isFillViewport = false
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            isVerticalScrollBarEnabled = true
-            addView(box, ViewGroup.LayoutParams(-1, -2))
-        }
-        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(10) })
-        var lastSig = Int.MIN_VALUE
-        var playingRowView: View? = null
-        fun fill() {
-            box.removeAllViews()
-            queuePlayingMarks.clear()
-            playingRowView = null
-            val queue = playbackQueue.filter { it in tracks.indices }
-            if (queue.isEmpty()) { box.addView(text("The queue is empty. Add an album from the Albums tab.", 13f, MUTED, false)); return }
-            val playingPos = playingQueuePos(queue)
-            for (position in queue.indices) {
-                val trackIndex = queue[position]
-                val track = tracks[trackIndex]
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(4), dp(5), dp(4), dp(5))
-                    isClickable = true; isFocusable = true
-                    rowRipple()
-                    setOnClickListener { dialog.dismiss(); playTrackAt(trackIndex, true, playbackQueue, null, position); if (currentPage != "player") showPlayerAnimated() }
-                }
-                val numberView = text((position + 1).toString(), 13f, MUTED, false).apply { gravity = Gravity.CENTER }
-                row.addView(numberView, LinearLayout.LayoutParams(dp(34), -2))
-                val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(4), 0) }
-                val titleView = text(track.title, 13f, WHITE, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-                details.addView(titleView)
-                val fileType = track.uri.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..5 }?.uppercase(Locale.ROOT).orEmpty()
-                val parts = listOf(formatRate(fileType, track.sampleRate), track.year.orEmpty(), track.artist).filter { it.isNotBlank() }
-                if (parts.isNotEmpty()) details.addView(text(parts.joinToString(" • "), 11f, MUTED, false).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-                row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-                val bars = EqualizerView(this, trackAccent).apply { visibility = View.INVISIBLE }
-                row.addView(bars, LinearLayout.LayoutParams(dp(16), dp(14)).apply { rightMargin = dp(2) })
-                val remove = removeButton {
-                    if (position == playingPos) Toast.makeText(this, "The currently playing track cannot be removed from the active queue.", Toast.LENGTH_SHORT).show()
-                    else { playbackQueue = queue.toMutableList().also { it.removeAt(position) }; playbackOrder = playbackQueue; persistQueueState(); lastSig = Int.MIN_VALUE; renderQueueRows() }
-                }.apply { tintAction(this, ACTION_GREY); contentDescription = "Remove ${track.title} from queue" }
-                row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(36)))
-                box.addView(row, LinearLayout.LayoutParams(-1, -2))
-                queuePlayingMarks.add(AlbumRowMark(trackIndex, row, numberView, titleView, bars, remove, queue.subList(0, position).count { it == trackIndex }))
-                if (position == playingPos) playingRowView = row
-            }
-            updateAlbumPlayingMarks(try { player?.isPlaying == true } catch (_: Exception) { false })
-        }
-        // the playing track always stands at the TOP of the window (the list has room below its end for that); a new track makes the list glide there (700 ms, the Simplified ease)
-        box.setPadding(0, 0, 0, dp(6))   // Fusion II 51: the list ends at its last track (no extra room); the playing track stands at the top whenever the list is long enough
-        var scrollAnim: android.animation.ValueAnimator? = null
-        fun goToPlaying(animate: Boolean) {
-            scroll.post {
-                val target = (playingRowView?.top ?: 0).minus(dp(2)).coerceIn(0, maxOf(0, box.height - scroll.height))
-                scrollAnim?.cancel()
-                if (!animate || Math.abs(scroll.scrollY - target) < dp(4)) { scroll.scrollTo(0, target); return@post }
-                scrollAnim = android.animation.ValueAnimator.ofInt(scroll.scrollY, target).apply {
-                    duration = 700L; interpolator = android.view.animation.PathInterpolator(0.3f, 0.4f, 0.2f, 1f)
-                    addUpdateListener { scroll.scrollTo(0, it.animatedValue as Int) }
-                    start()
-                }
-            }
-        }
-        val watch = object : Runnable {
-            override fun run() {
-                if (!dialog.isShowing) return
-                val q = playbackQueue.filter { it in tracks.indices }
-                val sig = q.hashCode() * 31 + currentIndex * 7 + playingQueuePos(q)
-                if (sig != lastSig) { val first = lastSig == Int.MIN_VALUE; lastSig = sig; fill(); goToPlaying(!first && scroll.scrollY > 0) }
-                handler.postDelayed(this, 400L)
-            }
-        }
-        lastSig = playbackQueue.filter { it in tracks.indices }.let { q -> q.hashCode() * 31 + currentIndex * 7 + playingQueuePos(q) }
-        fill(); goToPlaying(false)
-        dialog.setView(panel)
-        dialog.setOnDismissListener { queuePlayingMarks.clear(); handler.removeCallbacks(watch); if (queueFloatDialog === dialog) queueFloatDialog = null }
-        queueFloatDialog = dialog
-        panel.visibility = View.INVISIBLE
-        dialog.window?.setWindowAnimations(R.style.G6WindowAnim)
-        dialog.show()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.window?.setLayout(floatingWindowWidth(), windowH)
-        dialog.window?.setDimAmount(0.55f)
-        popIn(panel, anchor)
-        handler.postDelayed(watch, 400L)
-    }
-
     private fun showAlbumOptions(album: String, indices: List<Int>, anchor: View? = null, label: String = album, allIndices: List<Int>? = null,
                                  others: List<Triple<String, String, Track>> = emptyList(), aboveAnchor: Boolean = false, onAddToQueue: (() -> Unit)? = null) {
         val dialog = AlertDialog.Builder(this).create()
@@ -5372,6 +5324,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
     }
 
     override fun onBackPressed() {
+        if (currentPage == "player" && queueOpen) { setQueueOpen(false); return }
         if (currentPage == "library" && selectedAlbum != null) {
             goBackFromAlbum()
             return
@@ -5563,6 +5516,7 @@ private class QueueStageRow(val title: String, val info: String, val artist: Str
         private const val INFO_BLOCK_DP = 22   // room taken from the cover for the info line (the extra 12dp lift of Fusion is not used any more, so the cover is only 10dp smaller than in Fusion)
         private const val QUEUE_HEADER_DP = 30
         private const val STAGE_EXTRA_DP = 72   // Fusion II 34: how much taller the queue picture is than the old title block (progress + controls moved down by it)
+        private const val REVEAL_SLIDE_DP = 140   // Fusion II 111: how far covers and controls slide down
         private const val STAGE_GAP_DP = 6   // Fusion II 110: extra space above and below the playing row
         private const val STAGE_H_DP = 109        // Fusion II 37: height of the queue picture: the 3rd row is cut in half by the bottom fade
         private const val CHIP_GAP_UP_DP = 8      // gap between the picture and the "Queue x" button
